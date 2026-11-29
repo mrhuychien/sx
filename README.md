@@ -327,6 +327,47 @@ bớt thì không huỷ, báo rõ mã, lô, còn bao nhiêu — phải huỷ ch�
 trong ngày ra **đúng mã lô cũ** (lô của phiếu đã huỷ không còn hàng thì được dùng lại),
 không thành `…-2`.
 
+## Ghi hộp: tin "Copy thay đổi" ghi rõ đổi gì so với lần gửi trước (D243)
+
+- **Hỏi** (29/11/2026): phần copy thay đổi thêm phần thay đổi gì so với bản trước.
+- **Nay** tin "Copy thay đổi" (D242) ghi kèm số / chữ của lần gửi trước, nét thường, ngay sau số mới in đậm:
+  ```
+  SẢN LƯỢNG 29/11/2026 — CẬP NHẬT
+
+  𝗔𝗻 · ăn ca + ăn đêm
+      - Bánh sen (M): 𝟭𝟰𝟬 (trước: 120)
+      - Bánh TT (T): 𝟱 (thêm)
+
+  𝗕𝗶̀𝗻𝗵 · ăn ca ×2 (trước: ăn ca)
+      - Bánh TT (T): bỏ (trước: 30)
+
+  𝗖𝘂́𝗰 · ăn ca
+      - Bánh TT (T): 𝟯𝟬 (thêm)
+
+  𝗗𝘂̃𝗻𝗴 · bỏ hết
+      - Làm theo giờ: bỏ (trước: 3 giờ)
+
+  𝗘𝗺 · ăn ca (mới)
+      - Bánh sen (T): 𝟭𝟬
+
+  — Tổng: 𝟭𝟴𝟱 sản phẩm (trước: 150)
+  — Suất ăn: ăn ca 𝟱 · ăn đêm 𝟭 (trước: ăn ca 3 · ăn đêm 1)
+  ```
+  - Dòng **đổi số**: "số mới (trước: số cũ)"; dòng **mới**: "(thêm)"; dòng **không còn**: "bỏ (trước: số cũ)", xếp sau
+    các dòng đang có; dòng **giữ nguyên** ghi như cũ, không thêm gì (người đọc vẫn thấy đủ số hiện tại của mình).
+  - **Chấm ăn** đổi ghi ở dòng tên: "ăn ca ×2 (trước: ăn ca)", thêm → "(thêm)", bỏ → "bỏ chấm ăn (trước: …)".
+  - **Người mới** có trong tin: tên kèm "(mới)"; **người không còn gì**: "bỏ hết (trước: chấm ăn cũ nếu có)" + từng dòng
+    cũ "bỏ (trước: …)" (thay cho dòng "Bỏ hết số đã gửi…" của D242).
+  - Dòng **Tổng** / **Suất ăn** (chỉ khi đổi) kèm số trước.
+  - So từng dòng theo nhãn (tên hàng + cách làm viết tắt, hay "Làm theo giờ"); hai dòng cùng nhãn ghép theo thứ tự.
+    "Trước" = lần copy cuối (đầy đủ hay thay đổi) trên máy này. Bản nhớ lưu từ D242 dùng được luôn (cùng khuôn chữ).
+- Hàm thuần `tachKhoi` (đọc lại một khối: chấm ăn + các dòng nhãn / số), `khoiCoDoi` (khối kèm đổi gì).
+- Test `test-copydoi.mjs` cập nhật + phần D243 (đọc khối, nhãn có ": ", dòng lạ; đổi / thêm / bỏ dòng, giờ, số nghìn;
+  chấm ăn thêm / bỏ / đổi / giữ; dòng trùng nhãn; người mới / bỏ hết; bản nhớ D242; bản nhớ thiếu số không ra NaN;
+  Chromium: clipboard đúng khuôn mới). Kiểm đột biến 22/23 — sống 1 tương đương (tách " · " đầu / cuối dòng tên chỉ
+  khác khi tên người có " · ").
+- Không đổi DocType: `git pull` → `bench restart` → tải lại trang (Ctrl+Shift+R). Build **sx-177**.
+
 ## Ghi hộp: nút "Copy thay đổi" — chỉ gửi người đổi từ lần copy trước (D242)
 
 - **Hỏi** (25/11/2026): copy sản lượng gửi nhóm xong lại có thay đổi (một vài người) mà copy lại cả tin thì loãng —

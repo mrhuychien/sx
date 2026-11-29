@@ -845,30 +845,76 @@ export function anhChup(k, luc = Date.now()) {
 }
 
 /** So tin hiện tại (`hienTai` = khoiSanLuong) với lần copy trước (`daGui` = anhChup) — hàm THUẦN (D242).
- *  → { doi: [{ nv, ten, chu, moi }], bo: [{ nv, ten }], tong, suat }: `doi` = người có khối khác đi hoặc mới có (moi),
- *  `bo` = người có trong lần trước mà nay không còn khối; tong / suat = dòng tổng / suất ăn đổi số. */
+ *  → { doi: [{ nv, ten, chu, moi, chuCu }], bo: [{ nv, ten, chuCu }], tong, suat }: `doi` = người có khối khác đi hoặc
+ *  mới có (moi), `bo` = người có trong lần trước mà nay không còn khối, `chuCu` = khối của họ lần trước (D243: để ghi
+ *  đổi gì); tong / suat = dòng tổng / suất ăn đổi số. */
 export function thayDoi(daGui, hienTai) {
   const cu = (daGui && daGui.khoi) || {};
   const coNay = new Set(hienTai.khoi.map((x) => x.nv));
   const so = (v) => Number(v) || 0;
   return {
-    doi: hienTai.khoi.filter((x) => !cu[x.nv] || cu[x.nv].chu !== x.chu).map((x) => ({ ...x, moi: !cu[x.nv] })),
-    bo: Object.entries(cu).filter(([nv]) => !coNay.has(nv)).map(([nv, x]) => ({ nv, ten: x.ten })),
+    doi: hienTai.khoi.filter((x) => !cu[x.nv] || cu[x.nv].chu !== x.chu)
+      .map((x) => ({ ...x, moi: !cu[x.nv], chuCu: cu[x.nv] ? cu[x.nv].chu : '' })),
+    bo: Object.entries(cu).filter(([nv]) => !coNay.has(nv)).map(([nv, x]) => ({ nv, ten: x.ten, chuCu: x.chu })),
     tong: so(hienTai.tong) !== so((daGui || {}).tong),
     suat: so(hienTai.ca) !== so((daGui || {}).ca) || so(hienTai.dem) !== so((daGui || {}).dem),
   };
 }
 
-// Người có trong lần copy trước mà nay không còn gì (vd chấm nhầm người, đã chuyển sang người khác) — báo bỏ số cũ.
-const BO_SO_CU = 'Bỏ hết số đã gửi — không còn sản lượng, suất ăn';
+/** Một khối của tin (dòng tên, các dòng "- nhãn: số") → { an: chữ chấm ăn sau " · " ở dòng tên, muc: [{ nhan, so }] }.
+ *  Đọc lại đúng khuôn khoiSanLuong ghi ra — kể cả bản nhớ lưu từ D242 (chỉ có chữ). Số giữ nguyên chữ đậm. */
+export function tachKhoi(chu) {
+  const [dau, ...dong] = String(chu || '').split('\n');
+  const i = dau.indexOf(' · ');
+  return {
+    an: i >= 0 ? dau.slice(i + 3) : '',
+    muc: dong.map((d) => {
+      const x = d.replace(/^\s*-\s/, '');                  // \s gồm cả dấu cách không ngắt của dòng thụt
+      const j = x.lastIndexOf(': ');                         // nhãn có thể có ": " (tên hàng) — số thì không
+      return j >= 0 ? { nhan: x.slice(0, j), so: x.slice(j + 2) } : { nhan: x, so: '' };
+    }),
+  };
+}
+
+// Số / chữ của lần gửi trước, ghi nét THƯỜNG sau số mới (NFKC: chữ đậm Unicode → chữ thường).
+const truoc = (s) => ` (trước: ${String(s).normalize('NFKC')})`;
+
+/** Khối của MỘT người kèm đổi gì so với lần gửi trước (D243) — hàm THUẦN. Dòng giữ nguyên ghi như cũ; dòng đổi số →
+ *  "số mới (trước: số cũ)"; dòng mới → "(thêm)"; dòng không còn → "bỏ (trước: số cũ)", xếp sau các dòng đang có. Chấm ăn
+ *  đổi ghi ở dòng tên. Người mới có (chuCu rỗng) → tên kèm "(mới)"; người không còn gì (chuMoi rỗng) → "bỏ hết". Dòng
+ *  trùng nhãn (cùng mã + cách làm ghi hai dòng) ghép theo thứ tự. */
+export function khoiCoDoi(ten, chuCu, chuMoi) {
+  const cu = chuCu ? tachKhoi(chuCu) : null;
+  const moi = chuMoi ? tachKhoi(chuMoi) : { an: '', muc: [] };
+  let dau = dam(ten);
+  if (!chuMoi) dau += ` · bỏ hết${cu.an ? truoc(cu.an) : ''}`;
+  else if (!cu) dau += `${moi.an ? ` · ${moi.an}` : ''} (mới)`;
+  else if (moi.an === cu.an) dau += moi.an ? ` · ${moi.an}` : '';
+  else if (!moi.an) dau += ` · bỏ chấm ăn${truoc(cu.an)}`;
+  else dau += ` · ${moi.an}${cu.an ? truoc(cu.an) : ' (thêm)'}`;
+  const conCu = (cu ? cu.muc : []).map((x) => ({ ...x, dung: false }));
+  const dong = moi.muc.map((x) => {
+    const c = conCu.find((y) => !y.dung && y.nhan === x.nhan);
+    if (c) c.dung = true;
+    const duoi = !cu ? '' : !c ? ' (thêm)' : c.so !== x.so ? truoc(c.so) : '';
+    return `${THUT_DONG}- ${x.nhan}: ${x.so}${duoi}`;
+  });
+  conCu.filter((x) => !x.dung).forEach((x) => dong.push(`${THUT_DONG}- ${x.nhan}: bỏ${truoc(x.so)}`));
+  return [dau, ...dong].join('\n');
+}
 
 /** Tin "Copy thay đổi" (D242): chỉ khối của người ĐỔI so với lần copy trước — người sửa số / mới có ghi nguyên khối
- *  MỚI của họ, người không còn gì ghi "bỏ số đã gửi"; dòng tổng / suất ăn chỉ khi đổi. Không có gì đổi → ''. */
+ *  MỚI của họ, người không còn gì ghi "bỏ hết"; dòng tổng / suất ăn chỉ khi đổi. D243: kèm ĐỔI GÌ so với lần trước
+ *  (khoiCoDoi; tổng / suất ăn "(trước: …)"). Không có gì đổi → ''. */
 export function vanBanThayDoi(daGui, hienTai) {
   const t = thayDoi(daGui, hienTai);
-  const khoi = [...t.doi, ...t.bo.map((x) => ({ ten: x.ten, chu: `${dam(x.ten)}\n${THUT_DONG}- ${BO_SO_CU}` }))]
+  const cu = daGui || {};
+  const khoi = [...t.doi.map((x) => ({ ten: x.ten, chu: khoiCoDoi(x.ten, x.chuCu, x.chu) })),
+    ...t.bo.map((x) => ({ ten: x.ten, chu: khoiCoDoi(x.ten, x.chuCu, '') }))]
     .sort((a, b) => String(a.ten).localeCompare(String(b.ten), 'vi'));
-  const cuoi = [...(t.tong ? [dongTong(hienTai.tong)] : []), ...(t.suat ? [dongSuat(hienTai.ca, hienTai.dem)] : [])];
+  const cuoi = [...(t.tong ? [dongTong(hienTai.tong) + truoc(formatNumber(Number(cu.tong) || 0))] : []),
+    ...(t.suat ? [dongSuat(hienTai.ca, hienTai.dem) + truoc(`ăn ca ${formatNumber(Number(cu.ca) || 0)} · ăn đêm ${
+      formatNumber(Number(cu.dem) || 0)}`)] : [])];
   if (!khoi.length && !cuoi.length) return '';
   return [`${hienTai.tieuDe} — CẬP NHẬT`, ...khoi.map((x) => x.chu), ...(cuoi.length ? [cuoi.join('\n')] : [])]
     .join('\n\n');

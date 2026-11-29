@@ -1,4 +1,5 @@
 // D242 — nút "Copy thay đổi" ở màn Ghi hộp: sau lần copy gửi nhóm, chỉ chép khối của người ĐỔI từ lần đó.
+// D243 — tin thay đổi ghi luôn ĐỔI GÌ so với lần gửi trước: "số mới (trước: số cũ)", "(thêm)", "bỏ (trước: …)".
 //
 // Vì sao phải có bài này: tin thay đổi mà sót người là người đó đối chiếu số cũ; thừa người là lại "loãng" — đúng cái
 // chủ xưởng muốn bỏ. Hỏng im lặng theo mấy hướng:
@@ -31,9 +32,9 @@ const tam = join(tmpdir(), `cd-${process.pid}.mjs`);
 writeFileSync(tam, `const formatNumber = (n) => Number(n).toLocaleString('vi-VN');\n${src}`);
 const VH = await import(`file://${tam}`);
 rmSync(tam);
-const { khoiSanLuong, vanBanTuKhoi, vanBanSanLuong, anhChup, thayDoi, vanBanThayDoi, lucCopy, dam } = VH;
+const { khoiSanLuong, vanBanTuKhoi, vanBanSanLuong, anhChup, thayDoi, vanBanThayDoi, lucCopy, dam, tachKhoi,
+  khoiCoDoi } = VH;
 const T = '\u00a0'.repeat(4) + '- ';
-const BO = 'Bỏ hết số đã gửi — không còn sản lượng, suất ăn';
 
 const tenHang = (c) => ({ 'TP-SEN': 'Bánh sen', 'TP-TT': 'Bánh TT' }[c]);
 const TEN = { NV1: 'An', NV2: 'Bình', NV3: 'Cúc', NV4: 'Dũng', NV5: 'Em' };
@@ -73,48 +74,105 @@ kiem('chỉ đổi công nhật (không có trong tin) → vẫn không có gì 
   vanBanThayDoi(anh, khoi([nguoi('NV1', sen(120)), nguoi('NV2', tt(30)), nguoi('NV4', { _gio: 3 }),
     { ...CN, dong: [{ ...CN.dong[0], so_hop: 80 }] }])) === '');
 const vSua = vanBanThayDoi(anh, khoi([nguoi('NV1', sen(140)), nguoi('NV2', tt(30)), nguoi('NV4', { _gio: 3 }), CN]));
-kiem('sửa số một người: tiêu đề CẬP NHẬT + NGUYÊN khối mới của người đó + dòng Tổng mới; không Suất ăn (không đổi)',
-  vSua === `SẢN LƯỢNG 25/11/2026 — CẬP NHẬT\n\n${dam('An')} · ăn ca + ăn đêm\n${T}Bánh sen (M): ${dam('140')}\n\n`
-    + `— Tổng: ${dam('170')} sản phẩm`, JSON.stringify(vSua));
+kiem('sửa số một người: tiêu đề CẬP NHẬT + khối mới của người đó, số mới kèm "(trước: số cũ)" + dòng Tổng mới kèm tổng '
+  + 'cũ; không Suất ăn (không đổi)',
+  vSua === `SẢN LƯỢNG 25/11/2026 — CẬP NHẬT\n\n${dam('An')} · ăn ca + ăn đêm\n${T}Bánh sen (M): ${dam('140')} (trước: 120)`
+    + `\n\n— Tổng: ${dam('170')} sản phẩm (trước: 150)`, JSON.stringify(vSua));
 const vAn = vanBanThayDoi(anh, khoi(NHOM0, { ...AN0, NV2: { an_ca: 2 } }));
-kiem('chỉ đổi ăn ca của một người: khối người đó + dòng Suất ăn mới; KHÔNG dòng Tổng (tổng sản phẩm không đổi)',
-  vAn === `SẢN LƯỢNG 25/11/2026 — CẬP NHẬT\n\n${dam('Bình')} · ăn ca ×2\n${T}Bánh TT (T): ${dam('30')}\n\n`
-    + `— Suất ăn: ăn ca ${dam('4')} · ăn đêm ${dam('1')}`, JSON.stringify(vAn));
+kiem('chỉ đổi ăn ca của một người: dòng tên ghi chấm ăn mới "(trước: ăn ca)", dòng hộp giữ nguyên không ghi gì; dòng '
+  + 'Suất ăn mới kèm suất cũ; KHÔNG dòng Tổng (tổng sản phẩm không đổi)',
+  vAn === `SẢN LƯỢNG 25/11/2026 — CẬP NHẬT\n\n${dam('Bình')} · ăn ca ×2 (trước: ăn ca)\n${T}Bánh TT (T): ${dam('30')}\n\n`
+    + `— Suất ăn: ăn ca ${dam('4')} · ăn đêm ${dam('1')} (trước: ăn ca 3 · ăn đêm 1)`, JSON.stringify(vAn));
 const vDem = vanBanThayDoi(anh, khoi(NHOM0, { ...AN0, NV2: { an_ca: 1, an_dem: 1 } }));
 kiem('chỉ thêm ăn ĐÊM (ăn ca giữ nguyên) → vẫn có dòng Suất ăn mới (ăn đêm 2)',
-  vDem === `SẢN LƯỢNG 25/11/2026 — CẬP NHẬT\n\n${dam('Bình')} · ăn ca + ăn đêm\n${T}Bánh TT (T): ${dam('30')}\n\n`
-    + `— Suất ăn: ăn ca ${dam('3')} · ăn đêm ${dam('2')}`, JSON.stringify(vDem));
+  vDem === `SẢN LƯỢNG 25/11/2026 — CẬP NHẬT\n\n${dam('Bình')} · ăn ca + ăn đêm (trước: ăn ca)\n${T}Bánh TT (T): `
+    + `${dam('30')}\n\n— Suất ăn: ăn ca ${dam('3')} · ăn đêm ${dam('2')} (trước: ăn ca 3 · ăn đêm 1)`, JSON.stringify(vDem));
 const vChiTong = vanBanThayDoi({ ...anh, ca: 2 }, k0);
 kiem('khối không ai đổi mà số suất ăn lệch bản nhớ → vẫn gửi dòng Suất ăn (không nuốt mất)',
-  vChiTong === `SẢN LƯỢNG 25/11/2026 — CẬP NHẬT\n\n— Suất ăn: ăn ca ${dam('3')} · ăn đêm ${dam('1')}`,
+  vChiTong === `SẢN LƯỢNG 25/11/2026 — CẬP NHẬT\n\n— Suất ăn: ăn ca ${dam('3')} · ăn đêm ${dam('1')} `
+    + '(trước: ăn ca 2 · ăn đêm 1)',
   JSON.stringify(vChiTong));
 const vChuyen = vanBanThayDoi(anh, khoi([nguoi('NV1', sen(120)), nguoi('NV3', tt(30)), nguoi('NV4', { _gio: 3 }), CN]));
-kiem('chấm nhầm người (30 hộp của Bình chuyển sang Cúc): cả hai khối, Bình còn ăn ca; tổng / suất không đổi → không '
-  + 'dòng tổng', vChuyen === `SẢN LƯỢNG 25/11/2026 — CẬP NHẬT\n\n${dam('Bình')} · ăn ca\n\n`
-    + `${dam('Cúc')} · ăn ca\n${T}Bánh TT (T): ${dam('30')}`, JSON.stringify(vChuyen));
+kiem('chấm nhầm người (30 hộp của Bình chuyển sang Cúc): Bình "Bánh TT (T): bỏ (trước: 30)", Cúc "30 (thêm)"; tổng / '
+  + 'suất không đổi → không dòng tổng', vChuyen === `SẢN LƯỢNG 25/11/2026 — CẬP NHẬT\n\n${dam('Bình')} · ăn ca\n`
+    + `${T}Bánh TT (T): bỏ (trước: 30)\n\n${dam('Cúc')} · ăn ca\n${T}Bánh TT (T): ${dam('30')} (thêm)`,
+  JSON.stringify(vChuyen));
 const k3 = khoi([nguoi('NV1', sen(140)), nguoi('NV2', tt(30)), nguoi('NV5', sen(10, 'Tay')), CN]);
 const t3 = thayDoi(anh, k3);
-kiem('người không còn gì (Dũng bỏ giờ, không ăn) → mục "bỏ"; người mới (Em) → moi; người sửa (An) → không moi',
-  JSON.stringify(t3.bo) === JSON.stringify([{ nv: 'NV4', ten: 'Dũng' }])
-  && JSON.stringify(t3.doi.map((x) => [x.nv, x.moi])) === JSON.stringify([['NV1', false], ['NV5', true]]),
-  JSON.stringify(t3));
+kiem('người không còn gì (Dũng bỏ giờ, không ăn) → mục "bỏ" kèm khối cũ; người mới (Em) → moi, không khối cũ; người '
+  + 'sửa (An) → không moi, kèm khối cũ', JSON.stringify(t3.bo) === JSON.stringify([{ nv: 'NV4', ten: 'Dũng',
+    chuCu: anh.khoi.NV4.chu }])
+  && JSON.stringify(t3.doi.map((x) => [x.nv, x.moi, x.chuCu])) === JSON.stringify([['NV1', false, anh.khoi.NV1.chu],
+    ['NV5', true, '']]), JSON.stringify(t3));
 const v3 = vanBanThayDoi(anh, k3);
-kiem('… tin: An, Dũng (bỏ số đã gửi), Em — xếp theo tên, lẫn cả người bỏ; Tổng mới 180',
-  v3 === `SẢN LƯỢNG 25/11/2026 — CẬP NHẬT\n\n${dam('An')} · ăn ca + ăn đêm\n${T}Bánh sen (M): ${dam('140')}\n\n`
-    + `${dam('Dũng')}\n${T}${BO}\n\n${dam('Em')}\n${T}Bánh sen (T): ${dam('10')}\n\n— Tổng: ${dam('180')} sản phẩm`,
-  JSON.stringify(v3));
+kiem('… tin: An (140, trước 120), Dũng "bỏ hết" + từng dòng cũ "bỏ (trước: 3 giờ)", Em "(mới)" — xếp theo tên, lẫn cả '
+  + 'người bỏ; Tổng 180 (trước: 150)',
+  v3 === `SẢN LƯỢNG 25/11/2026 — CẬP NHẬT\n\n${dam('An')} · ăn ca + ăn đêm\n${T}Bánh sen (M): ${dam('140')} (trước: 120)`
+    + `\n\n${dam('Dũng')} · bỏ hết\n${T}Làm theo giờ: bỏ (trước: 3 giờ)\n\n${dam('Em')} (mới)\n${T}Bánh sen (T): `
+    + `${dam('10')}\n\n— Tổng: ${dam('180')} sản phẩm (trước: 150)`, JSON.stringify(v3));
 const vHet = vanBanThayDoi(anh, khoi([CN], {}));
-kiem('bỏ hết mọi người, bỏ hết ăn: mỗi người một mục bỏ + Tổng 0 + Suất ăn 0 · 0 (không bỏ sót dòng suất)',
-  vHet === `SẢN LƯỢNG 25/11/2026 — CẬP NHẬT\n\n${['An', 'Bình', 'Cúc', 'Dũng'].map((x) => `${dam(x)}\n${T}${BO}`)
-    .join('\n\n')}\n\n— Tổng: ${dam('0')} sản phẩm\n— Suất ăn: ăn ca ${dam('0')} · ăn đêm ${dam('0')}`,
-  JSON.stringify(vHet));
+kiem('bỏ hết mọi người, bỏ hết ăn: mỗi người "bỏ hết (trước: chấm ăn cũ)" + từng dòng cũ; Tổng 0 + Suất ăn 0 · 0 kèm '
+  + 'số cũ (không bỏ sót dòng suất)',
+  vHet === `SẢN LƯỢNG 25/11/2026 — CẬP NHẬT\n\n${dam('An')} · bỏ hết (trước: ăn ca + ăn đêm)\n${T}Bánh sen (M): bỏ `
+    + `(trước: 120)\n\n${dam('Bình')} · bỏ hết (trước: ăn ca)\n${T}Bánh TT (T): bỏ (trước: 30)\n\n`
+    + `${dam('Cúc')} · bỏ hết (trước: ăn ca)\n\n${dam('Dũng')} · bỏ hết\n${T}Làm theo giờ: bỏ (trước: 3 giờ)\n\n`
+    + `— Tổng: ${dam('0')} sản phẩm (trước: 150)\n— Suất ăn: ăn ca ${dam('0')} · ăn đêm ${dam('0')} `
+    + '(trước: ăn ca 3 · ăn đêm 1)', JSON.stringify(vHet));
 kiem('lần trước chưa copy gì (bản nhớ rỗng) → mọi người là mới',
   thayDoi({ khoi: {}, tong: 0, ca: 0, dem: 0 }, k0).doi.length === 4);
-kiem('bản nhớ thiếu số suất ăn (khuôn cũ / hỏng) → coi là 0, không ra NaN',
+kiem('bản nhớ thiếu số suất ăn (khuôn cũ / hỏng) → coi là 0, không ra NaN — cả trong chữ "(trước: …)"',
   thayDoi({ khoi: anh.khoi, tong: 150 }, k0).suat === true
-  && thayDoi({ khoi: anh.khoi, tong: 150 }, khoi(NHOM0, {})).suat === false);
+  && thayDoi({ khoi: anh.khoi, tong: 150 }, khoi(NHOM0, {})).suat === false
+  && vanBanThayDoi({ khoi: anh.khoi, tong: 150 }, k0) === `SẢN LƯỢNG 25/11/2026 — CẬP NHẬT\n\n— Suất ăn: ăn ca `
+    + `${dam('3')} · ăn đêm ${dam('1')} (trước: ăn ca 0 · ăn đêm 0)`
+  && !vanBanThayDoi({ khoi: anh.khoi }, khoi([nguoi('NV1', sen(1))], {})).includes('NaN'));
 kiem('ngày không rõ → tiêu đề "SẢN LƯỢNG — CẬP NHẬT"',
   vanBanThayDoi(anh, khoiSanLuong(NHOM0, '', tenHang, { ...AN0, NV1: {} }, tenNguoi)).startsWith('SẢN LƯỢNG — CẬP NHẬT\n\n'));
+
+console.log('\n-- D243: đổi gì so với lần trước (từng dòng) --');
+const tk = tachKhoi(`${dam('An')} · ăn ca ×2\n${T}Hộp quà: Tết (M): ${dam('1.200')}\n${T}Làm theo giờ: ${dam('5,5')} giờ`);
+kiem('đọc lại khối: chấm ăn sau " · " ở dòng tên; mỗi dòng nhãn / số (nhãn có ": " vẫn đúng — tách ở ": " cuối)',
+  JSON.stringify(tk) === JSON.stringify({ an: 'ăn ca ×2', muc: [{ nhan: 'Hộp quà: Tết (M)', so: dam('1.200') },
+    { nhan: 'Làm theo giờ', so: `${dam('5,5')} giờ` }] }), JSON.stringify(tk));
+kiem('… dòng lạ không có ": " (bản nhớ sửa tay / hỏng) → cả dòng là nhãn, số rỗng — không cắt mất chữ',
+  JSON.stringify(tachKhoi(`${dam('An')}\n${T}dòng lạ`).muc) === JSON.stringify([{ nhan: 'dòng lạ', so: '' }]));
+kiem('… dòng tên không chấm ăn → an rỗng; khối rỗng / null không vỡ',
+  tachKhoi(dam('Bình')).an === '' && tachKhoi(dam('Bình')).muc.length === 0
+  && JSON.stringify(tachKhoi(null)) === JSON.stringify({ an: '', muc: [] }));
+const kh = (an, ...dong) => [an ? `${dam('An')} · ${an}` : dam('An'), ...dong.map(([n, v]) => `${T}${n}: ${dam(v)}`)]
+  .join('\n');
+kiem('dòng giữ nguyên không ghi gì; dòng đổi "(trước: …)" nét thường; dòng mới "(thêm)"; dòng mất "bỏ (trước: …)" xếp '
+  + 'sau cùng', khoiCoDoi('An', kh('ăn ca', ['Bánh sen (M)', '120'], ['Bánh TT (T)', '30'], ['Bánh cốm (T)', '45']),
+    kh('ăn ca', ['Bánh sen (M)', '140'], ['Bánh TT (T)', '30'], ['Bánh dẻo (T)', '20']))
+  === `${dam('An')} · ăn ca\n${T}Bánh sen (M): ${dam('140')} (trước: 120)\n${T}Bánh TT (T): ${dam('30')}\n`
+    + `${T}Bánh dẻo (T): ${dam('20')} (thêm)\n${T}Bánh cốm (T): bỏ (trước: 45)`);
+kiem('giờ đổi: "𝟰 giờ (trước: 3 giờ)"; số có dấu chấm nghìn "1.200 → 𝟭.𝟱𝟬𝟬"',
+  khoiCoDoi('An', kh('', ['Làm theo giờ', '3 giờ'], ['Bánh sen (M)', '1.200']),
+    kh('', ['Làm theo giờ', '4 giờ'], ['Bánh sen (M)', '1.500']))
+  === `${dam('An')}\n${T}Làm theo giờ: ${dam('4 giờ')} (trước: 3 giờ)\n${T}Bánh sen (M): ${dam('1.500')} (trước: 1.200)`);
+kiem('chấm ăn: thêm → "(thêm)"; bỏ → "bỏ chấm ăn (trước: …)"; đổi → "(trước: …)"; giữ → không ghi',
+  khoiCoDoi('An', kh('', ['Bánh sen (M)', '120']), kh('ăn ca', ['Bánh sen (M)', '120'])).split('\n')[0]
+    === `${dam('An')} · ăn ca (thêm)`
+  && khoiCoDoi('An', kh('ăn ca', ['Bánh sen (M)', '120']), kh('', ['Bánh sen (M)', '120'])).split('\n')[0]
+    === `${dam('An')} · bỏ chấm ăn (trước: ăn ca)`
+  && khoiCoDoi('An', kh('ăn ca', ['Bánh sen (M)', '1']), kh('ăn ca + ăn đêm', ['Bánh sen (M)', '1'])).split('\n')[0]
+    === `${dam('An')} · ăn ca + ăn đêm (trước: ăn ca)`
+  && khoiCoDoi('An', kh('ăn ca', ['Bánh sen (M)', '1']), kh('ăn ca', ['Bánh sen (M)', '2'])).split('\n')[0]
+    === `${dam('An')} · ăn ca`);
+kiem('hai dòng trùng nhãn (cùng mã + cách làm): ghép theo thứ tự — dòng 2 đổi 70 → 80; mất dòng 2 → "bỏ (trước: 70)"',
+  khoiCoDoi('An', kh('', ['Bánh sen (M)', '50'], ['Bánh sen (M)', '70']), kh('', ['Bánh sen (M)', '50'],
+    ['Bánh sen (M)', '80'])) === `${dam('An')}\n${T}Bánh sen (M): ${dam('50')}\n${T}Bánh sen (M): ${dam('80')} (trước: 70)`
+  && khoiCoDoi('An', kh('', ['Bánh sen (M)', '50'], ['Bánh sen (M)', '70']), kh('', ['Bánh sen (M)', '50']))
+    === `${dam('An')}\n${T}Bánh sen (M): ${dam('50')}\n${T}Bánh sen (M): bỏ (trước: 70)`);
+kiem('người mới: tên "(mới)", các dòng không ghi gì thêm; người bỏ hết không chấm ăn cũ: "bỏ hết" (không "trước")',
+  khoiCoDoi('Em', '', kh('ăn ca', ['Bánh sen (T)', '10'])).replace(dam('An'), dam('Em'))
+    === `${dam('Em')} · ăn ca (mới)\n${T}Bánh sen (T): ${dam('10')}`
+  && khoiCoDoi('Dũng', kh('', ['Làm theo giờ', '3 giờ']), '') === `${dam('Dũng')} · bỏ hết\n${T}Làm theo giờ: bỏ (trước: 3 giờ)`);
+kiem('bản nhớ lưu từ D242 (chỉ có chữ, cùng khuôn) vẫn ghi được đổi gì',
+  vanBanThayDoi({ luc: 1, khoi: { NV1: { ten: 'An', chu: `${dam('An')}\n${T}Bánh sen (M): ${dam('120')}` } }, tong: 120,
+    ca: 0, dem: 0 }, khoi([nguoi('NV1', sen(125))], {}))
+  === `SẢN LƯỢNG 25/11/2026 — CẬP NHẬT\n\n${dam('An')}\n${T}Bánh sen (M): ${dam('125')} (trước: 120)\n\n`
+    + `— Tổng: ${dam('125')} sản phẩm (trước: 120)`);
 
 console.log('\n-- giờ copy --');
 const g = (d, h, m) => new Date(2026, 10, d, h, m).getTime();
@@ -232,8 +290,9 @@ window.SAN_SANG = true;
     await bam('#sx-vh-copydoi');
     const doi = await clip();
     kiem('clipboard CHỈ có An (khối mới), Dũng (bỏ số đã gửi), Em + Tổng mới — không Bình, Cúc',
-      doi === `SẢN LƯỢNG 25/11/2026 — CẬP NHẬT\n\n${dam('An')} · ăn ca + ăn đêm\n${T}Bánh sen (M): ${dam('140')}\n\n`
-        + `${dam('Dũng')}\n${T}${BO}\n\n${dam('Em')}\n${T}Bánh sen (T): ${dam('10')}\n\n— Tổng: ${dam('180')} sản phẩm`,
+      doi === `SẢN LƯỢNG 25/11/2026 — CẬP NHẬT\n\n${dam('An')} · ăn ca + ăn đêm\n${T}Bánh sen (M): ${dam('140')} `
+        + `(trước: 120)\n\n${dam('Dũng')} · bỏ hết\n${T}Làm theo giờ: bỏ (trước: 3 giờ)\n\n${dam('Em')} (mới)\n${T}`
+        + `Bánh sen (T): ${dam('10')}\n\n— Tổng: ${dam('180')} sản phẩm (trước: 150)`,
       JSON.stringify(doi));
     kiem('… báo "Đã copy phần thay đổi" kèm lời nhắc chữ to', (await bao()).includes('Đã copy phần thay đổi — dán vào nhóm Zalo')
       && (await bao()).includes('giữ nút Gửi'), await bao());
@@ -252,9 +311,9 @@ window.SAN_SANG = true;
     kiem('sửa số của An (140 → 150) → lưu xong trạng thái "đổi từ đó: An.", nút "Copy thay đổi (1)"',
       (await tt()).endsWith('đổi từ đó: An.') && (await nut()) === 'Copy thay đổi (1)', `${await tt()} | ${await nut()}`);
     await bam('#sx-vh-copydoi');
-    kiem('… copy thay đổi: chỉ An 150 + Tổng 190',
+    kiem('… copy thay đổi: chỉ An 150 (trước: 140 — số của lần copy thay đổi vừa rồi) + Tổng 190 (trước: 180)',
       (await clip()) === `SẢN LƯỢNG 25/11/2026 — CẬP NHẬT\n\n${dam('An')} · ăn ca + ăn đêm\n${T}Bánh sen (M): ${dam('150')}`
-        + `\n\n— Tổng: ${dam('190')} sản phẩm`, JSON.stringify(await clip()));
+        + ` (trước: 140)\n\n— Tổng: ${dam('190')} sản phẩm (trước: 180)`, JSON.stringify(await clip()));
 
     console.log('\n-- người khác / ngày khác trên cùng máy --');
     await mo('v=b&u=qc2@xuong');
