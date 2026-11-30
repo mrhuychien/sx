@@ -327,6 +327,18 @@ bớt thì không huỷ, báo rõ mã, lô, còn bao nhiêu — phải huỷ ch�
 trong ngày ra **đúng mã lô cũ** (lô của phiếu đã huỷ không còn hàng thì được dùng lại),
 không thành `…-2`.
 
+## Ô "Ngày tính như Chủ nhật" và tham số lương dùng chung cho lương công nhật (D245)
+
+- **Hỏi** (30/11/2026): công nhật tính mấy ngày nghỉ lễ như Chủ nhật.
+- Lương công nhật (`SalaryDay`) không tính trong app SX: app **ns** tính ở máy chủ (P1 — `ns/salaryday.py`, port Client
+  Script). Từ 30/11/2026 P1 coi Chủ nhật + **mọi ngày ở ô SX Settings → "Ngày tính như Chủ nhật"** là ngày làm thêm (công
+  × hệ số) — **cùng ô** lương khoán dùng (D241), đọc bằng đúng hàm `doc_ngay_he_so` của app này. P1 cũng đọc hệ số, ăn
+  ca / ăn đêm, chuyên cần, ngày công chuẩn, hỗ trợ, thâm niên, tháng cao điểm từ SX Settings (từ khi có P1, SPEC ns §7).
+- **Nay** (chỉ mô tả, không đổi cách tính của app SX): mô tả ô *Ngày tính như Chủ nhật*, *Hệ số ngày Chủ nhật / ngày lễ*
+  và hai mục *Ăn ca / ăn đêm…*, *Tham số tính lương khoán* ghi rõ lương công nhật (app ns, khi bật tính ở máy chủ) dùng
+  chung — đổi ở đây là đổi cho cả hai loại lương. Thêm ngày lễ (30/04, 01/05, 02/09, Tết `dd/mm/yyyy`) = sửa ô đó.
+- **Cập nhật** (đổi mô tả DocType SX Settings): `git pull` → `bench --site site1.local migrate` → `bench restart`.
+
 ## Phiếu lương khoán lấy bảo hiểm từ hồ sơ công nhân (D244)
 
 - **Hỏi** (30/11/2026): phiếu lương công khoán không load phần bảo hiểm từ công nhân ra để trừ.
@@ -445,6 +457,7 @@ không thành `…-2`.
 - Chỉ **lương khoán** (phiếu lương sản lượng). **Lương công nhật không tính trong app SX**: dòng ★ Công nhật ở màn Ghi
   hộp chỉ đếm số hộp (không gắn người, không đơn giá, không tiền — D101), nên hệ số cho công nhật phải áp ở nơi đang
   tính lương công nhật.
+  → **D245** (30/11/2026): lương công nhật tính ở app **ns** (P1) dùng CHUNG ô này — xem mục D245.
 - Test `test-ngayle.py` (đọc ô: mọi năm / riêng năm, dấu ngăn, mục sai, 29/02; ngày hưởng hệ số; phiếu lương: 24/11 thứ
   Ba nhân 1,2 cả tiền giờ, tiền ăn không nhân, ô trống / khoảng trắng về mặc định, danh sách riêng, hệ số 1,5; SX
   Settings chặn lưu; patch: điền ô, chỉ phiếu nháp cần tính, phiếu lỗi không dừng; cấu hình). Kiểm đột biến 28/28.
