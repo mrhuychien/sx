@@ -327,6 +327,27 @@ bớt thì không huỷ, báo rõ mã, lô, còn bao nhiêu — phải huỷ ch�
 trong ngày ra **đúng mã lô cũ** (lô của phiếu đã huỷ không còn hàng thì được dùng lại),
 không thành `…-2`.
 
+## Phiếu lương khoán lấy bảo hiểm từ hồ sơ công nhân (D244)
+
+- **Hỏi** (30/11/2026): phiếu lương công khoán không load phần bảo hiểm từ công nhân ra để trừ.
+- **Vì sao**: phiếu lương sản lượng được tạo lúc chốt ngày (`chot._phieu_luong_thang`) chỉ với nhân viên / tháng / năm;
+  ô **Bảo hiểm (khấu trừ)** là ô nhập tay, không chỗ nào đọc hồ sơ → quên gõ là công nhân không bị trừ. Lương công nhật
+  (SalaryDay) thì fetch mức trừ từ hồ sơ về `baohiem` từ trước.
+- **Nay**: bảo hiểm = **mức trừ / tháng trên hồ sơ công nhân** (Nhân viên → *Bảo hiểm*, field `custom_bảo_hiểm` — cùng ô
+  công nhật đang dùng), lấy lại **mỗi lần phiếu được tính** (chốt ngày, lưu, duyệt): hồ sơ đổi mức thì phiếu nháp của
+  tháng theo ngay lần tính sau; phiếu **đã duyệt** giữ số lúc duyệt. Trừ vào Tổng khấu trừ và Thực nhận như trước.
+  - Tháng cần khác hồ sơ (vd tháng không trừ): trên phiếu tích **Nhập tay bảo hiểm** rồi sửa ô Bảo hiểm — giữ đúng số gõ,
+    kể cả 0, các lần chốt ngày sau không ghi đè. Bỏ tích là lấy lại theo hồ sơ. Ô Bảo hiểm chỉ sửa được khi đã tích.
+  - Site không có field `custom_bảo_hiểm` trên Employee: phiếu giữ số đang có (không tự về 0, không lỗi khi chốt ngày).
+- **Patch** `sx.patches.d244_bao_hiem_tu_ho_so` (một lần, khi migrate) cho **phiếu nháp** đang có: bảo hiểm 0 mà hồ sơ có
+  mức → tính lại (lưu lại); đã gõ tay **đúng** mức hồ sơ → không đụng; gõ tay **khác** mức hồ sơ → giữ số, đánh dấu *Nhập
+  tay bảo hiểm*. Phiếu đã duyệt / đã huỷ không đụng (tháng đã chốt thiếu bảo hiểm phải huỷ duyệt rồi sửa — việc của người
+  làm lương); phiếu lỗi khi lưu được in ra, không dừng migrate.
+- Test `test-baohiem.py` (phiếu mới lấy mức hồ sơ, hồ sơ đổi mức, hồ sơ 0 / trống, Nhập tay giữ 0 và giữ số, bỏ tích,
+  site thiếu field, DocType, patch: phân loại, không ghi đè số gõ tay, không đụng phiếu duyệt / huỷ, phiếu lỗi, chạy lại
+  vô hại). Kiểm đột biến 10/10. `test-giocong.py` / `test-ngayle.py`: frappe giả thêm `get_meta` (site không có field).
+- **Cập nhật** (đổi DocType SX Phieu Luong + patch): `git pull` → `bench --site site1.local migrate` → `bench restart`.
+
 ## Ghi hộp: tin "Copy thay đổi" ghi rõ đổi gì so với lần gửi trước (D243)
 
 - **Hỏi** (29/11/2026): phần copy thay đổi thêm phần thay đổi gì so với bản trước.

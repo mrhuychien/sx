@@ -40,6 +40,9 @@ CAI = {}         # SX Settings giả — get_settings() trả dict này
 frappe = types.ModuleType("frappe")
 frappe.throw = lambda m, e=None, title=None: (_ for _ in ()).throw(Loi(str(m)))
 frappe.__dict__["_"] = lambda s: s
+# D244: phiếu lương đọc mức bảo hiểm trên hồ sơ (Employee.custom_bảo_hiểm) — bài này giả site KHÔNG có field đó
+# (phiếu giữ nguyên ô Bảo hiểm); D244 kiểm riêng ở test-baohiem.py.
+frappe.get_meta = lambda dt: types.SimpleNamespace(has_field=lambda f: False)
 frappe.db = types.SimpleNamespace(exists=lambda *a, **k: None, get_value=lambda *a, **k: None)
 fu = types.ModuleType("frappe.utils")
 fu.cint = lambda v: int(float(v or 0))

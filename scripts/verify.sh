@@ -219,6 +219,11 @@ python3 scripts/test-luong.py > /tmp/sx-luong.log 2>&1 \
 python3 scripts/test-ngayle.py > /tmp/sx-ngayle.log 2>&1 \
   && tail -1 /tmp/sx-ngayle.log \
   || { cat /tmp/sx-ngayle.log; loi=1; }
+# D244: phiếu lương khoán lấy bảo hiểm từ hồ sơ công nhân (Employee.custom_bảo_hiểm) mỗi lần tính; "Nhập tay bảo hiểm"
+# giữ số gõ tay (kể cả 0); site thiếu field không nổ / không về 0; patch không ghi đè số gõ tay, không đụng phiếu đã duyệt.
+python3 scripts/test-baohiem.py > /tmp/sx-baohiem.log 2>&1 \
+  && tail -1 /tmp/sx-baohiem.log \
+  || { cat /tmp/sx-baohiem.log; loi=1; }
 # D234: thẻ phiếu lương — từng ngày làm được gì, số lượng, đơn giá, thành tiền, cộng ngày. Chromium thật + CSS thật ở
 # màn 360px: đúng cột, dòng chưa có giá không đọc như "0 đồng", không phải kéo ngang, đầu cột dính khi cuộn.
 node scripts/test-phieuluong.mjs > /tmp/sx-phieuluong.log 2>&1 \

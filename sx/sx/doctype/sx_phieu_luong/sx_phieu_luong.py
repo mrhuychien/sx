@@ -24,6 +24,8 @@ Script), chỉ khác: tính ở SERVER lúc validate, nên gọi bằng API hay 
                      và thiếu < 1 công. Tháng 2 không tính.
   thưởng thâm niên = 5% × (lương SP tháng này + 2 tháng liền trước)
   tổng thu nhập  = lương SP + tiền ăn + hỗ trợ + chuyên cần + hỗ trợ ngày công + thâm niên
+  bảo hiểm       = mức trừ / tháng trên HỒ SƠ công nhân (Employee → "Bảo hiểm" — như lương công nhật), lấy lại mỗi
+                   lần phiếu được tính; tích "Nhập tay bảo hiểm" thì giữ số gõ trên phiếu (D244)
   thực nhận      = tổng thu nhập − (tiền phạt + bảo hiểm)
 
 Mọi con số cấu hình nằm ở SX Settings, không hardcode: đổi mức ăn ca giữa năm là
@@ -43,6 +45,11 @@ from sx.utils import get_settings
 # D241: ngày công nhân đi làm được tính NHƯ đi làm Chủ nhật (lương SP ngày × hệ số). Trước D241 chỉ có 1/1 gõ cứng;
 # chủ xưởng thêm 27/7 và 24/11 (hỏi 24/11/2026). Danh sách ở SX Settings → "Ngày tính như Chủ nhật"; ô trống = mặc định.
 NGAY_NHU_CHU_NHAT = "01/01, 27/07, 24/11"
+
+# D244: mức trừ bảo hiểm / tháng nằm trên HỒ SƠ công nhân — Employee → "Bảo hiểm" (custom field có sẵn của site; lương
+# công nhật SalaryDay fetch ô này về `baohiem` từ trước). Trước D244 phiếu khoán để ô Bảo hiểm trống — phải gõ tay từng
+# phiếu, quên là công nhân không bị trừ (hỏi 30/11/2026: "phiếu lương công khoán không load phần bảo hiểm").
+F_BAO_HIEM_HO_SO = "custom_bảo_hiểm"
 
 
 def _cau_hinh():
@@ -96,6 +103,14 @@ def doc_ngay_he_so(chuoi):
     return hang_nam, rieng, sai
 
 
+def bao_hiem_ho_so(employee):
+    """Mức trừ bảo hiểm / tháng trên hồ sơ công nhân (D244). None khi site không có field đó hoặc không có mã nhân viên
+    — phiếu khi đó giữ nguyên số đang có (không tự về 0)."""
+    if not employee or not frappe.get_meta("Employee").has_field(F_BAO_HIEM_HO_SO):
+        return None
+    return flt(frappe.db.get_value("Employee", employee, F_BAO_HIEM_HO_SO))
+
+
 def _la_ngay_he_so(ngay, ngay_he_so=None):
     """Ngày hưởng hệ số: Chủ nhật, và các ngày tính như Chủ nhật (`doc_ngay_he_so`; không truyền → mặc định
     1/1, 27/7, 24/11). Trước D241: Chủ nhật và 1/1 gõ cứng — ngày khác do chủ xưởng / bộ phận lương quyết."""
@@ -111,6 +126,7 @@ class SXPhieuLuong(Document):
         self.tinh_chi_tiet(cf)
         self.tinh_theo_ngay(cf)
         self.tinh_phat()
+        self.lay_bao_hiem()
         self.tinh_tong(cf)
         if self.docstatus == 0:
             self.trang_thai = "Nháp"
@@ -186,6 +202,16 @@ class SXPhieuLuong(Document):
         self.dong = sorted(self.dong, key=lambda r: getdate(r.ngay))
         for i, r in enumerate(self.dong, start=1):
             r.idx = i
+
+    def lay_bao_hiem(self):
+        """D244: bảo hiểm khấu trừ = mức trên hồ sơ công nhân, lấy lại MỖI lần phiếu được tính (chốt ngày, lưu, duyệt):
+        hồ sơ đổi mức thì phiếu nháp của tháng theo ngay lần tính sau; phiếu đã duyệt giữ số lúc duyệt. Tích "Nhập tay
+        bảo hiểm" (bao_hiem_tay) thì giữ đúng số gõ trên phiếu, kể cả 0 — vd tháng không trừ."""
+        if cint(self.get("bao_hiem_tay")):
+            return
+        muc = bao_hiem_ho_so(self.employee)
+        if muc is not None:
+            self.bao_hiem = muc
 
     def tinh_phat(self):
         for r in self.phat:
