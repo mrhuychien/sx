@@ -20,8 +20,10 @@ Script), chỉ khác: tính ở SERVER lúc validate, nên gọi bằng API hay 
   ngày công      = số ngày có ăn ca  +  0,5 × số ngày chỉ có ăn đêm
   chuyên cần     = ngưỡng thường nếu ngày công > 25 hoặc ≥ (ngày SX − 0,5)
                    ngày SX > 29 và thiếu < 1 công -> mức cao (tháng cao điểm cao hơn)
+                   ngày SX > 29, chỉ nghỉ 1 ngày Chủ nhật (/ ngày tính như Chủ nhật), ngày thường đủ -> mức cao
+                   thường (300.000) cả tháng cao điểm — D246, quy chế 09/TB-HGC §2
   hỗ trợ ngày công = (ngày công chuẩn − ngày công) × đơn giá, chỉ khi ngày SX < chuẩn
-                     và thiếu < 1 công. Tháng 2 không tính.
+                     và thiếu < 1 công. Tháng 2 không tính (Tết nguyên đán — chủ xưởng xác nhận 01/12/2026).
   thưởng thâm niên = 5% × (lương SP tháng này + 2 tháng liền trước)
   tổng thu nhập  = lương SP + tiền ăn + hỗ trợ + chuyên cần + hỗ trợ ngày công + thâm niên
   bảo hiểm       = mức trừ / tháng trên HỒ SƠ công nhân (Employee → "Bảo hiểm" — như lương công nhật), lấy lại mỗi
@@ -32,6 +34,7 @@ Mọi con số cấu hình nằm ở SX Settings, không hardcode: đổi mức 
 chuyện thường, mà sửa code để đổi một con số thì lần sau không ai dám đổi.
 """
 
+import calendar
 import re
 from datetime import date
 
@@ -109,6 +112,15 @@ def bao_hiem_ho_so(employee):
     if not employee or not frappe.get_meta("Employee").has_field(F_BAO_HIEM_HO_SO):
         return None
     return flt(frappe.db.get_value("Employee", employee, F_BAO_HIEM_HO_SO))
+
+
+def so_ngay_he_so(thang, nam, ngay_he_so=None):
+    """Số ngày hưởng hệ số (Chủ nhật + ngày tính như Chủ nhật) trong tháng — D246. Tháng / năm hỏng → None."""
+    try:
+        so_ngay = calendar.monthrange(cint(nam), cint(thang))[1]
+    except Exception:
+        return None
+    return sum(1 for d in range(1, so_ngay + 1) if _la_ngay_he_so(date(cint(nam), cint(thang), d), ngay_he_so))
 
 
 def _la_ngay_he_so(ngay, ngay_he_so=None):
@@ -251,7 +263,22 @@ class SXPhieuLuong(Document):
         if ngay_sx > 29 and ngay_sx - cong < 1:
             muc = (cf["cc_du_cao_diem"] if cint(self.thang) in cf["thang_cao_diem"]
                    else cf["cc_du"])
+        # D246 — quy chế 09/TB-HGC §2 "nghỉ 01 ngày vào chủ nhật … vẫn được thưởng chuyên cần" (chủ xưởng xác nhận
+        # 01/12/2026: xưởng chạy cả tháng mà chỉ nghỉ 1 ngày Chủ nhật → 300.000, cả tháng cao điểm — mức 1.000.000 đòi
+        # đủ 100% cả Chủ nhật). Thiếu đúng 1 công, và ngày thường đi đủ (ngày SX − số Chủ nhật / ngày như Chủ nhật).
+        elif ngay_sx > 29 and ngay_sx - cong <= 1 and self._nghi_chi_chu_nhat(cf, ngay_sx, cong):
+            muc = cf["cc_du"]
         return muc
+
+    def _nghi_chi_chu_nhat(self, cf, ngay_sx, cong):
+        """Phần công thiếu nằm hết ở ngày Chủ nhật / ngày tính như Chủ nhật: công ngày thường ≥ ngày SX − số ngày đó
+        trong tháng (xưởng chạy cả tháng thì chạy cả các ngày đó). Công một dòng: ăn ca = 1, chỉ ăn đêm = 0,5."""
+        n_cn = so_ngay_he_so(self.thang, self.nam, cf["ngay_he_so"])
+        if n_cn is None:
+            return False
+        cong_cn = sum((1 if cint(r.an_ca) > 0 else 0.5 if cint(r.an_dem) > 0 else 0)
+                      for r in self.dong if _la_ngay_he_so(r.ngay, cf["ngay_he_so"]))
+        return cong - cong_cn >= ngay_sx - n_cn
 
     def _ho_tro_ngay_cong(self, cf):
         """Xưởng chạy ÍT ngày hơn chuẩn mà công nhân đi đủ -> bù cho phần thiếu.

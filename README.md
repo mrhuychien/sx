@@ -327,6 +327,25 @@ bớt thì không huỷ, báo rõ mã, lô, còn bao nhiêu — phải huỷ ch�
 trong ngày ra **đúng mã lô cũ** (lô của phiếu đã huỷ không còn hàng thì được dùng lại),
 không thành `…-2`.
 
+## Chuyên cần: xưởng chạy cả tháng, nghỉ 1 ngày Chủ nhật vẫn 300.000 (D246 — quy chế 09/TB-HGC)
+
+- **Hỏi** (01/12/2026): rà soát quy chế lương — thưởng 2026 (Thông báo 09/TB-HGC ngày 02/11/2026, áp dụng 01/11/2026).
+  §2: "Trong tháng người lao động nghỉ 01 ngày vào chủ nhật hoặc ½ ngày vào ngày bình thường thì vẫn được thưởng chuyên
+  cần". Chủ xưởng xác nhận: xưởng chạy cả tháng mà chỉ nghỉ 1 ngày Chủ nhật → **300.000**, cả tháng cao điểm (mức
+  1.000.000 đòi đủ 100% các ngày cả Chủ nhật). Trước D246: thiếu ≥ 1 công là rơi xuống 200.000.
+- **Quy tắc** (`SXPhieuLuong._chuyen_can`): ngày SX > 29, thiếu đúng 1 công (ngày SX − ngày công ≤ 1), và **ngày thường đi
+  đủ**: công ngày thường ≥ ngày SX − số Chủ nhật / ngày tính như Chủ nhật trong tháng (`so_ngay_he_so`; công một dòng: ăn
+  ca = 1, chỉ ăn đêm = ½) → mức *xưởng chạy > 29 ngày* (300.000). Nghỉ 1 ngày thường, nghỉ Chủ nhật + ½ ngày thường
+  ("hoặc", không phải "và"), nghỉ 2 Chủ nhật, xưởng chạy ≤ 29 ngày → như cũ. Thiếu ≤ ½ công vẫn mức cao (1.000.000 tháng
+  cao điểm) như cũ. Giới hạn: tháng 31 ngày xưởng chạy 30 mà ngày nghỉ của xưởng là Chủ nhật thì không tách được ngày
+  công nhân nghỉ là thường hay Chủ nhật — tính có lợi cho công nhân.
+- Cùng đợt (đã xác nhận, không đổi cách tính): tháng 2 không có hỗ trợ ngày công (vướng Tết nguyên đán); **Tháng cao
+  điểm** là chỗ chọn tháng — hết đợt thưởng đặc biệt thì ghi **0** (để trống = mặc định 11,12,1); đơn giá khoán /
+  lương cơ bản do người dùng tự cài. Lương công nhật (app ns) áp cùng quy tắc chuyên cần. Mô tả các ô SX Settings ghi rõ.
+- `scripts/test-chuyencan.py` (controller thật). **Cập nhật**: `git pull` → `bench --site site1.local migrate` (mô tả
+  SX Settings) → `bench restart`; phiếu khoán nháp tính lại ở lần lưu kế tiếp — tính ngay cả tháng: lệnh
+  `ns.quy_che.tinh_lai_thang` của app ns.
+
 ## Ô "Ngày tính như Chủ nhật" và tham số lương dùng chung cho lương công nhật (D245)
 
 - **Hỏi** (30/11/2026): công nhật tính mấy ngày nghỉ lễ như Chủ nhật.

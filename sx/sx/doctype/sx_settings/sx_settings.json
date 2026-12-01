@@ -267,7 +267,7 @@
    "fieldtype": "Currency",
    "label": "Hỗ trợ mỗi ngày công thiếu",
    "default": "70000",
-   "description": "Chỉ tính khi xưởng chạy ÍT ngày hơn chuẩn mà người ta vẫn đi gần đủ. Tháng 2 không tính."
+   "description": "Chỉ tính khi xưởng chạy ÍT ngày hơn chuẩn mà người ta vẫn đi gần đủ. Tháng 2 không tính (vướng Tết nguyên đán — chủ xưởng xác nhận 01/12/2026)."
   },
   {
    "fieldname": "column_break_luong",
@@ -284,21 +284,22 @@
    "fieldname": "chuyen_can_du",
    "fieldtype": "Currency",
    "label": "Chuyên cần — xưởng chạy > 29 ngày",
-   "default": "300000"
+   "default": "300000",
+   "description": "Xưởng chạy cả tháng (> 29 ngày) mà đi đủ. Nghỉ đúng 1 ngày Chủ nhật (hoặc ngày tính như Chủ nhật), ngày thường đủ, vẫn được mức này — cả tháng cao điểm (quy chế 09/TB-HGC §2, D246)."
   },
   {
    "fieldname": "chuyen_can_du_cao_diem",
    "fieldtype": "Currency",
    "label": "Chuyên cần — tháng cao điểm",
    "default": "1000000",
-   "description": "Áp cho các tháng liệt kê bên dưới, khi xưởng chạy > 29 ngày mà đi đủ."
+   "description": "Áp cho các tháng liệt kê bên dưới, khi xưởng chạy > 29 ngày mà đi đủ cả Chủ nhật (thiếu không quá nửa công). Nghỉ 1 ngày Chủ nhật thì về mức xưởng chạy > 29 ngày."
   },
   {
    "fieldname": "thang_cao_diem",
    "fieldtype": "Data",
    "label": "Tháng cao điểm",
    "default": "11,12,1",
-   "description": "Danh sách tháng, cách nhau dấu phẩy. Mặc định 11,12,1 (mùa Tết)."
+   "description": "Chọn tháng có chuyên cần mức cao điểm: ghi các tháng, cách nhau dấu phẩy (vd 11,12,1 — quy chế 09/TB-HGC: 11/2026, 12/2026, 1/2027). Hết đợt (không tháng nào): ghi 0 — để trống là về mặc định 11,12,1."
   },
   {
    "fieldname": "ty_le_tham_nien",
@@ -322,7 +323,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-11-30 13:00:00.000000",
+ "modified": "2026-12-01 16:00:00.000000",
  "modified_by": "Administrator",
  "module": "SX",
  "name": "SX Settings",
