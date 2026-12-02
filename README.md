@@ -327,6 +327,33 @@ bớt thì không huỷ, báo rõ mã, lô, còn bao nhiêu — phải huỷ ch�
 trong ngày ra **đúng mã lô cũ** (lô của phiếu đã huỷ không còn hàng thì được dùng lại),
 không thành `…-2`.
 
+## Xuất bảng đơn giá công khoán: Excel + bản in (D247)
+
+- **Hỏi** (02/12/2026): "viết chức năng xuất bảng đơn giá công khoán". Bảng đơn giá (`SX Bang Don Gia`) chỉ sửa được
+  trên form Desk — không có chỗ xem gọn cả bảng, gửi đi hay in dán bảng tin.
+- **Ở đâu**: màn **Quản lý → thẻ 💲 Bảng đơn giá khoán** (gập sẵn, cạnh Phiếu lương). Mở ra chọn bảng — mặc định bảng
+  **đang áp dụng hôm nay** (đúng bảng màn Ghi hộp tra giá, `sx.utils.bang_don_gia`), chọn được bảng cũ / bảng sắp áp
+  dụng → **⬇️ Xuất Excel** · **🖨️ In bảng giá** (tab mới) · *Sửa giá trên Desk*. Trên Desk: form **SX Bang Don Gia →
+  Xuất bảng giá → Xuất Excel / In bảng giá** (form đang sửa dở thì nhắc Lưu trước — xuất đọc bảng đã lưu).
+- **Excel** (`sx.api.banggia.xuat_excel?ten=…` → `Bang-don-gia-khoan-<bảng>.xlsx`): tiêu đề (công ty, bảng, hiệu lực,
+  số dòng / mã / dòng chưa có giá, giờ xuất, ghi chú bảng); cột STT · Mã hàng · Tên hàng · Nhóm hàng · Cách làm · Đơn
+  giá (đ/hộp) · Ghi chú; đơn giá là **số** (`#,##0` — cộng, lọc được); lọc sẵn, cố định dòng tiêu đề, in vừa ngang A4
+  (lặp dòng tiêu đề mỗi trang); cuối bảng đơn giá làm theo giờ mức 1 / mức 2 (SX Settings).
+- **Bản in** (`/banggia?ten=…`): A4 dọc, chia theo nhóm hàng, "Giá chung" / "chưa có giá", khung đơn giá làm theo giờ,
+  chú thích, ký Người lập · Kế toán · Giám đốc duyệt; thanh nút Tải Excel / In ở trên (không in ra).
+- **Thứ tự**: nhóm hàng → tên hàng → giá chung trước các cách làm, theo **bảng chữ cái tiếng Việt** (đ sau d, ă â sau a,
+  ô ơ sau o, dấu thanh xét sau chữ cái) — không theo mã Unicode ("Bánh đậu xanh" đứng trước "Bánh trung thu").
+- **Giá tạm** (≤ 1 đồng — D224: khai cách làm trước, nhập giá sau) không phải giá: bản in ghi "chưa có giá", Excel để
+  trống ô đơn giá + ghi chú đỏ; thẻ nhắc số dòng chưa có giá trước khi xuất.
+- Tên công ty: SX Settings → Công ty (tên đầy đủ của Company). Tên trên site viết tắt thì đặt `ns_in_ten_cong_ty` trong
+  site_config (ô dùng chung với mẫu in phiếu lương của app ns).
+- **Quyền**: quản lý (thẻ `banggia` — `CARD_ROLES`), System Manager, hoặc ai đọc được SX Bang Don Gia trên Desk
+  (`_guard_bg`). Chưa đăng nhập → đăng nhập rồi quay lại đúng bảng; còn lại → 403. Chỉ đọc.
+- Test: `scripts/test-banggia.py` (chọn bảng, xếp, giá tạm, Excel đọc lại bằng openpyxl, quyền, trang in),
+  `scripts/test-banggia.mjs` (thẻ trong Chromium 360px + nút trên form Desk). Đột biến 21/21 bị bắt.
+- **Cập nhật**: `git pull` → `bench --site site1.local migrate` (xoá cache: nút trên form Desk + trang `/banggia`) →
+  `bench restart` → tải lại `/sx` (Ctrl+Shift+R). Build **sx-178**.
+
 ## Chuyên cần: xưởng chạy cả tháng, nghỉ 1 ngày Chủ nhật vẫn 300.000 (D246 — quy chế 09/TB-HGC)
 
 - **Hỏi** (01/12/2026): rà soát quy chế lương — thưởng 2026 (Thông báo 09/TB-HGC ngày 02/11/2026, áp dụng 01/11/2026).

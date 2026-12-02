@@ -179,11 +179,12 @@ VIEW_CARDS = {
     # qcnhac đứng ĐẦU: việc QC đang treo phải đập vào mắt trước cả nút chốt ngày.
     # nogia (D99): sổ nợ đơn giá vào hộp — lương khoán đang 0 đồng chờ khai giá.
     # phieuluong (D110): xem nhanh phiếu lương tháng — gập sẵn, sau thẻ chốt ngày.
+    # banggia (D247): xuất bảng đơn giá công khoán ra Excel / bản in — gập sẵn, cạnh phiếu lương.
     # truyxuat (D115): truy xuất nguồn gốc 2 chiều — thay ô "nhập mã batch" cũ.
     # lichchot (D117): chốt ngày bằng lịch tháng — bấm ngày, xem nhanh, chốt luôn.
     # Thay thẻ chotngay (vẫn giữ file: lịch dùng lại phần nút chốt của nó).
     "quanly": ["qcnhac", "nobom", "nogia", "novaohop", "lohsd", "kiemke", "lichchot", "truyxuat",
-               "phieuluong", "luutrinhbtp", "nguoidung"],
+               "phieuluong", "banggia", "luutrinhbtp", "nguoidung"],
 }
 
 # card nào role nào được GỌI API (chốt bảo mật thật — không phải ẩn tab)
@@ -225,6 +226,9 @@ CARD_ROLES = {
     # Lịch tháng (D108): ai vào được tab nào thì xem được lịch tab đó. Chỉ đọc.
     # Phiếu lương (D110): lương của người khác — chỉ quản lý.
     "phieuluong": [QUAN_LY],
+    # Bảng đơn giá khoán (D247): XUẤT ra Excel / in — đơn giá là tiền công cả xưởng, chỉ quản lý (ai đọc được
+    # SX Bang Don Gia trên Desk thì xuất được từ form Desk — chốt trong sx/api/banggia._guard_bg).
+    "banggia": [QUAN_LY],
     # Truy xuất (D115): đọc xuyên mọi chứng từ (mua, sản xuất, bán, lương người
     # vào hộp) — chỉ quản lý.
     # D132 (W06): Ban ISO diễn tập truy xuất (BM.02.04) — vào qua tab Truy xuất màn QC.

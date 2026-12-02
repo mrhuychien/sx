@@ -9,7 +9,7 @@ import { apDungMua, iconMua, moChonMua } from '/assets/sx/sx/components/mua.js';
 import { nutTaiKhoan } from '/assets/sx/sx/components/taikhoan.js';
 import { batDauMan, doThe, xongMan } from '/assets/sx/sx/lib/do.js';
 
-const BUILD = 'sx-177';
+const BUILD = 'sx-178';
 const CTX = window.SX_CONTEXT || {};
 window.SX_APP = { build: BUILD };
 
@@ -49,6 +49,7 @@ const CARD_PATHS = {
   novaohop: '/assets/sx/sx/cards/novaohop.js',
   lichvaohop: '/assets/sx/sx/cards/lichvaohop.js',
   phieuluong: '/assets/sx/sx/cards/phieuluong.js',
+  banggia: '/assets/sx/sx/cards/banggia.js',
   lichghiso: '/assets/sx/sx/cards/lichghiso.js',
   lichnhapkho: '/assets/sx/sx/cards/lichnhapkho.js',
   truyxuat: '/assets/sx/sx/cards/truyxuat.js',

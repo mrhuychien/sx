@@ -234,6 +234,14 @@ python3 scripts/test-chuyencan.py > /tmp/sx-chuyencan.log 2>&1 \
 node scripts/test-phieuluong.mjs > /tmp/sx-phieuluong.log 2>&1 \
   && tail -1 /tmp/sx-phieuluong.log \
   || { cat /tmp/sx-phieuluong.log; loi=1; }
+# D247: xuất bảng đơn giá khoán (Excel + bản in). Xuất nhầm bảng (không phải bảng đang áp dụng / bảng vừa chọn), dòng
+# giá tạm in thành "1 đ" hay "0 đ" thay vì "chưa có giá", sót đơn giá giờ, người không phải quản lý tải được bảng giá.
+python3 scripts/test-banggia.py > /tmp/sx-banggia.log 2>&1 \
+  && tail -1 /tmp/sx-banggia.log \
+  || { cat /tmp/sx-banggia.log; loi=1; }
+node scripts/test-banggia.mjs > /tmp/sx-banggia-js.log 2>&1 \
+  && tail -1 /tmp/sx-banggia-js.log \
+  || { cat /tmp/sx-banggia-js.log; loi=1; }
 
 # D111: nút copy sản lượng từng hỏng im lặng (hàm ngoài render gọi biến trong render).
 # Bấm đúng nút trong Chromium thật và đọc lại clipboard.

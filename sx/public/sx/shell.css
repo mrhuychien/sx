@@ -2217,3 +2217,10 @@ b.sx-tx-kl-loi { background: none; }
 .sx-nk-gan, .sx-nk-cho { border-top: 1px solid var(--sx-line); padding-top: var(--sx-s2); }
 .sx-nk-trang { display: flex; align-items: center; justify-content: space-between; gap: var(--sx-s2); }
 .sx-nk-trang .sx-btn { flex: none; }
+
+/* D247: thẻ Bảng đơn giá khoán — chọn bảng, tóm tắt, nút xuất */
+.sx-bg-chon { margin: .2rem 0 .6rem; }
+.sx-bg-tom { font-size: var(--sx-f-sm, .9rem); color: var(--sx-text-2, #475569); margin-bottom: .5rem; }
+.sx-bg-tom b { color: var(--sx-text, #0f172a); }
+.sx-bg-nut { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .6rem; }
+.sx-bg-nut .sx-btn { text-decoration: none; }
