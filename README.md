@@ -350,7 +350,7 @@ không thành `…-2`.
 - **Quyền**: quản lý (thẻ `banggia` — `CARD_ROLES`), System Manager, hoặc ai đọc được SX Bang Don Gia trên Desk
   (`_guard_bg`). Chưa đăng nhập → đăng nhập rồi quay lại đúng bảng; còn lại → 403. Chỉ đọc.
 - Test: `scripts/test-banggia.py` (chọn bảng, xếp, giá tạm, Excel đọc lại bằng openpyxl, quyền, trang in),
-  `scripts/test-banggia.mjs` (thẻ trong Chromium 360px + nút trên form Desk). Đột biến 21/21 bị bắt.
+  `scripts/test-banggia.mjs` (thẻ trong Chromium 360px + nút trên form Desk). Đột biến 22/22 bị bắt.
 - **Cập nhật**: `git pull` → `bench --site site1.local migrate` (xoá cache: nút trên form Desk + trang `/banggia`) →
   `bench restart` → tải lại `/sx` (Ctrl+Shift+R). Build **sx-178**.
 
