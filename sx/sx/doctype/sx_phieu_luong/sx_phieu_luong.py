@@ -18,6 +18,9 @@ Script), chỉ khác: tính ở SERVER lúc validate, nên gọi bằng API hay 
   thu nhập ngày  = lương SP ngày × HỆ SỐ + tiền ăn        (hệ số 1.2 nếu Chủ nhật / ngày tính như Chủ nhật:
                    SX Settings → "Ngày tính như Chủ nhật", mặc định 1/1, 27/7, 24/11 — D241)
   ngày công      = số ngày có ăn ca  +  0,5 × số ngày chỉ có ăn đêm
+                   công nhân GHI GỘP cả tháng (SX Settings → "Công nhân ghi gộp cả tháng", D249 — vd rang đỗ: cuối
+                   tháng ghi một dòng sản lượng + số suất ăn ca): ngày công = TỔNG số suất ăn ca (dòng chỉ ăn đêm:
+                   0,5 × số suất); dòng không nhân hệ số Chủ nhật; thiếu đúng 1 công coi như nghỉ Chủ nhật (D246)
   chuyên cần     = ngưỡng thường nếu ngày công > 25 hoặc ≥ (ngày SX − 0,5)
                    ngày SX > 29 và thiếu < 1 công -> mức cao (tháng cao điểm cao hơn)
                    ngày SX > 29, chỉ nghỉ 1 ngày Chủ nhật (/ ngày tính như Chủ nhật), ngày thường đủ -> mức cao
@@ -122,6 +125,22 @@ def cong_nhat_ghi_hop():
     return {r.get("employee") for r in (get_settings().get("them_ghi_hop") or []) if r.get("employee")}
 
 
+def cong_nhan_ghi_gop():
+    """D249: mã Employee của công nhân ăn theo sản lượng được ghi GỘP cả tháng một lần (SX Settings → "Công nhân ghi gộp
+    cả tháng") — hỏi 03/12/2026: công nhân rang đỗ HR-EMP-00064, "cuối tháng tổng hợp ghi 1 lần sản lượng và ăn ca …
+    tính số lượng ăn ca bằng số ngày công để xét chuyên cần"."""
+    return {r.get("employee") for r in (get_settings().get("ghi_gop_thang") or []) if r.get("employee")}
+
+
+def cong_cua_dong(r, gop=False):
+    """Công của MỘT dòng ngày. Thường: có ăn ca = 1, chỉ ăn đêm = 0,5. Ghi gộp cả tháng (D249): dòng mang số suất của
+    nhiều ngày → công = số suất ăn ca; dòng chỉ có ăn đêm = 0,5 × số suất (cùng quy tắc, nhân theo số suất)."""
+    ca, dem = cint(r.an_ca), cint(r.an_dem)
+    if gop:
+        return ca if ca > 0 else 0.5 * dem if dem > 0 else 0
+    return 1 if ca > 0 else 0.5 if dem > 0 else 0
+
+
 def so_ngay_he_so(thang, nam, ngay_he_so=None):
     """Số ngày hưởng hệ số (Chủ nhật + ngày tính như Chủ nhật) trong tháng — D246. Tháng / năm hỏng → None."""
     try:
@@ -143,6 +162,7 @@ class SXPhieuLuong(Document):
     def validate(self):
         self.validate_ky()
         cf = _cau_hinh()
+        cf["gop"] = bool(self.employee) and self.employee in cong_nhan_ghi_gop()      # D249
         self.tinh_chi_tiet(cf)
         self.tinh_theo_ngay(cf)
         self.tinh_phat()
@@ -217,7 +237,9 @@ class SXPhieuLuong(Document):
             r.thu = THU[d.weekday()]
             r.tien_an = (cint(r.an_ca) * cf["an_ca"] + cint(r.an_dem) * cf["an_dem"])
             r.luong_sp = flt(sp_theo_ngay.get(str(d), 0))
-            r.he_so = cf["he_so_le"] if _la_ngay_he_so(d, cf["ngay_he_so"]) else 1.0
+            # D249: dòng ghi gộp cả tháng — ngày trên dòng chỉ là ngày GHI (cuối tháng), không phải ngày làm; rơi vào
+            # Chủ nhật (31/01/2027) mà nhân hệ số là sản lượng cả tháng tăng 20%.
+            r.he_so = cf["he_so_le"] if not cf.get("gop") and _la_ngay_he_so(d, cf["ngay_he_so"]) else 1.0
             r.thu_nhap_ngay = r.luong_sp * flt(r.he_so) + flt(r.tien_an)
         self.dong = sorted(self.dong, key=lambda r: getdate(r.ngay))
         for i, r in enumerate(self.dong, start=1):
@@ -249,10 +271,8 @@ class SXPhieuLuong(Document):
             flt(r.thu_nhap_ngay) - flt(r.tien_an) for r in self.dong)
         self.tien_an = sum(flt(r.tien_an) for r in self.dong)
 
-        # Ngày công: có ăn ca = 1 công; chỉ ăn đêm = nửa công.
-        so_ca = sum(1 for r in self.dong if cint(r.an_ca) > 0)
-        so_dem = sum(1 for r in self.dong if cint(r.an_dem) > 0 and cint(r.an_ca) == 0)
-        self.ngay_cong = so_ca + so_dem * 0.5
+        # Ngày công: có ăn ca = 1 công; chỉ ăn đêm = nửa công. Ghi gộp cả tháng (D249): = tổng số suất ăn ca.
+        self.ngay_cong = sum(cong_cua_dong(r, cf.get("gop")) for r in self.dong)
 
         self.chuyen_can = self._chuyen_can(cf)
         self.ho_tro_ngay_cong = self._ho_tro_ngay_cong(cf)
@@ -290,8 +310,10 @@ class SXPhieuLuong(Document):
         n_cn = so_ngay_he_so(self.thang, self.nam, cf["ngay_he_so"])
         if n_cn is None:
             return False
-        cong_cn = sum((1 if cint(r.an_ca) > 0 else 0.5 if cint(r.an_dem) > 0 else 0)
-                      for r in self.dong if _la_ngay_he_so(r.ngay, cf["ngay_he_so"]))
+        # D249: công Chủ nhật đếm theo DÒNG (tối đa 1 / dòng) cả với người ghi gộp — dòng gộp mang công của cả tháng
+        # chứ không phải của ngày ghi; đếm theo số suất thì ghi gộp vào Chủ nhật là mất mức này. Hệ quả: người ghi gộp
+        # thiếu đúng 1 công luôn được coi như nghỉ Chủ nhật (không biết nghỉ ngày nào), ghi vào thứ mấy cũng vậy.
+        cong_cn = sum(cong_cua_dong(r) for r in self.dong if _la_ngay_he_so(r.ngay, cf["ngay_he_so"]))
         return cong - cong_cn >= ngay_sx - n_cn
 
     def _ho_tro_ngay_cong(self, cf):

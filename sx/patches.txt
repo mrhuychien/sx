@@ -41,3 +41,4 @@ sx.patches.d238_icon_sx_vao_bo_cuc
 sx.patches.d241_ngay_nhu_chu_nhat
 sx.patches.d244_bao_hiem_tu_ho_so
 sx.patches.d248_cong_nhat_ghi_hop
+sx.patches.d249_ghi_gop_thang

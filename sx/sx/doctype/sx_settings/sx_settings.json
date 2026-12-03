@@ -30,6 +30,8 @@
   "an_ghi_hop",
   "section_them_ghi_hop",
   "them_ghi_hop",
+  "section_ghi_gop_thang",
+  "ghi_gop_thang",
   "section_an_ca",
   "tien_an_ca",
   "column_break_ac",
@@ -175,6 +177,19 @@
    "options": "SX Cong Nhat Ghi Hop",
    "label": "Công nhật thêm vào bảng ghi hộp",
    "description": "Hiện ở màn Ghi hộp như công khoán (ghi hộp, làm theo giờ), có trong mã quét và in thẻ QR; hộp ghi cho họ vào phiếu lương khoán (SX Phieu Luong). Phiếu khoán của họ KHÔNG trừ bảo hiểm (đã trừ ở phiếu lương công nhật). Ăn ca chấm ở bên công nhật — đừng chấm thêm ở màn Ghi hộp. Thôi: xoá dòng. QC tải lại app là thấy."
+  },
+  {
+   "fieldname": "section_ghi_gop_thang",
+   "fieldtype": "Section Break",
+   "label": "Công nhân ghi gộp cả tháng (ngày công = số suất ăn ca)",
+   "description": "D249: người ăn theo sản lượng, cuối tháng tổng hợp ghi MỘT lần sản lượng và ăn ca (vd công nhân rang đỗ)."
+  },
+  {
+   "fieldname": "ghi_gop_thang",
+   "fieldtype": "Table",
+   "options": "SX Cong Nhan Ghi Gop",
+   "label": "Công nhân ghi gộp cả tháng",
+   "description": "Phiếu lương khoán của người trong bảng này: Ngày công = TỔNG số suất ăn ca (dòng chỉ có ăn đêm: mỗi suất 0,5) thay vì đếm số ngày có ăn ca — để xét chuyên cần, hỗ trợ ngày công. Dòng ghi gộp không nhân hệ số Chủ nhật / ngày lễ (ngày trên dòng chỉ là ngày ghi). Tiền ăn vẫn = số suất × đơn giá. Thôi: xoá dòng."
   },
   {
    "fieldname": "section_an_ca",
@@ -338,7 +353,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-03 12:00:00.000000",
+ "modified": "2026-12-03 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "SX",
  "name": "SX Settings",

@@ -6,7 +6,7 @@
  "module": "SX",
  "engine": "InnoDB",
  "creation": "2026-08-25 12:00:00.000000",
- "modified": "2026-11-30 12:00:00.000000",
+ "modified": "2026-12-03 18:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "actions": [],
@@ -186,7 +186,7 @@
    "label": "Ngày công",
    "read_only": 1,
    "precision": "1",
-   "description": "Ngày có ăn ca = 1; ngày chỉ ăn đêm = 0,5."
+   "description": "Ngày có ăn ca = 1; ngày chỉ ăn đêm = 0,5. Công nhân ghi gộp cả tháng (SX Settings): = tổng số suất ăn ca."
   },
   {
    "fieldname": "luong_san_pham",

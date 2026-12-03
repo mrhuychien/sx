@@ -327,6 +327,37 @@ bớt thì không huỷ, báo rõ mã, lô, còn bao nhiêu — phải huỷ ch�
 trong ngày ra **đúng mã lô cũ** (lô của phiếu đã huỷ không còn hàng thì được dùng lại),
 không thành `…-2`.
 
+## Công nhân ghi gộp cả tháng — ngày công = số suất ăn ca (D249)
+
+- **Hỏi** (03/12/2026): "nhân sự HR-EMP-00064 là công nhân rang đỗ ăn theo sản lượng. Cuối tháng tổng hợp ghi 1 lần
+  sản lượng và ăn ca. Nhân sự này tính số lượng ăn ca bằng số ngày công để xét chuyên cần". Phiếu lương khoán đếm ngày
+  công theo SỐ DÒNG ngày (có ăn ca = 1 công, chỉ ăn đêm = ½) — người ghi gộp chỉ có một dòng cuối tháng nên ngày công
+  ra 1, mất chuyên cần dù làm đủ tháng.
+- **Cấu hình**: SX Settings → mục **Công nhân ghi gộp cả tháng** (dưới bảng thêm công nhật của D248), mỗi dòng một
+  nhân viên. CHỈ người trong bảng này đổi cách tính; mọi công khoán khác giữ nguyên (một dòng có 2 suất ăn ca vẫn là
+  1 công). HR-EMP-00064 được ghi sẵn lúc migrate (patch `d249_ghi_gop_thang`, in tên ra để đối chiếu).
+- **Cách tính** với người trong bảng (`sx_phieu_luong.cong_cua_dong`, tính ở server lúc lưu phiếu):
+  - **Ngày công = tổng số suất ăn ca** của các dòng (ghi 26 suất → 26 công; ghi làm hai lần 15 + 11 cũng 26). Dòng chỉ
+    có ăn đêm: ½ công mỗi suất. Không chặn trên theo ngày sản xuất — ghi bao nhiêu suất là bấy nhiêu công.
+  - **Chuyên cần, hỗ trợ ngày công** xét trên ngày công đó, theo đúng các mức đang có (so với *Ngày sản xuất* của
+    phiếu). Tiền ăn không đổi (vẫn số suất × đơn giá).
+  - **Không nhân hệ số Chủ nhật 1,2** cho dòng của người này: ngày trên dòng chỉ là ngày GHI — ghi rơi vào Chủ nhật
+    (31/01/2027) mà nhân hệ số thì sản lượng cả tháng tăng 20%. Sản lượng làm ngày Chủ nhật của người ghi gộp vì thế
+    cũng không có hệ số (không biết phần nào làm ngày nào). Muốn có hệ số Chủ nhật thì bỏ người đó khỏi bảng và ghi
+    theo từng ngày như công khoán khác.
+  - **Thiếu đúng 1 công khi xưởng chạy cả tháng** (ngày SX > 29): coi như nghỉ 1 ngày Chủ nhật → mức 300.000 (D246),
+    ghi vào thứ mấy cũng vậy — không biết nghỉ ngày nào nên xét theo hướng có lợi cho người lao động. Tháng cao điểm
+    đủ 100% suất mới được mức 1.000.000.
+- **Phiếu nháp đang có** của HR-EMP-00064 (vd tháng 11 chưa duyệt) được tính lại ngay lúc migrate — in `ngày công cũ →
+  mới, chuyên cần cũ → mới` cho từng phiếu. Phiếu đã duyệt không đụng. Thêm người sau này ở SX Settings: mở phiếu nháp
+  của họ bấm Lưu (hoặc chốt lại ngày) là tính lại.
+- Test `test-ghigop.py` (ngày công = suất / tiền ăn không đổi / hai dòng gộp / chỉ ăn đêm / người ngoài bảng không
+  đổi; các mức chuyên cần, tháng cao điểm, hỗ trợ ngày công; hệ số 1 kể cả ghi vào Chủ nhật; bảng trống / dòng trống /
+  site chưa migrate; patch: ghi một lần, chạy lại, thiếu nhân viên, lưu lỗi không chết migrate, tính lại phiếu nháp;
+  DocType) — 37 kiểm tra, đột biến 17/17.
+- **Đổi DocType** (bảng con mới SX Cong Nhan Ghi Gop, ô mới ở SX Settings, có patch): `git pull` → `bench --site
+  site1.local migrate` → `bench restart`. Không đổi giao diện (build giữ **sx-178**).
+
 ## Thêm công nhật vào bảng ghi hộp công khoán — Đào Quang Thông (D248)
 
 - **Hỏi** (03/12/2026): "thêm công nhân bên công nhật vào phần ghi hộp công khoán — Đào Quang Thông, HR-EMP-00078 ·

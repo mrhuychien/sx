@@ -320,6 +320,12 @@ python3 scripts/test-themghihop.py > /tmp/sx-themghihop.log 2>&1 \
   && tail -1 /tmp/sx-themghihop.log \
   || { cat /tmp/sx-themghihop.log; loi=1; }
 
+# D249: công nhân ghi gộp cả tháng (rang đỗ) — ngày công = số suất ăn ca CHỈ cho người trong bảng, tiền ăn không đổi,
+# dòng gộp không nhân hệ số Chủ nhật, chuyên cần không phụ thuộc ngày ghi; patch tính lại phiếu nháp, không chết migrate.
+python3 scripts/test-ghigop.py > /tmp/sx-ghigop.log 2>&1 \
+  && tail -1 /tmp/sx-ghigop.log \
+  || { cat /tmp/sx-ghigop.log; loi=1; }
+
 # Điện thoại xưởng chuyền tay giữa hai QC; hàng chờ nằm trong trình duyệt chứ không
 # trong tài khoản. Gửi nhầm thao tác của người trước dưới tên người sau thì nhật ký
 # ghi sai người mà không lỗi nào hiện ra.
