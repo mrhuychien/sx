@@ -27,7 +27,8 @@ Script), chỉ khác: tính ở SERVER lúc validate, nên gọi bằng API hay 
   thưởng thâm niên = 5% × (lương SP tháng này + 2 tháng liền trước)
   tổng thu nhập  = lương SP + tiền ăn + hỗ trợ + chuyên cần + hỗ trợ ngày công + thâm niên
   bảo hiểm       = mức trừ / tháng trên HỒ SƠ công nhân (Employee → "Bảo hiểm" — như lương công nhật), lấy lại mỗi
-                   lần phiếu được tính; tích "Nhập tay bảo hiểm" thì giữ số gõ trên phiếu (D244)
+                   lần phiếu được tính; tích "Nhập tay bảo hiểm" thì giữ số gõ trên phiếu (D244). Công nhật được
+                   thêm vào bảng ghi hộp (D248): 0 — bảo hiểm đã trừ ở phiếu lương công nhật của họ
   thực nhận      = tổng thu nhập − (tiền phạt + bảo hiểm)
 
 Mọi con số cấu hình nằm ở SX Settings, không hardcode: đổi mức ăn ca giữa năm là
@@ -112,6 +113,13 @@ def bao_hiem_ho_so(employee):
     if not employee or not frappe.get_meta("Employee").has_field(F_BAO_HIEM_HO_SO):
         return None
     return flt(frappe.db.get_value("Employee", employee, F_BAO_HIEM_HO_SO))
+
+
+def cong_nhat_ghi_hop():
+    """D248: mã Employee của công nhật được thêm vào bảng ghi hộp (SX Settings → "Công nhật thêm vào bảng ghi hộp").
+    Họ có HAI phiếu lương một tháng — công nhật (SalaryDay, app ns) và phiếu khoán này; khoản tính một lần mỗi tháng
+    (bảo hiểm) nằm ở phiếu công nhật."""
+    return {r.get("employee") for r in (get_settings().get("them_ghi_hop") or []) if r.get("employee")}
 
 
 def so_ngay_he_so(thang, nam, ngay_he_so=None):
@@ -218,8 +226,14 @@ class SXPhieuLuong(Document):
     def lay_bao_hiem(self):
         """D244: bảo hiểm khấu trừ = mức trên hồ sơ công nhân, lấy lại MỖI lần phiếu được tính (chốt ngày, lưu, duyệt):
         hồ sơ đổi mức thì phiếu nháp của tháng theo ngay lần tính sau; phiếu đã duyệt giữ số lúc duyệt. Tích "Nhập tay
-        bảo hiểm" (bao_hiem_tay) thì giữ đúng số gõ trên phiếu, kể cả 0 — vd tháng không trừ."""
+        bảo hiểm" (bao_hiem_tay) thì giữ đúng số gõ trên phiếu, kể cả 0 — vd tháng không trừ.
+        D248: công nhật được thêm vào bảng ghi hộp → 0 (đã trừ ở phiếu công nhật)."""
         if cint(self.get("bao_hiem_tay")):
+            return
+        # D248: công nhật được thêm vào bảng ghi hộp — mức trên hồ sơ đã trừ ở phiếu lương công nhật (SalaryDay lấy
+        # cùng ô hồ sơ); lấy nữa ở đây là trừ HAI lần một tháng. Cần trừ ở phiếu này thì tích "Nhập tay bảo hiểm".
+        if self.employee and self.employee in cong_nhat_ghi_hop():
+            self.bao_hiem = 0
             return
         muc = bao_hiem_ho_so(self.employee)
         if muc is not None:

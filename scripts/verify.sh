@@ -314,6 +314,12 @@ python3 scripts/test-anghihop.py > /tmp/sx-anghihop.log 2>&1 \
   && tail -1 /tmp/sx-anghihop.log \
   || { cat /tmp/sx-anghihop.log; loi=1; }
 
+# D248: công nhật thêm vào bảng ghi hộp (Đào Quang Thông) — "nhóm công khoán HOẶC được thêm", không làm mất công khoán;
+# cùng có ở mã quét / in thẻ QR; ẩn (D235) thắng; phiếu khoán của họ không trừ bảo hiểm lần hai; patch không thêm nhầm.
+python3 scripts/test-themghihop.py > /tmp/sx-themghihop.log 2>&1 \
+  && tail -1 /tmp/sx-themghihop.log \
+  || { cat /tmp/sx-themghihop.log; loi=1; }
+
 # Điện thoại xưởng chuyền tay giữa hai QC; hàng chờ nằm trong trình duyệt chứ không
 # trong tài khoản. Gửi nhầm thao tác của người trước dưới tên người sau thì nhật ký
 # ghi sai người mà không lỗi nào hiện ra.

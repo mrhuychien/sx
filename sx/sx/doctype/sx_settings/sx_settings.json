@@ -28,6 +28,8 @@
   "no_vh_mang_sang",
   "section_an_ghi_hop",
   "an_ghi_hop",
+  "section_them_ghi_hop",
+  "them_ghi_hop",
   "section_an_ca",
   "tien_an_ca",
   "column_break_ac",
@@ -160,6 +162,19 @@
    "options": "SX Cong Khoan An",
    "label": "Công khoán ẩn khỏi bảng ghi hộp",
    "description": "Không hiện ở màn Ghi hộp (không ghi hộp, làm theo giờ, chấm ăn ở đó), không có trong mã quét và in thẻ QR. Muốn hiện lại: xoá dòng. QC tải lại app là thấy."
+  },
+  {
+   "fieldname": "section_them_ghi_hop",
+   "fieldtype": "Section Break",
+   "label": "Công nhật thêm vào bảng ghi hộp",
+   "description": "D248: người ngoài nhóm công khoán (công nhật) có ngày làm khoán."
+  },
+  {
+   "fieldname": "them_ghi_hop",
+   "fieldtype": "Table",
+   "options": "SX Cong Nhat Ghi Hop",
+   "label": "Công nhật thêm vào bảng ghi hộp",
+   "description": "Hiện ở màn Ghi hộp như công khoán (ghi hộp, làm theo giờ), có trong mã quét và in thẻ QR; hộp ghi cho họ vào phiếu lương khoán (SX Phieu Luong). Phiếu khoán của họ KHÔNG trừ bảo hiểm (đã trừ ở phiếu lương công nhật). Ăn ca chấm ở bên công nhật — đừng chấm thêm ở màn Ghi hộp. Thôi: xoá dòng. QC tải lại app là thấy."
   },
   {
    "fieldname": "section_an_ca",
@@ -323,7 +338,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-01 16:00:00.000000",
+ "modified": "2026-12-03 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "SX",
  "name": "SX Settings",

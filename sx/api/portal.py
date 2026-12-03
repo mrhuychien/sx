@@ -61,6 +61,14 @@ def _an_ghi_hop(settings=None):
     return {r.get("employee") for r in (s.get("an_ghi_hop") or []) if r.get("employee")}
 
 
+def _them_ghi_hop(settings=None):
+    """D248: mã Employee của người NGOÀI nhóm công khoán (công nhật) vẫn hiện ở bảng ghi hộp (SX Settings → "Công nhật
+    thêm vào bảng ghi hộp") — người đó có ngày làm khoán, hộp ghi cho đúng tên để tính lương sản phẩm. Site chưa
+    migrate (chưa có bảng) → rỗng, không thêm ai."""
+    s = get_settings() if settings is None else settings
+    return {r.get("employee") for r in (s.get("them_ghi_hop") or []) if r.get("employee")}
+
+
 def _nhan_vien_vao_hop(ca_nguoi_an=False):
     """Chỉ công nhân thuộc nhóm CÔNG KHOÁN mới hiện ở bảng vào hộp.
 
@@ -69,6 +77,9 @@ def _nhan_vien_vao_hop(ca_nguoi_an=False):
     D235: trừ công khoán ở SX Settings → "Công khoán ẩn khỏi bảng ghi hộp" (tính lương kiểu khác). Lọc ở ĐÂY nên một
     chỗ đủ cho màn Ghi hộp, bảng mã quét và in thẻ QR; tên ngắn tính trên danh sách còn lại. `ca_nguoi_an=True`: lấy cả
     người đã ẩn (lệnh an_ghi_hop dò tên).
+    D248: cộng người ở SX Settings → "Công nhật thêm vào bảng ghi hộp" (ngoài nhóm công khoán, còn Active) — cũng lấy
+    ngay trong MỘT truy vấn này nên màn Ghi hộp, mã quét, in thẻ QR cùng có họ, xếp tên chung một thứ tự. Người vừa ở
+    bảng thêm vừa ở bảng ẩn: ẩn thắng.
     Trả (danh sách đã gán ten_hien_thi, cảnh báo|None).
     """
     settings = get_settings()
@@ -76,20 +87,23 @@ def _nhan_vien_vao_hop(ca_nguoi_an=False):
     gia_tri = (settings.get("gia_tri_cong_khoan") or "").strip()
     filters, canh_bao = {"status": "Active"}, None
 
-    if field and gia_tri:
-        filters[field] = gia_tri
-    else:
-        do = _do_nhom_cong_khoan()
-        if do:
-            filters[do[0]] = do[1]
-        else:
-            canh_bao = _(
-                "Chưa xác định được nhóm công khoán — đang hiện MỌI nhân viên. "
-                "Vào SX Settings điền 'Nguồn nhóm công khoán' + 'Giá trị nhóm công khoán'."
-            )
+    nhom = (field, gia_tri) if field and gia_tri else _do_nhom_cong_khoan()
+    if not nhom:
+        canh_bao = _(
+            "Chưa xác định được nhóm công khoán — đang hiện MỌI nhân viên. "
+            "Vào SX Settings điền 'Nguồn nhóm công khoán' + 'Giá trị nhóm công khoán'."
+        )
     an = set() if ca_nguoi_an else _an_ghi_hop(settings)
     if an:
         filters["name"] = ("not in", sorted(an))
+    # D248: (thuộc nhóm công khoán HOẶC được thêm tay) VÀ Active VÀ không bị ẩn. Không có ai thêm tay thì truy vấn y
+    # như trước D248. Đang hiện mọi nhân viên (chưa xác định nhóm) thì người thêm tay đã nằm sẵn trong đó.
+    them = sorted(_them_ghi_hop(settings) - an) if nhom else []
+    hoac = None
+    if nhom and them:
+        hoac = {nhom[0]: nhom[1], "name": ("in", them)}
+    elif nhom:
+        filters[nhom[0]] = nhom[1]
 
     fields = ["name", "employee_name"]
     # employee_number là mã người ta vốn đã in trên thẻ/bảng công. Ưu tiên nó làm mã
@@ -97,7 +111,7 @@ def _nhan_vien_vao_hop(ca_nguoi_an=False):
     if frappe.get_meta("Employee").has_field("employee_number"):
         fields.append("employee_number")
     ds = frappe.get_all(
-        "Employee", filters=filters, fields=fields, order_by="employee_name",
+        "Employee", filters=filters, fields=fields, order_by="employee_name", **({"or_filters": hoac} if hoac else {}),
     )
     return dat_ten_hien_thi(ds), canh_bao
 

@@ -327,6 +327,39 @@ bớt thì không huỷ, báo rõ mã, lô, còn bao nhiêu — phải huỷ ch�
 trong ngày ra **đúng mã lô cũ** (lô của phiếu đã huỷ không còn hàng thì được dùng lại),
 không thành `…-2`.
 
+## Thêm công nhật vào bảng ghi hộp công khoán — Đào Quang Thông (D248)
+
+- **Hỏi** (03/12/2026): "thêm công nhân bên công nhật vào phần ghi hộp công khoán — Đào Quang Thông, HR-EMP-00078 ·
+  Công nhật". Màn Ghi hộp chỉ hiện người thuộc nhóm công khoán (SX Settings → *Nguồn / Giá trị nhóm công khoán*); anh
+  Thông là công nhật nên không có tên để ghi hộp.
+- **Cấu hình**: SX Settings → mục **Công nhật thêm vào bảng ghi hộp** (ngay dưới bảng ẩn của D235), mỗi dòng một nhân
+  viên. Người trong bảng này, dù không thuộc nhóm công khoán:
+  - hiện ở màn Ghi hộp như công khoán (ghi hộp, làm theo giờ), có trong bảng mã quét và danh sách in thẻ QR — lấy ở
+    MỘT chỗ (`portal._nhan_vien_vao_hop`, một truy vấn: Active VÀ (nhóm công khoán HOẶC được thêm)), xếp tên và tính
+    tên ngắn chung với công khoán;
+  - vẫn là công nhật trên Employee (bộ phận không đổi) — lương công nhật (app ns) không đổi gì;
+  - đã nghỉ việc thì không hiện; vừa ở bảng thêm vừa ở bảng ẩn (D235) thì **ẩn thắng**.
+  - Thôi không ghi hộp cho họ nữa: xoá dòng. QC tải lại app là thấy.
+- **Đào Quang Thông** được ghi sẵn vào bảng lúc migrate (patch `d248_cong_nhat_ghi_hop`): chỉ ghi khi site có
+  HR-EMP-00078 và mã đó đúng tên *Đào Quang Thông* (mã mang tên khác thì in ra, không thêm — không đưa nhầm người vào
+  bảng trả lương khoán); chạy lại không thêm trùng. Người sau thêm tay ở SX Settings, không cần patch.
+- **Lương** — người này có HAI phiếu một tháng: phiếu công nhật (`SalaryDay`, app ns) và phiếu khoán (`SX Phieu
+  Luong`, tự lập lúc chốt ngày có hộp của họ; app ns và trang Tính lương của ketoan đã hiện phiếu khoán theo phiếu,
+  không theo bộ phận).
+  - **Bảo hiểm**: phiếu khoán của người trong bảng thêm **không lấy mức bảo hiểm trên hồ sơ** (để 0) — mức đó phiếu
+    công nhật đã trừ, lấy nữa là trừ hai lần một tháng. Cần trừ ở phiếu khoán thì tích *Nhập tay bảo hiểm* trên phiếu.
+    Gỡ khỏi bảng thì phiếu nháp lấy lại mức hồ sơ ở lần tính sau.
+  - **Ăn ca / ngày công**: phiếu khoán tính tiền ăn, ngày công (→ chuyên cần, hỗ trợ ngày công) theo chấm ăn ở màn
+    Ghi hộp. Ăn ca của công nhật đã chấm bên công nhật — **đừng chấm ăn thêm ở màn Ghi hộp** cho người này, không thì
+    tiền ăn tính hai nơi. (Chưa chặn bằng máy: ngày làm khoán cả ngày có thể muốn chấm ăn ở đây.)
+- Test `test-themghihop.py` (danh sách: hoặc / không mất công khoán / một truy vấn / thứ tự / tên ngắn trùng / đã nghỉ /
+  dòng trống / chưa migrate / cùng bảng ẩn / chưa cấu hình nhóm; mã quét, in thẻ QR; bảo hiểm: 0, nhập tay, phiếu lập
+  trước khi thêm, gỡ khỏi bảng, công khoán thường không đổi; patch: ghi một lần, chạy lại, sai tên, thiếu nhân viên,
+  lưu lỗi không chết migrate; DocType) — 46 kiểm tra, đột biến 16/16.
+- **Đổi DocType** (bảng con mới SX Cong Nhat Ghi Hop, ô mới ở SX Settings, có patch): `git pull` → `bench --site
+  site1.local migrate` → `bench restart`. Migrate in `D248: đã thêm Đào Quang Thông (HR-EMP-00078)…`; QC tải lại app
+  là thấy anh Thông ở màn Ghi hộp. Không đổi giao diện (build giữ **sx-178**).
+
 ## Xuất bảng đơn giá công khoán: Excel + bản in (D247)
 
 - **Hỏi** (02/12/2026): "viết chức năng xuất bảng đơn giá công khoán". Bảng đơn giá (`SX Bang Don Gia`) chỉ sửa được
