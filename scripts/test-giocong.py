@@ -123,6 +123,7 @@ thay_ngay = ham_that("sx/api/chot.py", "_thay_ngay", **chung)
 gio_cua_nguoi = ham_that("sx/api/chot.py", "_gio_cua", **chung)
 ghi_luong = ham_that("sx/api/chot.py", "_ghi_luong_khoan", _thay_ngay=thay_ngay, _gio_cua=gio_cua_nguoi,
                      _phieu_luong_thang=lambda nv, ngay: PHIEU.setdefault(nv, Phieu(name=f"PL-{nv}", employee=nv)),
+                     _khop_phieu_da_duyet=lambda *a, **k: None,      # D252 (phiếu đã duyệt) kiểm ở test-luongduyet.py
                      **chung)
 co_gi = ham_that("sx/api/chot.py", "_co_gi_de_ghi", _gio_cua=gio_cua_nguoi, **chung)
 

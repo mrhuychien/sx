@@ -327,6 +327,35 @@ bớt thì không huỷ, báo rõ mã, lô, còn bao nhiêu — phải huỷ ch�
 trong ngày ra **đúng mã lô cũ** (lô của phiếu đã huỷ không còn hàng thì được dùng lại),
 không thành `…-2`.
 
+## Lưu lại bảng ghi hộp khi có người phiếu lương ĐÃ DUYỆT: ngày không đổi thì bỏ qua người đó (D252)
+
+- **Chỗ vướng** (phát hiện khi làm D251, 08/12/2026): `_phieu_luong_thang` dừng hẳn với **bất kỳ ai** trên bảng có phiếu
+  tháng đã duyệt — nên bảng ghi hộp của một ngày chỉ lưu lại được khi **mọi người** làm khoán ngày đó đều đang có phiếu
+  nháp. Sửa tay / máy cho **một** người (đã ↩ Huỷ duyệt phiếu của họ) vẫn bị chặn bởi phiếu đã duyệt của những người làm
+  cùng ngày → phải huỷ duyệt cả loạt phiếu không liên quan.
+- **Sửa** (`sx/api/chot.py`): trước khi tìm / tạo phiếu nháp cho từng người, `_khop_phieu_da_duyet` xét phiếu **đã duyệt**
+  của đúng người + tháng + năm:
+  - không có → lối thường (ghi vào phiếu nháp);
+  - có, và ngày đang lưu **giống hệt** ngày đó trên phiếu → **bỏ qua người này**, không đụng phiếu; tên phiếu vẫn nằm
+    trong `salary_products_json` của ngày (không thì người đó bị coi là đã rời ngày và đi vào nhánh "gỡ");
+  - có, mà **khác** → dừng cả lần lưu như trước, nay **nêu chỗ khác** (*phiếu → bảng*): `SEN · Máy: 50 × 1.000 đ → 60 ×
+    1.000 đ; ăn ca: 1 → 0` (tối đa 4 chỗ, còn lại đếm), kèm tên phiếu, tên người, ngày, và chỗ huỷ duyệt.
+- **"Giống hệt" là so những gì `_thay_ngay` sẽ ghi**: từng (mã, cách làm) → số lượng + đơn giá (bảng tách dòng 30 + 20
+  được gộp trước khi so; dòng 0 hộp không tính); các dòng làm theo giờ (số giờ, đơn giá / giờ); ăn ca, ăn đêm. Không phụ
+  thuộc thứ tự dòng; lệch < 1e-6 không tính. Phiếu đã duyệt có **dòng nhập tay** của ngày đó (thêm mã, hoặc một dòng
+  trùng mã + cách làm) thì **không khớp** — lưu lại sẽ xoá dòng đó nên phải dừng.
+- **Hệ quả cần biết**: bảng ghi hộp **tra lại đơn giá mỗi lần lưu**. Nếu bảng đơn giá đã đổi cho mã mà người đã duyệt
+  làm trong ngày, lần lưu sẽ dừng với lời báo `… 50 × 1.000 đ → 50 × 1.200 đ` — đúng ý: số trên bảng sắp lệch số đã
+  chốt. Khi đó hoặc huỷ duyệt phiếu ấy (để nhận giá mới), hoặc giữ nguyên bảng ngày đó.
+- **Không đổi**: phiếu đã duyệt vẫn **không bao giờ** bị sửa qua lối này; `_phieu_luong_thang` giữ nguyên (vẫn dừng nếu
+  còn gọi tới với phiếu đã duyệt). Việc **bỏ hẳn một người** khỏi ngày trong lúc phiếu họ đang duyệt vẫn như cũ: chỉ ghi
+  nhật ký, ngày đó còn trên phiếu (mục "Chưa xử lý" của D250).
+- Test `scripts/test-luongduyet.py` (32 kiểm: hàm THẬT của `chot.py` + controller `SXPhieuLuong` thật — sửa người còn
+  nháp khi người khác đã duyệt; mười kiểu khác nhau đều dừng kèm lời tả; dòng nhập tay; tháng / năm khác, phiếu đã huỷ
+  duyệt để sửa; hàm so) — đã vào `scripts/verify.sh`; đột biến **30/30**. `test-giocong.py` tiêm hàm mới ở dạng "không
+  có phiếu đã duyệt".
+- **Chưa thử trên bench thật.** **Deploy**: `git pull` → `bench restart` (không migrate, build giữ **sx-178**).
+
 ## Tính lại giá phiếu lương khoán NHÁP theo bảng đơn giá — có xem trước (D251)
 
 - **Hỏi** (08/12/2026): *"Khi sửa đơn giá, phiếu lương nháp có tự cập nhật theo bảng giá mới không?"* — **Không**, và cố
@@ -362,10 +391,9 @@ không thành `…-2`.
 - **Giới hạn đã biết**: phép so "số đã xem" là so **tổng** chênh — hai thay đổi bù trừ đúng bằng nhau giữa lúc xem và lúc
   ghi sẽ lọt (chấp nhận: cả hai đều là giá bảng hiện hành). Dòng nhập tay trên phiếu (ngày không có bảng ghi hộp) vẫn
   được tính lại, chỉ là không có bảng nào để sửa theo.
-- **Liên quan — lưu lại bảng ghi hộp của một ngày** vẫn là cách đổi tay / máy, sản lượng, người. Lưu ý có từ trước
-  (`_phieu_luong_thang`): ngày đó chỉ lưu lại được khi **mọi người có dòng khoán trong ngày** đều đang có phiếu tháng ở
-  dạng nháp — còn một người phiếu đã duyệt là cả lần lưu dừng, báo tên phiếu. Tính lại giá không đi lối đó (làm từng
-  phiếu) nên không vướng.
+- **Liên quan — lưu lại bảng ghi hộp của một ngày** vẫn là cách đổi tay / máy, sản lượng, người. Lúc làm D251 lối đó
+  còn vướng: một người trong ngày có phiếu đã duyệt là cả lần lưu dừng — đã gỡ ở **D252** (ngày của người đó không đổi
+  thì bỏ qua). Tính lại giá không đi lối đó (làm từng phiếu).
 - Test `scripts/test-tinhlaigia.py` (46 kiểm, chạy trên `sx/utils.py` + controller `SXPhieuLuong` + `tinhlaigia.py`
   THẬT, "CSDL" giả có savepoint chụp / lùi thật) — đã vào `scripts/verify.sh`; đột biến **41/41**.
 - **Chưa thử trên bench thật.** Lần đầu: tick MỘT phiếu nháp, xem trước, ghi, mở phiếu + bảng ghi hộp ngày đó đối

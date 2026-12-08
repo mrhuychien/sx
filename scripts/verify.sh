@@ -331,6 +331,10 @@ python3 scripts/test-ghigop.py > /tmp/sx-ghigop.log 2>&1 \
 python3 scripts/test-tinhlaigia.py > /tmp/sx-tinhlaigia.log 2>&1 \
   && tail -1 /tmp/sx-tinhlaigia.log \
   || { cat /tmp/sx-tinhlaigia.log; loi=1; }
+# D252: lưu lại bảng ghi hộp khi có người phiếu tháng ĐÃ DUYỆT — ngày không đổi thì bỏ qua, có đổi mới dừng
+python3 scripts/test-luongduyet.py > /tmp/sx-luongduyet.log 2>&1 \
+  && tail -1 /tmp/sx-luongduyet.log \
+  || { cat /tmp/sx-luongduyet.log; loi=1; }
 
 # Điện thoại xưởng chuyền tay giữa hai QC; hàng chờ nằm trong trình duyệt chứ không
 # trong tài khoản. Gửi nhầm thao tác của người trước dưới tên người sau thì nhật ký

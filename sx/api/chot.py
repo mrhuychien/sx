@@ -383,12 +383,103 @@ def _ghi_luong_khoan(doc, bang):
     ds_ghi = []
     for nv, cong_viec in theo_nguoi.items():
         co_an_ca, co_an_dem = an.get(nv, (0, 0))
+        da_duyet = _khop_phieu_da_duyet(nv, ngay, cong_viec, co_an_ca, co_an_dem, gio.get(nv))
+        if da_duyet:
+            # D252: phiếu tháng đã duyệt mà ngày này của người đó KHÔNG đổi → không đụng phiếu, vẫn giữ tên phiếu trong
+            # danh sách của ngày (để người đó không bị coi là "đã rời ngày" và bị gỡ).
+            ds_ghi.append({"phieu": da_duyet, "employee": nv, "ngay": str(ngay)})
+            continue
         phieu = _phieu_luong_thang(nv, ngay)
         _thay_ngay(phieu, ngay, cong_viec, co_an_ca, co_an_dem, gio.get(nv))
         phieu.flags.ignore_permissions = True
         phieu.save()
         ds_ghi.append({"phieu": phieu.name, "employee": nv, "ngay": str(ngay)})
     return ds_ghi
+
+
+def _ngay_se_ghi(cong_viec, an_ca, an_dem, gio):
+    """Nội dung MỘT ngày sắp ghi vào phiếu (đúng những gì `_thay_ngay` sẽ ghi), ở dạng so sánh được:
+    ({(mã, cách làm): (số lượng, đơn giá)}, [(số giờ, đơn giá / giờ)], (ăn ca, ăn đêm))."""
+    sp = {}
+    for ma, cach_lam, sl, dg in cong_viec:
+        if cint(sl) > 0:
+            cu = sp.get((ma, cach_lam or ""), (0, 0.0))
+            sp[(ma, cach_lam or "")] = (cu[0] + cint(sl), max(cu[1], round(flt(dg), 6)))
+    g = sorted((round(flt(h), 6), round(flt(dg), 6)) for h, dg in gio or [] if flt(h) > 0)
+    return sp, g, (cint(an_ca), cint(an_dem))
+
+
+def _ngay_tren_phieu(phieu, ngay_s):
+    """Nội dung ngày đó ĐANG nằm trên phiếu, cùng dạng với `_ngay_se_ghi`. Hai dòng cùng mã + cách làm (nhập tay) với
+    hai giá khác nhau thì giữ riêng bằng khoá phụ — không thể "khớp" một dòng gộp của bảng ghi hộp."""
+    sp, g = {}, []
+    for r in phieu.chi_tiet:
+        if str(getdate(r.ngay)) != ngay_s:
+            continue
+        if cint(r.get("theo_gio")):
+            if flt(r.get("so_gio")) > 0:
+                g.append((round(flt(r.get("so_gio")), 6), round(flt(r.don_gia), 6)))
+            continue
+        k = (r.san_pham, r.cach_lam or "")
+        while k in sp:
+            k = k + ("#",)
+        sp[k] = (cint(r.so_luong), round(flt(r.don_gia), 6))
+    d = next((r for r in phieu.dong if str(getdate(r.ngay)) == ngay_s), None)
+    return sp, sorted(g), ((cint(d.an_ca), cint(d.an_dem)) if d else (0, 0))
+
+
+def _so(v):
+    """Số kiểu Việt cho lời báo: 1.200 · 2,5 (bỏ số 0 thừa sau dấu phẩy)."""
+    return f"{flt(v):,.6f}".rstrip("0").rstrip(".").translate(str.maketrans(",.", ".,"))
+
+
+def _khac_ngay(cu, moi):
+    """Lời tả chỗ khác giữa ngày trên phiếu đã duyệt (`cu`) và ngày trên bảng ghi hộp (`moi`) — [] nếu giống hệt."""
+    (sp_cu, gio_cu, an_cu), (sp_moi, gio_moi, an_moi) = cu, moi
+    ra = []
+
+    def ta(x):
+        return _("{0} × {1} đ").format(_so(x[0]), _so(x[1])) if x else _("không có")
+
+    for k in sorted(set(sp_cu) | set(sp_moi), key=lambda k: tuple(str(x) for x in k)):
+        if sp_cu.get(k) != sp_moi.get(k):
+            ra.append("{0}{1}: {2} → {3}".format(k[0], " · " + k[1] if k[1] else "", ta(sp_cu.get(k)), ta(sp_moi.get(k))))
+    if gio_cu != gio_moi:
+        def gio(ds):
+            return ", ".join(_("{0} giờ × {1} đ").format(_so(h), _so(dg)) for h, dg in ds) or _("không có")
+        ra.append(_("làm theo giờ: {0} → {1}").format(gio(gio_cu), gio(gio_moi)))
+    if an_cu[0] != an_moi[0]:
+        ra.append(_("ăn ca: {0} → {1}").format(an_cu[0], an_moi[0]))
+    if an_cu[1] != an_moi[1]:
+        ra.append(_("ăn đêm: {0} → {1}").format(an_cu[1], an_moi[1]))
+    return ra
+
+
+def _khop_phieu_da_duyet(employee, ngay, cong_viec, an_ca, an_dem, gio=None):
+    """D252 — người này có phiếu lương tháng ĐÃ DUYỆT không, và ngày sắp ghi có KHÁC số đã duyệt không.
+
+    · chưa có phiếu đã duyệt → None (đi tiếp lối thường: ghi vào phiếu nháp);
+    · có, và ngày này trên bảng ghi hộp GIỐNG HỆT trên phiếu (mã, cách làm, số lượng, đơn giá, làm theo giờ, ăn ca /
+      ăn đêm) → trả TÊN phiếu: người gọi bỏ qua người này, không đụng phiếu. Nhờ vậy sửa bảng ghi hộp cho MỘT người
+      (đã huỷ duyệt phiếu của họ) không còn bị chặn bởi phiếu đã duyệt của những người làm cùng ngày;
+    · có, mà KHÁC → dừng hẳn, nêu chỗ khác: sửa lương đã chốt phải là quyết định của người làm lương (huỷ duyệt), không
+      phải hệ quả âm thầm của một lần lưu bảng — kể cả khi chỗ khác là do bảng đơn giá vừa đổi.
+    """
+    ten = frappe.db.get_value("SX Phieu Luong", {"employee": employee, "thang": ngay.month, "nam": ngay.year,
+                                                "docstatus": 1}, "name")
+    if not ten:
+        return None
+    khac = _khac_ngay(_ngay_tren_phieu(frappe.get_doc("SX Phieu Luong", ten), str(ngay)),
+                      _ngay_se_ghi(cong_viec, an_ca, an_dem, gio))
+    if not khac:
+        return ten
+    nguoi = frappe.db.get_value("Employee", employee, "employee_name") or employee
+    frappe.throw(
+        _("Phiếu lương {0} của {1} tháng {2}/{3} ĐÃ DUYỆT, mà ngày {4} trên bảng ghi hộp KHÁC số đã duyệt "
+          "(phiếu → bảng: {5}) — không ghi được. Thật sự cần sửa thì huỷ duyệt phiếu đó trước (app Nhân sự → Bảng "
+          "lương tháng → ↩ Huỷ duyệt), rồi lưu lại bảng ghi hộp ngày này.").format(
+              ten, nguoi, ngay.month, ngay.year, ngay.strftime("%d/%m"),
+              "; ".join(khac[:4]) + (_(" … (còn {0} chỗ)").format(len(khac) - 4) if len(khac) > 4 else "")))
 
 
 def _phieu_luong_thang(employee, ngay):
