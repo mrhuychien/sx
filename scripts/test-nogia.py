@@ -86,6 +86,12 @@ class PhieuDoc(Doc):
             r.thanh_tien = float(r.don_gia or 0) * int(r.so_luong or 0)
         return self
 
+    def set(self, k, v):                                # D250: _go_luong_khoan thật gọi .set / .delete
+        self[k] = v
+
+    def delete(self):
+        PHIEU.pop(self["name"])
+
 
 def _khop(h, f):
     for k, v in (f or {}).items():
@@ -129,8 +135,12 @@ def _get_value(dt, f, field=None, order_by=None, **kw):
         return ITEM.get(f)
     if dt == "SX Ngay San Xuat":
         return NGAY[f].get(field)
-    if dt == "SX Phieu Luong":
-        return None
+    if dt == "SX Phieu Luong":                          # D250: theo tên (nhiều ô, as_dict) hoặc theo bộ lọc
+        # như Frappe: tên None = KHÔNG lọc → trả dòng đầu của bảng (bẫy thật: phiếu của người khác)
+        p = PHIEU.get(f) if isinstance(f, str) else next((x for x in PHIEU.values() if _khop(x, f or {})), None)
+        if not p:
+            return None
+        return Doc({k: p.get(k) for k in field}) if isinstance(field, (list, tuple)) else p.get(field)
     return None
 
 
@@ -278,7 +288,8 @@ def dung_ngay(ten, ngay, dong):
     BANG_VH[b.name] = b
     ds = []
     for nv in sorted({r.nhan_vien for r in dong}):
-        p = PHIEU.get(f"PL-{nv}") or PhieuDoc(name=f"PL-{nv}", docstatus=0, chi_tiet=[])
+        p = PHIEU.get(f"PL-{nv}") or PhieuDoc(name=f"PL-{nv}", docstatus=0, chi_tiet=[], dong=[], employee=nv,
+                                              thang=ngay.month, nam=ngay.year)
         PHIEU[p.name] = p
         for r in dong:
             if r.nhan_vien == nv:
@@ -438,6 +449,121 @@ kiem("có phiếu lương đã duyệt → báo rõ phiếu nào", loi and "PL-N
      loi or "")
 kiem("… và KHÔNG áp nửa vời cho phiếu còn lại",
      not PHIEU["PL-NV1"].get("luu") and NO[0].trang_thai == "Chờ giá")
+
+# ═══ D250. Phiếu đã HUỶ DUYỆT ĐỂ SỬA (app ns): tên lưu theo ngày trỏ vào phiếu chết ══════════════════
+print("\n-- D250: phiếu lương huỷ duyệt để sửa (ns) — áp giá / gỡ ngày đi theo bản đang sống --")
+
+
+def huy_de_sua(ten, moi=None, docstatus=0):
+    """Như ns.api.xu_ly_luong.huy_duyet: phiếu cũ docstatus 2, bản sửa <tên>-1 chép nguyên dòng."""
+    cu = PHIEU[ten]
+    cu["docstatus"] = 2
+    p = PhieuDoc(name=moi or f"{ten}-1", docstatus=docstatus, employee=cu.employee, thang=cu.thang, nam=cu.nam,
+                 amended_from=ten, chi_tiet=[Doc(r) for r in cu.chi_tiet], dong=[Doc(r) for r in cu.get("dong") or []])
+    PHIEU[p.name] = p
+    return p
+
+
+lam_sach()
+dung_ngay("NSX-20", D20, [dong_vh(2, "NV1", "TP-B", 20), dong_vh(3, "NV2", "TP-B", 5)])
+kiem("phiếu nháp / đã duyệt → chính nó; tên rỗng / phiếu không còn → None",
+     G.phieu_luong_song("PL-NV1") == "PL-NV1" and G.phieu_luong_song(None) is None
+     and G.phieu_luong_song("PL-KHONG-CO") is None)
+PHIEU["PL-NV2"]["docstatus"] = 1
+kiem("… phiếu đã duyệt (chưa huỷ) vẫn là chính nó", G.phieu_luong_song("PL-NV2") == "PL-NV2")
+PHIEU["PL-NV1-TRUNG"] = PhieuDoc(name="PL-NV1-TRUNG", docstatus=0, employee="NV1", thang=9, nam=2026, chi_tiet=[], dong=[])
+kiem("… phiếu CÒN SỐNG thì đúng tên đã lưu, không dò lại theo người + tháng (trùng nháp: không nhảy sang phiếu kia)",
+     G.phieu_luong_song("PL-NV1-TRUNG") == "PL-NV1-TRUNG" and G.phieu_luong_song("PL-NV1") == "PL-NV1")
+PHIEU.pop("PL-NV1-TRUNG")
+PHIEU["PL-NV2"]["docstatus"] = 2
+kiem("phiếu đã huỷ, không có bản nào khác của người + tháng đó → None (không vớ phiếu người khác)",
+     G.phieu_luong_song("PL-NV2") is None)
+PHIEU["PL-NV2-T10"] = PhieuDoc(name="PL-NV2-T10", docstatus=0, employee="NV2", thang=10, nam=2026, chi_tiet=[], dong=[])
+PHIEU["PL-NV2-2025"] = PhieuDoc(name="PL-NV2-2025", docstatus=0, employee="NV2", thang=9, nam=2025, chi_tiet=[], dong=[])
+kiem("… phiếu của THÁNG khác / NĂM khác cùng người không tính", G.phieu_luong_song("PL-NV2") is None)
+moi = huy_de_sua("PL-NV1")
+kiem("phiếu đã huỷ duyệt để sửa → bản nháp <tên>-1 của đúng người + tháng",
+     G.phieu_luong_song("PL-NV1") == "PL-NV1-1")
+kiem("… tên rỗng → None, KHÔNG rơi vào 'không lọc' của frappe.db.get_value (sẽ vớ phiếu đầu bảng của người khác)",
+     next(iter(PHIEU)) == "PL-NV1" and G.phieu_luong_song(None) is None and G.phieu_luong_song("") is None)
+moi["docstatus"] = 1
+kiem("… bản sửa đã duyệt lại → vẫn dẫn tới nó", G.phieu_luong_song("PL-NV1") == "PL-NV1-1")
+PHIEU["PL-NV1-2"] = PhieuDoc(name="PL-NV1-2", docstatus=0, employee="NV1", thang=9, nam=2026, chi_tiet=[], dong=[])
+moi["docstatus"] = 2
+kiem("… huỷ duyệt lần 2 (-1 cũng đã huỷ) → bản NHÁP -2", G.phieu_luong_song("PL-NV1") == "PL-NV1-2")
+moi["docstatus"] = 1
+kiem("… có cả nháp lẫn đã duyệt (không nên có) → ưu tiên bản NHÁP", G.phieu_luong_song("PL-NV1") == "PL-NV1-2")
+
+lam_sach()
+dung_ngay("NSX-20", D20, [dong_vh(2, "NV1", "TP-B", 20)])
+moi = huy_de_sua("PL-NV1")
+BANG_GIA[0]["gia"][("TP-B", "")] = 1500.0
+loi = thu(lambda: G.ap_gia("TP-B"))
+kiem("áp giá sau khi huỷ duyệt để sửa: KHÔNG báo 'phiếu đã duyệt' vì tên lưu trỏ vào phiếu đã huỷ", loi is None, loi or "")
+kiem("… giá điền vào BẢN NHÁP đang sống (lưu 1 lần), phiếu đã huỷ không bị đụng",
+     [r.don_gia for r in moi.chi_tiet] == [1500.0] and moi.get("luu") == 1
+     and [r.don_gia for r in PHIEU["PL-NV1"].chi_tiet] == [0] and not PHIEU["PL-NV1"].get("luu"))
+kiem("… nợ được đóng", NO[0].trang_thai == "Đã cập nhật" and NO[0].thanh_tien == 30000.0, str(NO[0].thanh_tien))
+
+lam_sach()
+dung_ngay("NSX-20", D20, [dong_vh(2, "NV1", "TP-B", 20)])
+huy_de_sua("PL-NV1", docstatus=1)                       # bản sửa đã được duyệt lại
+BANG_GIA[0]["gia"][("TP-B", "")] = 1500.0
+loi = thu(lambda: G.ap_gia("TP-B"))
+kiem("bản sửa đã duyệt lại → báo đúng TÊN BẢN ĐANG SỐNG + chỉ chỗ huỷ duyệt (app Nhân sự)",
+     loi and "PL-NV1-1 đã duyệt" in loi and "Nhân sự" in loi, loi or "")
+
+# _go_luong_khoan THẬT (sx/api/chot.py) — chép nguyên hàm, không nạp cả module nặng
+_src_chot = open("sx/api/chot.py", encoding="utf-8").read()
+_ham_go = next(f for f in ast.parse(_src_chot).body if isinstance(f, ast.FunctionDef) and f.name == "_go_luong_khoan")
+_kg = {"frappe": frappe, "_": lambda s: s, "getdate": frappe.utils.getdate, "phieu_luong_song": G.phieu_luong_song}
+exec(compile(ast.Module(body=[_ham_go], type_ignores=[]), "sx/api/chot.py", "exec"), _kg)
+go_luong = _kg["_go_luong_khoan"]
+kiem("chot.py lấy phieu_luong_song từ nogia (một luật cho áp giá lẫn gỡ ngày)",
+     "from sx.api.nogia import canh_bao_no_gia, ghi_no_gia, huy_no_gia, phieu_luong_song" in _src_chot)
+
+
+def phieu_hai_ngay():
+    lam_sach()
+    PHIEU["PL-NV1"] = PhieuDoc(name="PL-NV1", docstatus=1, employee="NV1", thang=9, nam=2026,
+                               chi_tiet=[Doc(ngay=D20, san_pham="TP-A", so_luong=5, don_gia=1000.0),
+                                         Doc(ngay=D21, san_pham="TP-A", so_luong=7, don_gia=1000.0)],
+                               dong=[Doc(ngay=D20), Doc(ngay=D21)])
+    return [{"phieu": "PL-NV1", "employee": "NV1", "ngay": str(D20)}]
+
+
+ds = phieu_hai_ngay()
+log = go_luong(ds)
+kiem("phiếu ĐÃ DUYỆT (chưa huỷ duyệt): không gỡ, nhật ký nói rõ + chỉ chỗ huỷ duyệt",
+     len(PHIEU["PL-NV1"].chi_tiet) == 2 and len(log) == 1 and "PL-NV1 đã duyệt — KHÔNG gỡ được" in log[0]
+     and "Nhân sự" in log[0], str(log))
+moi = huy_de_sua("PL-NV1")
+log = go_luong(ds)
+kiem("sau khi huỷ duyệt để sửa: bỏ người khỏi ngày 20 → gỡ ĐÚNG ngày 20 khỏi BẢN NHÁP mới (tên lưu vẫn là phiếu cũ)",
+     [r.ngay for r in moi.chi_tiet] == [D21] and [r.ngay for r in moi.dong] == [D21] and moi.get("luu") == 1
+     and moi.flags.ignore_permissions is True and log == ["Gỡ ngày 2026-09-20 khỏi phiếu lương PL-NV1-1"], str(log))
+kiem("… phiếu đã huỷ giữ nguyên làm vết (đủ 2 ngày, không lưu lại)",
+     len(PHIEU["PL-NV1"].chi_tiet) == 2 and not PHIEU["PL-NV1"].get("luu"))
+log = go_luong([{"phieu": "PL-NV1", "employee": "NV1", "ngay": str(D21)}])
+kiem("… gỡ nốt ngày còn lại → bản nháp rỗng bị XOÁ, phiếu đã huỷ vẫn còn",
+     "PL-NV1-1" not in PHIEU and "PL-NV1" in PHIEU and log == ["Xoá phiếu lương rỗng PL-NV1-1"], str(log))
+kiem("… phiếu đã huỷ không còn bản sống / tên rỗng / phiếu không tồn tại → bỏ qua êm",
+     go_luong([{"phieu": "PL-NV1", "ngay": str(D20)}, {"phieu": None, "ngay": str(D20)},
+               {"phieu": "PL-MA", "ngay": str(D20)}]) == [] and go_luong(None) == [])
+ds = phieu_hai_ngay()
+huy_de_sua("PL-NV1", docstatus=1)
+log = go_luong(ds)
+kiem("bản sửa đã duyệt lại → không gỡ, nhật ký nêu TÊN BẢN ĐANG SỐNG",
+     len(PHIEU["PL-NV1-1"].chi_tiet) == 2 and len(log) == 1 and "PL-NV1-1 đã duyệt — KHÔNG gỡ được" in log[0], str(log))
+ds = phieu_hai_ngay()
+PHIEU["PL-NV1"]["docstatus"] = 0
+go_luong(ds)
+kiem("phiếu nháp thường (không huỷ duyệt gì): vẫn gỡ như cũ", [r.ngay for r in PHIEU["PL-NV1"].chi_tiet] == [D21])
+_seg_th = _src_chot[_src_chot.index("def _phieu_luong_thang"):_src_chot.index("def _thay_ngay")]
+kiem("ghi lương vào phiếu ĐÃ DUYỆT: lời báo chỉ đúng chỗ huỷ duyệt (app Nhân sự → Bảng lương tháng) + lưu lại bảng ghi hộp",
+     "app Nhân sự → Bảng lương tháng → ↩ Huỷ duyệt" in _seg_th and "lưu lại bảng ghi hộp" in _seg_th)
+kiem("màn lịch dẫn tới phiếu ĐANG SỐNG (phiếu đã huỷ duyệt để sửa không còn là phiếu của ngày)",
+     'phieu_luong_song(g.get("phieu")) or g.get("phieu")' in _src_chot)
 
 # ═══ 4. Cách làm ═════════════════════════════════════════════════════════
 print("\n-- cách làm tách riêng --")

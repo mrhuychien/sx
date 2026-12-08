@@ -141,9 +141,30 @@ def _khop(r, no):
             and str(getdate(r.ngay)) == str(getdate(no.ngay)))
 
 
+def phieu_luong_song(ten):
+    """Tên phiếu lương ĐANG SỐNG ứng với một tên đã lưu ở `SX Ngay San Xuat.salary_products_json` (D250).
+
+    Tên được lưu lúc ghi lương của ngày. Từ khi app ns có nút "Huỷ duyệt để sửa" (08/12/2026), phiếu đã duyệt bị
+    HUỶ và sinh bản nháp sửa đổi tên `<tên>-1` (amended_from) — tên đã lưu trỏ vào phiếu chết. Theo đúng người +
+    tháng của phiếu chết tìm phiếu còn sống: nháp trước, đã duyệt sau (mỗi người một phiếu khoán một tháng —
+    `validate_ky`). Phiếu chưa huỷ → chính nó. Phiếu không còn / không còn bản sống nào → None.
+    """
+    if not ten:
+        return None
+    p = frappe.db.get_value("SX Phieu Luong", ten, ["docstatus", "employee", "thang", "nam"], as_dict=True)
+    if not p:
+        return None
+    if cint(p.docstatus) != 2:
+        return ten
+    chung = {"employee": p.employee, "thang": p.thang, "nam": p.nam}
+    return (frappe.db.get_value("SX Phieu Luong", dict(chung, docstatus=0), "name")
+            or frappe.db.get_value("SX Phieu Luong", dict(chung, docstatus=1), "name"))
+
+
 def _phieu_cua_ngay(ngay_sx):
+    """Phiếu lương (đang sống — D250) đã nhận lương của ngày đó."""
     raw = frappe.db.get_value("SX Ngay San Xuat", ngay_sx, "salary_products_json")
-    return [g.get("phieu") for g in json.loads(raw or "[]") if g.get("phieu")]
+    return [ten for ten in (phieu_luong_song(g.get("phieu")) for g in json.loads(raw or "[]")) if ten]
 
 
 def _ap_mot(no, gia):
@@ -158,8 +179,8 @@ def _ap_mot(no, gia):
             phieu.append((p, dong))
     da_duyet = [p.name for p, _d in phieu if p.docstatus != 0]
     if da_duyet:
-        return 0, _("{0} ngày {1}: phiếu lương {2} đã duyệt — huỷ duyệt rồi áp giá "
-                    "lại.").format(no.san_pham, no.ngay, ", ".join(da_duyet))
+        return 0, _("{0} ngày {1}: phiếu lương {2} đã duyệt — huỷ duyệt (app Nhân sự → Bảng lương tháng → "
+                    "↩ Huỷ duyệt) rồi áp giá lại.").format(no.san_pham, no.ngay, ", ".join(da_duyet))
 
     tien = 0.0
     for p, dong in phieu:

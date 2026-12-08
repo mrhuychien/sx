@@ -183,6 +183,7 @@ ut.ton_bin = lambda items, kho: {}
 sys.modules["sx.utils"] = ut
 ng = types.ModuleType("sx.api.nogia")
 ng.canh_bao_no_gia = ng.ghi_no_gia = ng.huy_no_gia = lambda *a, **k: None
+ng.phieu_luong_song = lambda ten: ten                    # D250 — bài này không đụng phiếu lương
 sys.modules["sx.api.nogia"] = ng
 
 

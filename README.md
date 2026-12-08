@@ -327,6 +327,36 @@ bớt thì không huỷ, báo rõ mã, lô, còn bao nhiêu — phải huỷ ch�
 trong ngày ra **đúng mã lô cũ** (lô của phiếu đã huỷ không còn hàng thì được dùng lại),
 không thành `…-2`.
 
+## Phiếu lương đã HUỶ DUYỆT ĐỂ SỬA (app ns): gỡ ngày / áp giá đi theo bản đang sống (D250)
+
+- **Bối cảnh** (08/12/2026): app Nhân sự (ns) có nút **↩ Huỷ duyệt** trên Bảng lương tháng — phiếu lương khoán đã
+  duyệt bị **huỷ** (docstatus 2, giữ làm vết) và sinh **bản nháp sửa đổi** tên `<tên>-1` (`amended_from`), để sửa
+  hình thức làm (tay / máy), sản lượng, giá rồi duyệt lại. Bên sx việc ghi lương của ngày vẫn tìm phiếu theo *người +
+  tháng* (`_phieu_luong_thang`) nên ghi thẳng vào bản nháp mới — không phải sửa.
+- **Chỗ hỏng nếu không sửa**: `SX Ngay San Xuat.salary_products_json` lưu **TÊN phiếu** lúc ghi lương. Sau khi huỷ
+  duyệt, tên đó trỏ vào phiếu chết:
+  - bỏ một người khỏi bảng ghi hộp của ngày → `_go_luong_khoan` thấy phiếu "không phải nháp", ghi nhật ký *đã duyệt —
+    không gỡ được* và **để nguyên ngày đó trong bản nháp mới** → duyệt lại vẫn trả tiền ngày đã bỏ;
+  - **Áp giá** (sổ nợ đơn giá) báo *phiếu lương … đã duyệt* dù phiếu sống đang là nháp.
+- **Sửa**: `nogia.phieu_luong_song(ten)` — phiếu chưa huỷ → chính nó (không dò lại: site có trùng nháp vẫn đúng phiếu
+  đã ghi); phiếu **đã huỷ** → phiếu còn sống của đúng *người + tháng + năm* đó, nháp trước, đã duyệt sau; không còn →
+  `None`; tên rỗng → `None` (không để `frappe.db.get_value(dt, None)` trả dòng đầu bảng). Dùng ở `_go_luong_khoan`,
+  `nogia._phieu_cua_ngay` (áp giá) và link *Phiếu lương sản lượng* của màn lịch.
+- **Lời báo** khi ghi lương / áp giá vào phiếu ĐÃ DUYỆT nay chỉ đúng chỗ làm: *app Nhân sự → Bảng lương tháng → ↩ Huỷ
+  duyệt, rồi lưu lại bảng ghi hộp ngày này*.
+- **Cách sửa lương khoán đã duyệt** (cho người làm lương): ① Nhân sự → Bảng lương tháng → tick phiếu → **↩ Huỷ duyệt**
+  (ghi lý do); ② đổi tay / máy, sản lượng, người: sửa **bảng ghi hộp** của ngày đó rồi lưu — phiếu nháp tự cập nhật;
+  đổi **giá**: sửa bảng đơn giá rồi **lưu lại bảng ghi hộp** của những ngày cần tính lại (giá được tra lại mỗi lần
+  lưu bảng); ③ duyệt lại ở Bảng lương tháng.
+- **Chưa xử lý (có từ trước, không thuộc D250)**: bỏ một người khỏi ngày **trong lúc phiếu của họ còn đang duyệt** thì
+  ngày đó vẫn nằm trên phiếu (chỉ ghi nhật ký) và tên người đó rời khỏi danh sách của ngày — huỷ duyệt sau đó không tự
+  gỡ. Làm đúng thứ tự ①→② ở trên thì không dính.
+- Test `test-nogia.py` (+24: phiếu sống / đã huỷ / huỷ hai lần / tháng, năm, người khác / tên rỗng; áp giá vào bản
+  nháp mới, phiếu chết không bị đụng; `_go_luong_khoan` THẬT gỡ đúng ngày ở bản nháp mới, phiếu rỗng thì xoá, bản đã
+  duyệt lại thì không gỡ) — đột biến 14/14.
+- **Deploy**: `git pull` → `bench restart` (không migrate, không build — build giữ **sx-178**). Nên cập nhật cùng lúc
+  với app ns có nút Huỷ duyệt.
+
 ## Công nhân ghi gộp cả tháng — ngày công = số suất ăn ca (D249)
 
 - **Hỏi** (03/12/2026): "nhân sự HR-EMP-00064 là công nhân rang đỗ ăn theo sản lượng. Cuối tháng tổng hợp ghi 1 lần

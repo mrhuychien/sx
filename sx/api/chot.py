@@ -15,7 +15,7 @@ from frappe import _
 from frappe.utils import cint, flt, getdate, now_datetime
 
 from sx.api.mfg import cancel_doc, loai_phieu_kho, tao_batch, tao_se_manufacture, tao_wo
-from sx.api.nogia import canh_bao_no_gia, ghi_no_gia, huy_no_gia
+from sx.api.nogia import canh_bao_no_gia, ghi_no_gia, huy_no_gia, phieu_luong_song
 from sx.config.roles import guard_card
 from sx.utils import (
     cho_phep_ton_am,
@@ -403,7 +403,8 @@ def _phieu_luong_thang(employee, ngay):
         ten = frappe.db.get_value("Employee", employee, "employee_name") or employee
         frappe.throw(
             _("Phiếu lương {0} của {1} tháng {2}/{3} ĐÃ DUYỆT — không ghi thêm được. "
-              "Huỷ duyệt phiếu lương đó trước nếu thật sự cần sửa.").format(
+              "Thật sự cần sửa thì huỷ duyệt phiếu đó trước (app Nhân sự → Bảng lương tháng → ↩ Huỷ duyệt), "
+              "rồi lưu lại bảng ghi hộp ngày này.").format(
                 da_duyet, ten, ngay.month, ngay.year)
         )
     ten_phieu = frappe.db.get_value("SX Phieu Luong", dict(chung, docstatus=0), "name")
@@ -448,16 +449,20 @@ def _go_luong_khoan(ds_ghi):
 
     Chỉ gỡ ĐÚNG ngày; các ngày khác trong tháng giữ nguyên. Phiếu rỗng hẳn thì xoá,
     để danh sách phiếu lương không đầy phiếu trắng của những ngày đã huỷ.
+
+    D250: tên phiếu trong `ds_ghi` là tên lưu lúc ghi lương — phiếu đó có thể đã bị HUỶ DUYỆT ĐỂ SỬA (app ns: huỷ +
+    bản nháp `<tên>-1`). Gỡ ở phiếu ĐANG SỐNG của người đó (`phieu_luong_song`), không thì ngày vừa bỏ vẫn nằm
+    nguyên trong bản nháp mới và được duyệt lại cùng số cũ.
     """
     log = []
     for g in ds_ghi or []:
-        ten, ngay_s = g.get("phieu"), str(g.get("ngay"))
-        if not ten or not frappe.db.exists("SX Phieu Luong", ten):
+        ten, ngay_s = phieu_luong_song(g.get("phieu")), str(g.get("ngay"))
+        if not ten:
             continue
         phieu = frappe.get_doc("SX Phieu Luong", ten)
         if phieu.docstatus != 0:
-            log.append(_("Phiếu lương {0} đã duyệt — KHÔNG gỡ được, phải huỷ duyệt "
-                         "rồi sửa tay.").format(ten))
+            log.append(_("Phiếu lương {0} đã duyệt — KHÔNG gỡ được: huỷ duyệt (app Nhân sự → Bảng lương tháng) "
+                         "rồi sửa.").format(ten))
             continue
         phieu.set("chi_tiet",
                   [r for r in phieu.chi_tiet if str(getdate(r.ngay)) != ngay_s])
@@ -559,7 +564,8 @@ def chung_tu_ngay(ngay_sx):
 
     for g in json.loads(doc.salary_products_json) if doc.salary_products_json else []:
         ten_nv = frappe.db.get_value("Employee", g.get("employee"), "employee_name") or ""
-        _them(_("Phiếu lương sản lượng"), "SX Phieu Luong", g.get("phieu"), ten_nv)
+        _them(_("Phiếu lương sản lượng"), "SX Phieu Luong", phieu_luong_song(g.get("phieu")) or g.get("phieu"),
+              ten_nv)                                         # D250: phiếu đã huỷ duyệt để sửa → dẫn tới bản đang sống
 
     return {"ngay": str(doc.ngay), "docstatus": doc.docstatus, "nhom": nhom}
 
