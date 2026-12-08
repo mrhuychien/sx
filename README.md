@@ -327,6 +327,52 @@ bớt thì không huỷ, báo rõ mã, lô, còn bao nhiêu — phải huỷ ch�
 trong ngày ra **đúng mã lô cũ** (lô của phiếu đã huỷ không còn hàng thì được dùng lại),
 không thành `…-2`.
 
+## Tính lại giá phiếu lương khoán NHÁP theo bảng đơn giá — có xem trước (D251)
+
+- **Hỏi** (08/12/2026): *"Khi sửa đơn giá, phiếu lương nháp có tự cập nhật theo bảng giá mới không?"* — **Không**, và cố
+  ý: giá chốt vào bảng ghi hộp lúc lưu ngày đó, sửa bảng đơn giá chỉ ảnh hưởng những lần lưu **sau** (docstring `SX Bang
+  Don Gia`). Muốn đổi giá một mã cho cả tháng phải mở lại từng ngày có mã đó. → *"làm thêm cho tôi nút đó"*.
+- **Nút ở đâu**: app Nhân sự (ns) → Bảng lương tháng → tab Công khoán → **💱 Tính lại giá** (chỉ quản trị viên). Bên sx
+  chỉ có luật tính: `sx/api/tinhlaigia.py` → `tinh_lai(names, ghi=False, chenh=None)`. **Không whitelist** — ns kiểm
+  quyền rồi gọi trong tiến trình (`ns.api.xu_ly_luong.tinh_lai_gia`).
+- **Luật** (mỗi ý có bài test):
+  - chỉ phiếu **NHÁP**. Phiếu đã duyệt không đụng, nhưng nếu đang lệch giá bảng thì **liệt kê riêng** (tên, chênh) để
+    biết phải ↩ Huỷ duyệt phiếu nào; phiếu đã huỷ → bỏ qua;
+  - từng dòng sản phẩm tra giá bằng **chính hàm của bảng ghi hộp** (`don_gia_ap_dung(ngày của dòng)` + `tra_don_gia`):
+    bảng có hiệu lực cho **ngày của dòng** (không phải bảng mới nhất), ưu tiên giá riêng theo cách làm, giá tạm 1 đồng =
+    chưa có giá → lưu lại bảng ghi hộp ngày đó cũng ra đúng số này;
+  - giá **tăng hay giảm** đều tính; lệch do sai số dấu phẩy động (< 1e-6) không tính là đổi;
+  - dòng đang **0 đồng** (nợ đơn giá) không đụng — đó là việc của **Áp giá** (đóng luôn sổ nợ). Chỉ đếm ra, tách mã *đã
+    có giá* (áp được) khỏi mã *chưa có giá*;
+  - dòng đang có giá mà bảng nay **không tra ra giá** (xoá dòng giá / đổi thành giá tạm) → **giữ giá đang ghi**, báo ra —
+    không tự biến tiền công đã chấm thành 0;
+  - dòng **làm theo giờ** không thuộc bảng đơn giá — không đụng (kể cả dữ liệu cũ còn dính mã hàng);
+  - số "mới" do **chính `validate` của phiếu** tính trong bộ nhớ (hệ số Chủ nhật / ngày lễ, thưởng thâm niên… đều vào);
+    chênh báo ra là chênh **thực nhận**, không phải chênh lương sản phẩm; lúc ghi là `doc.save()` nên ra đúng số đã xem;
+  - **xem trước rồi mới ghi**: `ghi=False` không ghi gì (không lưu, không savepoint). `ghi=True` phải kèm `chenh` = tổng
+    chênh thực nhận đã thấy; tính lại ra số khác (bảng giá / phiếu vừa đổi) hoặc không kèm số → **dừng, không ghi gì**;
+  - lúc ghi, **bảng ghi hộp** của các ngày đó nhận giá mới ở dòng của đúng *người + mã + cách làm* (không đụng dòng
+    người khác, dòng công nhật, dòng khoán chung, bảng đã huỷ), tổng bảng và `SX Ngay San Xuat.tong_luong_sp` (gồm cả
+    tiền làm theo giờ) tính lại — báo cáo theo ngày khớp phiếu lương, như Áp giá;
+  - mỗi phiếu một **savepoint** (lỗi giữa chừng lùi cả phiếu lẫn dòng bảng ghi hộp của người đó, phiếu khác vẫn ghi) và
+    một **bình luận** trên phiếu: mã nào, giá cũ → mới, số sản phẩm, thực nhận cũ → mới (đã thoát HTML);
+  - phiếu mà `validate` không tính được (vd còn dòng lạc tháng) → nêu lỗi ở phiếu đó, không vào số chênh.
+- **Không làm**: không tự chạy khi lưu bảng đơn giá (đổi tiền công hàng loạt phải có người nhìn số rồi bấm); không đụng
+  phiếu đã duyệt; không điền dòng 0 đồng.
+- **Giới hạn đã biết**: phép so "số đã xem" là so **tổng** chênh — hai thay đổi bù trừ đúng bằng nhau giữa lúc xem và lúc
+  ghi sẽ lọt (chấp nhận: cả hai đều là giá bảng hiện hành). Dòng nhập tay trên phiếu (ngày không có bảng ghi hộp) vẫn
+  được tính lại, chỉ là không có bảng nào để sửa theo.
+- **Liên quan — lưu lại bảng ghi hộp của một ngày** vẫn là cách đổi tay / máy, sản lượng, người. Lưu ý có từ trước
+  (`_phieu_luong_thang`): ngày đó chỉ lưu lại được khi **mọi người có dòng khoán trong ngày** đều đang có phiếu tháng ở
+  dạng nháp — còn một người phiếu đã duyệt là cả lần lưu dừng, báo tên phiếu. Tính lại giá không đi lối đó (làm từng
+  phiếu) nên không vướng.
+- Test `scripts/test-tinhlaigia.py` (46 kiểm, chạy trên `sx/utils.py` + controller `SXPhieuLuong` + `tinhlaigia.py`
+  THẬT, "CSDL" giả có savepoint chụp / lùi thật) — đã vào `scripts/verify.sh`; đột biến **41/41**.
+- **Chưa thử trên bench thật.** Lần đầu: tick MỘT phiếu nháp, xem trước, ghi, mở phiếu + bảng ghi hộp ngày đó đối
+  chiếu rồi mới làm cả tháng.
+- **Deploy**: `git pull` → `bench restart` (không migrate, không build — build giữ **sx-178**). Cập nhật **cùng lúc** với
+  app ns (nút nằm bên ns; ns gặp sx bản cũ sẽ báo "cần bản D251").
+
 ## Phiếu lương đã HUỶ DUYỆT ĐỂ SỬA (app ns): gỡ ngày / áp giá đi theo bản đang sống (D250)
 
 - **Bối cảnh** (08/12/2026): app Nhân sự (ns) có nút **↩ Huỷ duyệt** trên Bảng lương tháng — phiếu lương khoán đã
@@ -346,8 +392,8 @@ không thành `…-2`.
   duyệt, rồi lưu lại bảng ghi hộp ngày này*.
 - **Cách sửa lương khoán đã duyệt** (cho người làm lương): ① Nhân sự → Bảng lương tháng → tick phiếu → **↩ Huỷ duyệt**
   (ghi lý do); ② đổi tay / máy, sản lượng, người: sửa **bảng ghi hộp** của ngày đó rồi lưu — phiếu nháp tự cập nhật;
-  đổi **giá**: sửa bảng đơn giá rồi **lưu lại bảng ghi hộp** của những ngày cần tính lại (giá được tra lại mỗi lần
-  lưu bảng); ③ duyệt lại ở Bảng lương tháng.
+  đổi **giá**: sửa bảng đơn giá rồi bấm **💱 Tính lại giá** ở Bảng lương tháng (D251 — xem trước rồi ghi; trước
+  D251 phải lưu lại bảng ghi hộp của từng ngày); ③ duyệt lại ở Bảng lương tháng.
 - **Chưa xử lý (có từ trước, không thuộc D250)**: bỏ một người khỏi ngày **trong lúc phiếu của họ còn đang duyệt** thì
   ngày đó vẫn nằm trên phiếu (chỉ ghi nhật ký) và tên người đó rời khỏi danh sách của ngày — huỷ duyệt sau đó không tự
   gỡ. Làm đúng thứ tự ①→② ở trên thì không dính.

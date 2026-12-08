@@ -326,6 +326,12 @@ python3 scripts/test-ghigop.py > /tmp/sx-ghigop.log 2>&1 \
   && tail -1 /tmp/sx-ghigop.log \
   || { cat /tmp/sx-ghigop.log; loi=1; }
 
+# D251: tính lại đơn giá trên phiếu lương khoán NHÁP theo bảng đơn giá hiện tại (nút ở app Nhân sự) — xem trước không
+# ghi, ghi đúng số đã xem, không đụng phiếu đã duyệt / dòng 0 đồng / dòng người khác, mất giá thì giữ giá đang ghi.
+python3 scripts/test-tinhlaigia.py > /tmp/sx-tinhlaigia.log 2>&1 \
+  && tail -1 /tmp/sx-tinhlaigia.log \
+  || { cat /tmp/sx-tinhlaigia.log; loi=1; }
+
 # Điện thoại xưởng chuyền tay giữa hai QC; hàng chờ nằm trong trình duyệt chứ không
 # trong tài khoản. Gửi nhầm thao tác của người trước dưới tên người sau thì nhật ký
 # ghi sai người mà không lỗi nào hiện ra.
