@@ -327,6 +327,31 @@ bớt thì không huỷ, báo rõ mã, lô, còn bao nhiêu — phải huỷ ch�
 trong ngày ra **đúng mã lô cũ** (lô của phiếu đã huỷ không còn hàng thì được dùng lại),
 không thành `…-2`.
 
+## Bỏ người khỏi ngày / xoá ngày khi phiếu lương của họ ĐÃ DUYỆT còn tính ngày đó: dừng, không còn "êm" (D253)
+
+- **Chỗ hở** (nêu ở D250, còn lại sau D252): bỏ một người khỏi bảng ghi hộp — hoặc xoá cả phiếu ngày — trong lúc phiếu
+  lương tháng của họ **đang duyệt**: `_go_luong_khoan` chỉ trả một dòng nhật ký *"đã duyệt — KHÔNG gỡ được"* mà **không
+  nơi nào đọc** (cả hai chỗ gọi đều bỏ giá trị trả về). Kết quả: bảng không còn người đó nhưng phiếu đã chốt vẫn trả
+  tiền ngày ấy, và tên họ rời `salary_products_json` của ngày nên về sau huỷ duyệt cũng không còn dấu để gỡ.
+- **Sửa** (`sx/api/chot.py` `_go_luong_khoan`, `sx/api/dongbo.py` `go_het`): phiếu **đang sống** của người sắp bị gỡ mà
+  **đã duyệt và còn dòng của ngày đó** (dòng sản phẩm, làm theo giờ, hoặc chỉ dòng ngày / ăn ca) → **dừng**, lời báo nêu
+  việc đang làm, tên phiếu, người, ngày và ngày đó đang tính gì: `PL-… (Tên — ngày 20/09: TP-A 5 × 1.000 đ; ăn ca)`
+  (tối đa 5 phiếu, còn lại đếm), kèm hai lối ra: **huỷ duyệt** phiếu đó (app Nhân sự → Bảng lương tháng → ↩ Huỷ duyệt)
+  rồi làm lại, hoặc **trả lại** ngày đó trên bảng ghi hộp đúng như trên phiếu (khi đó D252 thấy khớp và bỏ qua).
+  - Kiểm **hết danh sách trước** rồi mới gỡ người đầu tiên — không có cảnh gỡ được nửa số người rồi mới vấp.
+  - **Lưu bảng ghi hộp** (`dong_bo_vaohop`): lỗi nằm trong savepoint của lần đồng bộ → ngày đó báo **lỗi đồng bộ** với
+    lời trên, lương / tổng của ngày giữ như trước (người vừa thêm trong cùng lần lưu cũng chưa được ghi nhận); sửa xong
+    bấm *Thử lại* hoặc lưu lại bảng.
+  - **Xoá phiếu ngày** (`go_het`): kiểm lương **trước khi rút chứng từ kho** (`chi_kiem=True`) — vướng thì việc xoá
+    dừng khi chưa rút gì; không vướng mới rút kho rồi gỡ lương như cũ.
+  - Phiếu đã duyệt **không có gì** của ngày đó → không có gì để gỡ, không chặn. Phiếu nháp → gỡ như cũ.
+- **Đổi hành vi cần biết**: trước D253 hai việc trên luôn "qua" (và để lệch ngầm); nay có thể bị chặn vào cuối tháng,
+  sau khi lương đã duyệt. Đó là chủ ý — cùng nguyên tắc với D252: số đã chốt chỉ đổi khi người làm lương huỷ duyệt.
+- Test: `test-nogia.py` (hàm gỡ THẬT: +11 — dừng + lời báo, việc đang làm, `chi_kiem`, phiếu không có ngày đó, chỉ dòng
+  ăn ca, hai người một nháp một duyệt, 6 phiếu cùng vướng, bản sửa đã duyệt lại), `test-dongbo.py` (+4: đồng bộ báo lỗi +
+  lùi trọn; xoá ngày dừng trước khi rút kho; thứ tự kiểm → rút → gỡ) — đột biến **17/17**.
+- **Chưa thử trên bench thật.** **Deploy**: `git pull` → `bench restart` (không migrate, build giữ **sx-178**).
+
 ## Lưu lại bảng ghi hộp khi có người phiếu lương ĐÃ DUYỆT: ngày không đổi thì bỏ qua người đó (D252)
 
 - **Chỗ vướng** (phát hiện khi làm D251, 08/12/2026): `_phieu_luong_thang` dừng hẳn với **bất kỳ ai** trên bảng có phiếu
@@ -348,8 +373,8 @@ không thành `…-2`.
   làm trong ngày, lần lưu sẽ dừng với lời báo `… 50 × 1.000 đ → 50 × 1.200 đ` — đúng ý: số trên bảng sắp lệch số đã
   chốt. Khi đó hoặc huỷ duyệt phiếu ấy (để nhận giá mới), hoặc giữ nguyên bảng ngày đó.
 - **Không đổi**: phiếu đã duyệt vẫn **không bao giờ** bị sửa qua lối này; `_phieu_luong_thang` giữ nguyên (vẫn dừng nếu
-  còn gọi tới với phiếu đã duyệt). Việc **bỏ hẳn một người** khỏi ngày trong lúc phiếu họ đang duyệt vẫn như cũ: chỉ ghi
-  nhật ký, ngày đó còn trên phiếu (mục "Chưa xử lý" của D250).
+  còn gọi tới với phiếu đã duyệt). Việc **bỏ hẳn một người** khỏi ngày trong lúc phiếu họ đang duyệt: lúc làm D252 còn
+  để lệch ngầm — đã chặn ở **D253**.
 - Test `scripts/test-luongduyet.py` (32 kiểm: hàm THẬT của `chot.py` + controller `SXPhieuLuong` thật — sửa người còn
   nháp khi người khác đã duyệt; mười kiểu khác nhau đều dừng kèm lời tả; dòng nhập tay; tháng / năm khác, phiếu đã huỷ
   duyệt để sửa; hàm so) — đã vào `scripts/verify.sh`; đột biến **30/30**. `test-giocong.py` tiêm hàm mới ở dạng "không
@@ -422,7 +447,7 @@ không thành `…-2`.
   (ghi lý do); ② đổi tay / máy, sản lượng, người: sửa **bảng ghi hộp** của ngày đó rồi lưu — phiếu nháp tự cập nhật;
   đổi **giá**: sửa bảng đơn giá rồi bấm **💱 Tính lại giá** ở Bảng lương tháng (D251 — xem trước rồi ghi; trước
   D251 phải lưu lại bảng ghi hộp của từng ngày); ③ duyệt lại ở Bảng lương tháng.
-- **Chưa xử lý (có từ trước, không thuộc D250)**: bỏ một người khỏi ngày **trong lúc phiếu của họ còn đang duyệt** thì
+- **Đã xử lý ở D253** (lúc làm D250 còn để ngỏ): bỏ một người khỏi ngày **trong lúc phiếu của họ còn đang duyệt** thì
   ngày đó vẫn nằm trên phiếu (chỉ ghi nhật ký) và tên người đó rời khỏi danh sách của ngày — huỷ duyệt sau đó không tự
   gỡ. Làm đúng thứ tự ①→② ở trên thì không dính.
 - Test `test-nogia.py` (+24: phiếu sống / đã huỷ / huỷ hai lần / tháng, năm, người khác / tên rỗng; áp giá vào bản

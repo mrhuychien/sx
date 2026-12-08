@@ -238,7 +238,18 @@ def ghi_luong(doc, bang):
 
 
 ch._ghi_luong_khoan = ghi_luong
-ch._go_luong_khoan = lambda ds: ST["go"].append([g["employee"] for g in ds])
+def go_luong(ds, chi_kiem=False, viec=None):
+    """Giả của chot._go_luong_khoan (hàm THẬT kiểm ở test-nogia.py). D253: ST["vuong"] = người có phiếu đã duyệt còn
+    tính ngày đó → dừng; chi_kiem chỉ kiểm. ST["trinh_tu"] ghi thứ tự kiểm / rút kho / gỡ."""
+    ST.setdefault("trinh_tu", []).append(("kiem" if chi_kiem else "go", viec))
+    ket = [g["employee"] for g in ds if g["employee"] in (ST.get("vuong") or ())]
+    if ket:
+        raise Loi("phiếu lương ĐÃ DUYỆT vẫn đang tính ngày đó: " + ", ".join(ket))
+    if not chi_kiem:
+        ST["go"].append([g["employee"] for g in ds])
+
+
+ch._go_luong_khoan = go_luong
 sys.modules["sx.api.chot"] = ch
 ng = types.ModuleType("sx.api.nogia")
 ng.CHO = "Chờ giá"
@@ -458,6 +469,18 @@ kiem("phiếu lương đã duyệt → lỗi rõ ràng", loi == ["Phiếu lươn
 kiem("… và không để nửa vời (tổng / danh sách lương giữ như trước)",
      ST["ngay"]["SXN-1"]["salary_products_json"] == truoc["salary_products_json"])
 
+ST["luong_hong"] = None
+ST["bang"]["dong"] = [SXBangVaoHopItem(nhan_vien="Bình", san_pham="SEN", so_hop=5, thanh_tien=5000)]
+ST["vuong"] = {"An"}                       # An bị bỏ khỏi bảng, mà phiếu lương của An ĐÃ DUYỆT còn tính ngày này
+truoc = copy.deepcopy(ST["ngay"]["SXN-1"])
+so_go = len(ST["go"])
+loi = B.dong_bo_vaohop(get_doc("SX Ngay San Xuat", "SXN-1"))
+kiem("D253 — bỏ một người khỏi bảng mà phiếu của họ đã duyệt: đồng bộ BÁO LỖI (không êm), không gỡ ai",
+     len(loi) == 1 and "ĐÃ DUYỆT" in loi[0] and "An" in loi[0] and len(ST["go"]) == so_go, loi)
+kiem("… và lùi trọn: danh sách lương / tổng của ngày giữ như trước (người vừa thêm cũng chưa được ghi nhận)",
+     ST["ngay"]["SXN-1"] == truoc, ST["ngay"]["SXN-1"])
+ST["vuong"] = set()
+
 print("\n-- D229: ngày trước mốc tính nợ → sổ nợ đơn giá để nguyên --")
 lam_sach()
 ngay()                                                               # 06/10/2026
@@ -530,7 +553,19 @@ kiem("ngày không tồn tại → bỏ qua, không lỗi", B.chay("KHONG-CO") i
 print("\n-- xoá ngày: rút hết --")
 doc = get_doc("SX Ngay San Xuat", "SXN-1")
 doc["salary_products_json"] = json.dumps([{"phieu": "PL-An", "employee": "An"}])
+ST["vuong"], con_hieu_luc = {"An"}, len(hieu_luc())
+loi = None
+try:
+    B.go_het(doc)
+except Loi as e:
+    loi = str(e)
+kiem("D253 — xoá phiếu ngày mà có người phiếu lương ĐÃ DUYỆT còn tính ngày đó: DỪNG trước khi rút chứng từ kho nào",
+     loi and "ĐÃ DUYỆT" in loi and con_hieu_luc > 0 and len(hieu_luc()) == con_hieu_luc
+     and all(x["trang_thai"] != "Đã huỷ" or x.get("truoc") for x in ST["no"] if x["ngay_sx"] == "SXN-1"), loi)
+ST["vuong"], ST["trinh_tu"] = set(), []
 B.go_het(doc)
+kiem("… không ai vướng: KIỂM trước, rồi mới rút kho và gỡ lương; lời báo mang tên phiếu ngày đang xoá",
+     [x[0] for x in ST["trinh_tu"]] == ["kiem", "go"] and all("SXN-1" in (x[1] or "") for x in ST["trinh_tu"]), ST["trinh_tu"])
 kiem("mọi chứng từ ghi sổ bị rút", not hieu_luc())
 kiem("gỡ lương ngày đó", ST["go"][-1] == ["An"])
 kiem("D206: gỡ liên kết nợ đơn giá trỏ vào phiếu ngày (không thì Frappe chặn xoá ngày)",

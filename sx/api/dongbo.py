@@ -337,13 +337,17 @@ def go_het(doc):
     from sx.api.mfg import cancel_doc
     from sx.api.nogia import go_lien_ket_no_gia, huy_no_gia
 
+    try:
+        ds_luong = json.loads(doc.get("salary_products_json") or "[]")
+    except (ValueError, TypeError):
+        ds_luong = []
+    # D253: ai đó có phiếu lương ĐÃ DUYỆT còn tính ngày này thì dừng — kiểm TRƯỚC khi rút chứng từ kho, không để xoá dở
+    viec = _("Phiếu ngày {0} đang bị xoá").format(doc.name)
+    _go_luong_khoan(ds_luong, chi_kiem=True, viec=viec)
     for e in reversed(_so_cai(doc)):
         cancel_doc("Stock Entry", e.get("se"))
         cancel_doc("Work Order", e.get("wo"))
-    try:
-        _go_luong_khoan(json.loads(doc.get("salary_products_json") or "[]"))
-    except (ValueError, TypeError):
-        pass
+    _go_luong_khoan(ds_luong, viec=viec)
     huy_no_gia(doc.name)
     go_lien_ket_no_gia(ngay_sx=doc.name)        # D206: nợ trỏ vào phiếu ngày chặn xoá ngày
 

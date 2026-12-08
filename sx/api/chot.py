@@ -535,26 +535,60 @@ def _thay_ngay(phieu, ngay, cong_viec, an_ca, an_dem, gio=None):
     dong.an_dem = cint(an_dem)
 
 
-def _go_luong_khoan(ds_ghi):
+def _ta_ngay(nd):
+    """Một ngày trên phiếu (dạng của `_ngay_tren_phieu`) thành chữ: "SEN · Máy 50 × 1.000 đ; làm theo giờ 2 giờ ×
+    33.000 đ; ăn ca"."""
+    sp, gio, an = nd
+    ra = [_("{0}{1} {2} × {3} đ").format(k[0], " · " + k[1] if k[1] else "", _so(v[0]), _so(v[1]))
+          for k, v in sorted(sp.items(), key=lambda x: tuple(str(y) for y in x[0]))]
+    ra += [_("làm theo giờ {0} giờ × {1} đ").format(_so(h), _so(dg)) for h, dg in gio]
+    if an[0]:
+        ra.append(_("ăn ca"))
+    if an[1]:
+        ra.append(_("ăn đêm"))
+    return "; ".join(ra) or _("chỉ có dòng ngày")
+
+
+def _go_luong_khoan(ds_ghi, chi_kiem=False, viec=None):
     """Gỡ dữ liệu của ngày đó khỏi phiếu lương tháng (huỷ chốt).
 
     Chỉ gỡ ĐÚNG ngày; các ngày khác trong tháng giữ nguyên. Phiếu rỗng hẳn thì xoá,
     để danh sách phiếu lương không đầy phiếu trắng của những ngày đã huỷ.
 
+    D253: phiếu ĐANG SỐNG của người đó ĐÃ DUYỆT mà còn tính ngày này → DỪNG HẲN, không gỡ ai cả (kiểm hết trước khi gỡ
+    người đầu tiên). Trước D253 chỗ này chỉ ghi một dòng nhật ký không ai đọc: người bị bỏ khỏi bảng ghi hộp vẫn được
+    trả tiền ngày đó trên phiếu đã chốt, và tên họ rời khỏi danh sách của ngày nên về sau không còn dấu vết để gỡ.
+    `chi_kiem=True`: chỉ kiểm (xoá phiếu ngày gọi TRƯỚC khi rút chứng từ kho). `viec`: lời tả việc đang làm cho lời báo.
+
     D250: tên phiếu trong `ds_ghi` là tên lưu lúc ghi lương — phiếu đó có thể đã bị HUỶ DUYỆT ĐỂ SỬA (app ns: huỷ +
     bản nháp `<tên>-1`). Gỡ ở phiếu ĐANG SỐNG của người đó (`phieu_luong_song`), không thì ngày vừa bỏ vẫn nằm
     nguyên trong bản nháp mới và được duyệt lại cùng số cũ.
     """
-    log = []
+    viec_lam, vuong = [], []
     for g in ds_ghi or []:
         ten, ngay_s = phieu_luong_song(g.get("phieu")), str(g.get("ngay"))
         if not ten:
             continue
         phieu = frappe.get_doc("SX Phieu Luong", ten)
         if phieu.docstatus != 0:
-            log.append(_("Phiếu lương {0} đã duyệt — KHÔNG gỡ được: huỷ duyệt (app Nhân sự → Bảng lương tháng) "
-                         "rồi sửa.").format(ten))
-            continue
+            nd = _ngay_tren_phieu(phieu, ngay_s)
+            if nd[0] or nd[1] or any(str(getdate(r.ngay)) == ngay_s for r in phieu.dong):
+                vuong.append(_("{0} ({1} — ngày {2}: {3})").format(
+                    ten, frappe.db.get_value("Employee", phieu.employee, "employee_name") or phieu.employee,
+                    getdate(ngay_s).strftime("%d/%m"), _ta_ngay(nd)))
+            continue                      # phiếu đã duyệt không có gì của ngày này → không có gì để gỡ
+        viec_lam.append((phieu, ten, ngay_s))
+    if vuong:
+        frappe.throw(
+            _("{0} mà phiếu lương ĐÃ DUYỆT vẫn đang tính ngày đó: {1}{2} — không gỡ khỏi phiếu đã duyệt được. Thật sự "
+              "bỏ thì huỷ duyệt phiếu đó trước (app Nhân sự → Bảng lương tháng → ↩ Huỷ duyệt) rồi làm lại; không "
+              "thì trả lại ngày đó trên bảng ghi hộp đúng như trên phiếu.").format(
+                  viec or _("Bảng ghi hộp không còn người này trong ngày"), "; ".join(vuong[:5]),
+                  _(" … (còn {0} phiếu)").format(len(vuong) - 5) if len(vuong) > 5 else ""))
+    log = []
+    if chi_kiem:
+        return log
+    for phieu, ten, ngay_s in viec_lam:
         phieu.set("chi_tiet",
                   [r for r in phieu.chi_tiet if str(getdate(r.ngay)) != ngay_s])
         phieu.set("dong", [r for r in phieu.dong if str(getdate(r.ngay)) != ngay_s])
