@@ -340,7 +340,7 @@ không thành `…-2`.
     kho chờ thủ kho duyệt, mã đã vào hộp mà chưa nhập kho, dòng kho nhận vượt số chấm, dòng ghi hộp 0 đồng chờ đơn giá,
     phiếu lương khoán còn dòng chưa có giá — bấm vào là tới đúng màn. Ba thẻ: Ghi hộp (ngày + luỹ kế tháng), Nhập kho
     (ngày + tháng + hàng chưa nhập), Phiếu lương tháng (khoán / nhật: số phiếu, đã duyệt, thực nhận).
-  - **Ghi hộp** — lịch tháng (số hộp từng ngày; ô đỏ = lỗi đồng bộ lương, ô đậm = đã vào phiếu lương), tổng tháng, bấm một ngày
+  - **Ghi hộp** — lịch tháng (số hộp từng ngày; chấm đỏ = lỗi đồng bộ lương, viền xanh = đã vào phiếu lương), tổng tháng, bấm một ngày
     ra: theo mã hàng (Tay / Máy), theo người (mở ra từng dòng: sản phẩm, cách làm, số hộp, tiền; giờ làm; ăn ca / ăn
     đêm), công nhật làm ghi hộp (chỉ số hộp, không tính tiền khoán). Dưới cùng: cả tháng theo người và theo mã.
   - **Nhập kho** — phiếu **chờ thủ kho duyệt** (mọi tháng, cũ nhất trước), hàng **đã vào hộp chưa nhập kho**, lịch
