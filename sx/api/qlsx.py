@@ -7,8 +7,9 @@ Luật của file này:
   · KHÔNG ghi gì. Sửa bảng ghi hộp là việc của QC (/sx → Ghi hộp), duyệt phiếu nhập là việc của thủ kho, duyệt lương
     là việc của phòng nhân sự (/ns). Ở đây chỉ đọc — không có `insert`, `save`, `set_value`, `submit` nào.
   · KHÔNG tính lại tiền. Số tiền lấy nguyên từ chứng từ (bảng ghi hộp, phiếu lương) — hai nơi tính là hai con số.
-  · Chốt quyền `_guard_qlsx()` ở DÒNG ĐẦU mọi method: Production Manager + các vai quản trị của app (roles.VAI_QLSX).
-    QLSX không phải vai "siêu quyền" của /sx nên không đi qua guard_card.
+  · Chốt quyền `_guard_qlsx()` ở DÒNG ĐẦU mọi method: Production Manager, thủ kho (D255 — theo vai HOẶC theo hồ sơ
+    vai trò "Thủ kho") + các vai quản trị của app (roles.VAI_QLSX, roles.HO_SO_QLSX). QLSX và thủ kho không phải vai
+    "siêu quyền" của /sx nên không đi qua guard_card.
   · Phiếu lương công nhật (`SalaryDay`) là bảng của app ns → ĐỌC MỀM: site không có bảng thì trả `co_nguon = False`,
     không nổ. Chỉ `frappe.get_all` (không get_doc — không kéo controller của ns vào).
   · Lương công nhật của bộ phận văn phòng KHÔNG hiện ở đây (portal của xưởng): danh sách bộ phận ẩn ở site_config
@@ -24,7 +25,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, cint, flt, getdate, nowdate
 
-from sx.config.roles import VAI_QLSX, user_roles
+from sx.config.roles import HO_SO_QLSX, VAI_QLSX, user_roles
 
 SD = "SalaryDay"                 # phiếu lương công nhật — DocType của app ns
 AN_BO_PHAN_MAC_DINH = ["Văn phòng"]
@@ -43,9 +44,32 @@ TRU_NHAT = (("baohiem", "Bảo hiểm xã hội"), ("tienphat", "Tiền phạt v
 
 # ═══════════════════════════════════════════════════════════════ quyền ══
 
-def duoc_vao(roles=None):
-    """Người này có vào được portal /qlsx không (trang www và mọi method hỏi cùng một chỗ)."""
-    return bool(set(roles or user_roles()) & VAI_QLSX)
+def ho_so_cua(user):
+    """Tên các hồ sơ vai trò (Role Profile) gán cho `user`.
+
+    Frappe v16 lưu ở bảng con `User Role Profile` (ô nhiều lựa chọn "Role Profiles" trên User — chính Frappe cũng hỏi
+    bảng này trong role_profile.py `update_all_users`), và còn ô cũ `role_profile_name` (một hồ sơ, đã ẩn). Đọc cả hai.
+    Đọc mềm: site thiếu bảng thì coi như không ai có hồ sơ — không nổ ở cổng vào.
+    """
+    ten = []
+    if _co_bang("User Role Profile"):
+        ten += frappe.get_all("User Role Profile", filters={"parent": user, "parenttype": "User"},
+                              pluck="role_profile")
+    if _co_cot("User", "role_profile_name"):
+        ten.append(frappe.db.get_value("User", user, "role_profile_name"))
+    return [t for t in ten if t]
+
+
+def duoc_vao(roles=None, user=None):
+    """Người này có vào được portal /qlsx không (trang www và mọi method hỏi cùng một chỗ).
+
+    Vào được khi giữ một vai trong VAI_QLSX, HOẶC được gán hồ sơ vai trò có tên trong HO_SO_QLSX (D255 — "Thủ kho").
+    Hỏi vai trước: người có vai thì không tốn lượt hỏi bảng hồ sơ.
+    """
+    if set(roles or user_roles()) & VAI_QLSX:
+        return True
+    cho = {_khong_dau(h) for h in HO_SO_QLSX}
+    return any(_khong_dau(t) in cho for t in ho_so_cua(user or frappe.session.user))
 
 
 def _guard_qlsx():
@@ -439,6 +463,13 @@ def _chua_nhap(den):
 def _co_bang(dt):
     try:
         return bool(frappe.db.table_exists(dt))
+    except Exception:
+        return False
+
+
+def _co_cot(dt, cot):
+    try:
+        return bool(frappe.db.has_column(dt, cot))
     except Exception:
         return False
 

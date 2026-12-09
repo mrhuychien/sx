@@ -64,10 +64,13 @@ GOI = {
     "luong_phieu": lambda: Q.luong_phieu("nhat", "SD-THONG"),
 }
 kiem("bảng gọi thử phủ hết method", set(GOI) == PUBLIC)
-kiem("VAI_QLSX = Production Manager + vai quản trị của app",
-     R.VAI_QLSX == {"Production Manager", "SX Quan Ly", "System Manager", "Administrator"}, str(sorted(R.VAI_QLSX)))
+kiem("VAI_QLSX = Production Manager + thủ kho (vai app, vai site) + vai quản trị của app",
+     R.VAI_QLSX == {"Production Manager", "SX Thu Kho", "Thủ kho", "SX Quan Ly", "System Manager", "Administrator"},
+     str(sorted(R.VAI_QLSX)))
+kiem("hồ sơ vai trò được vào: đúng một — Thủ kho", tuple(R.HO_SO_QLSX) == ("Thủ kho",), str(R.HO_SO_QLSX))
 # Ma trận: MỌI vai app biết tới × MỌI method. Lỗi phải là PermissionError (Frappe trả 403), không phải lỗi nào khác.
-cac_vai = sorted(set(R.ROLE_VIEWS) | set(R.VAI_MAC_DINH) | {"System Manager", "Administrator", "Employee", "Guest"})
+cac_vai = sorted(set(R.ROLE_VIEWS) | set(R.VAI_MAC_DINH) | {"System Manager", "Administrator", "Employee", "Guest",
+                                                             "Thủ kho", "Thu kho", "Stock User"})
 sai = []
 for v in cac_vai:
     F.vai(v, u="ai@x")
@@ -83,13 +86,59 @@ for v in cac_vai:
 kiem(f"ma trận {len(cac_vai)} vai × {len(GOI)} method: đúng VAI_QLSX gọi được, còn lại PermissionError", not sai,
      "; ".join(sai[:6]))
 kiem("ma trận có cả hai phía (không xanh vì rỗng)",
-     len([v for v in cac_vai if v in R.VAI_QLSX]) == 4 and len(cac_vai) >= 15, str(len(cac_vai)))
+     len([v for v in cac_vai if v in R.VAI_QLSX]) == 6 and len(cac_vai) >= 18, str(len(cac_vai)))
 F.vai(u="khach@x")
 kiem("người không có vai nào: bị chặn cả 7", all(isinstance(bat(f)[1], fr.PermissionError) for f in GOI.values()))
-F.vai("SX Vao Hop", "SX Thu Kho", "SX QC", u="nhieu@x")
+F.vai("SX Vao Hop", "Warehouse", "SX QC", u="nhieu@x")
 kiem("nhiều vai nhưng không vai nào thuộc VAI_QLSX: vẫn chặn", isinstance(bat(GOI["luong_thang"])[1], fr.PermissionError))
 F.vai("SX Vao Hop", "Production Manager", u="kiem@x")
 kiem("kiêm QC + Production Manager: vào được", bat(GOI["luong_thang"])[1] is None)
+
+# ── D255: thủ kho xem được /qlsx — theo vai của app, vai tự tạo trên site, hoặc HỒ SƠ vai trò (Role Profile) "Thủ kho"
+def goi_het(u):
+    G.vao(u)
+    return [bat(f)[1] for f in GOI.values()]
+
+
+for u, cach in (("kho@x", "vai app SX Thu Kho"), ("khosite@x", "vai site Thủ kho"),
+                ("khohs@x", "hồ sơ vai trò Thủ kho (có 2 hồ sơ)"), ("khohscu@x", 'ô cũ role_profile_name "THỦ  KHO"')):
+    loi = goi_het(u)
+    kiem(f"thủ kho theo {cach}: gọi được cả 7 method", loi == [None] * 7, repr(loi))
+kiem("hồ sơ đọc từ bảng con User Role Profile + ô cũ", (Q.ho_so_cua("khohs@x"), Q.ho_so_cua("khohscu@x"),
+     Q.ho_so_cua("kho@x")) == (["Bán hàng", "Thủ kho"], ["THỦ  KHO"], []), repr(Q.ho_so_cua("khohs@x")))
+kiem('hồ sơ "Thủ kho nguyên liệu" KHÔNG phải "Thủ kho" (phải trùng cả tên): chặn cả 7',
+     all(isinstance(e, fr.PermissionError) for e in goi_het("khonl@x")))
+kiem('hồ sơ khác ("Bán hàng" ở ô cũ): chặn', all(isinstance(e, fr.PermissionError) for e in goi_het("khach@x")))
+G.vao("qc1@x")
+kiem("duoc_vao hỏi hồ sơ của ĐÚNG người được hỏi, không phải người khác",
+     Q.duoc_vao() is False and Q.duoc_vao({"Employee"}, "khohs@x") is True and Q.duoc_vao({"Employee"}, "khonl@x") is False)
+hs = {k: dict(v) for k, v in F.bang("User Role Profile").items()}
+del F.bang("User Role Profile")["khohs@x-hs2"]
+kiem("rút hồ sơ Thủ kho khỏi người đó: hết vào (đúng là nhờ hồ sơ mà vào)",
+     all(isinstance(e, fr.PermissionError) for e in goi_het("khohs@x")))
+F.bang("User Role Profile").update(hs)
+G.KHONG_CO_BANG.add("User Role Profile")
+kiem("site không có bảng User Role Profile: người theo hồ sơ bị chặn bằng PermissionError (không nổ), ô cũ vẫn vào",
+     all(isinstance(e, fr.PermissionError) for e in goi_het("khohs@x")) and goi_het("khohscu@x") == [None] * 7)
+G.KHONG_CO_BANG.clear()
+G.KHONG_CO_COT.add(("User", "role_profile_name"))
+kiem("site không có ô cũ role_profile_name: không nổ — bảng con vẫn dùng được, người ô cũ bị chặn",
+     goi_het("khohs@x") == [None] * 7 and all(isinstance(e, fr.PermissionError) for e in goi_het("khohscu@x")))
+G.KHONG_CO_COT.clear()
+_goc_hs = Q.ho_so_cua
+
+
+def _khong_duoc_hoi(u):
+    raise AssertionError("đã hỏi bảng hồ sơ")
+
+
+Q.ho_so_cua = _khong_duoc_hoi
+kiem("người đã có vai thì KHÔNG hỏi bảng hồ sơ (hỏi vai trước)", goi_het("qlsx@x") == [None] * 7 and goi_het("kho@x") == [None] * 7)
+Q.ho_so_cua = _goc_hs
+G.vao("kho@x")
+kiem("thủ kho cũng chịu luật ẩn lương văn phòng: gọi thẳng phiếu văn phòng → như không tồn tại",
+     isinstance(bat(lambda: Q.luong_phieu("nhat", "SD-VP"))[1], fr.DoesNotExistError)
+     and "SD-VP" not in [x["name"] for x in Q.luong_thang(2026, 12, "nhat")["danh_sach"]])
 # Chốt quyền phải đứng TRƯỚC mọi việc khác: tham số hỏng cũng không được lộ "method này có tồn tại / đọc tới đâu"
 F.vai("SX Vao Hop", u="qc1@x")
 kiem("chưa qua cổng thì tham số sai cũng chỉ thấy PermissionError", all(isinstance(bat(f)[1], fr.PermissionError) for f in [
@@ -434,10 +483,10 @@ G.NGUOI_DUNG["Guest"] = ("Khách", ["Guest"])
 _c, loi = mo_trang("Guest")
 kiem("chưa đăng nhập → chuyển sang /login rồi quay lại /qlsx",
      isinstance(loi, fr.Redirect) and fr.local.flags.redirect_location == "/login?redirect-to=/qlsx", repr(loi))
-for u in ("qc1@x", "kho@x", "iso@x", "khach@x"):
+for u in ("qc1@x", "iso@x", "khach@x", "khonl@x"):
     _c, loi = mo_trang(u)
     kiem(f"{u} ({', '.join(G.NGUOI_DUNG[u][1]) or 'không vai'}) → không mở được trang", isinstance(loi, fr.PermissionError), repr(loi))
-for u in ("qlsx@x", "ql@x", "admin@x"):
+for u in ("qlsx@x", "ql@x", "admin@x", "kho@x", "khosite@x", "khohs@x", "khohscu@x"):
     c, loi = mo_trang(u)
     kiem(f"{u} mở được trang", loi is None and c.shell_build == W.QLSX_BUILD, repr(loi))
 c, _l = mo_trang("qlsx@x")
@@ -445,6 +494,11 @@ x = json.loads(c.qlsx_context.replace("<\\/", "</"))
 kiem("context: người xem, hôm nay, build, csrf", (x["user"], x["fullName"], x["homNay"], x["build"], x["csrfToken"])
      == ("qlsx@x", "Vũ Quản Lý Xưởng", "2026-12-09", W.QLSX_BUILD, "csrf-thu"), str(x))
 kiem("context: Production Manager có lối sang /sx", x["coSx"] is True)
+for u, vai, sx_ in (("kho@x", ["Thủ kho"], True), ("khosite@x", ["Thủ kho"], False), ("khohs@x", ["Thủ kho"], False)):
+    c, _l = mo_trang(u)
+    y = json.loads(c.qlsx_context.replace("<\\/", "</"))
+    kiem(f"context {u}: menu ghi vai Thủ kho; lối sang /sx chỉ khi có vai của app",
+         (y["vaiTro"], y["coSx"]) == (vai, sx_), str((y["vaiTro"], y["coSx"])))
 G.NGUOI_DUNG["qlsx@x"] = ('</script><script>window.__xss=1</script>', ["Production Manager"])
 c, _l = mo_trang("qlsx@x")
 kiem("họ tên chứa </script> không thoát được khỏi thẻ script của trang", "</script" not in c.qlsx_context.lower()

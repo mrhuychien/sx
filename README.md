@@ -175,7 +175,8 @@ Thêm hai tab cho mọi vai: **📚 Tài liệu** (W42 — thấy tài liệu ph
 cung cấp BM.07.01 (D173). Biên bản (D174): ai có ô ký thấy "Chờ tôi ký" ở đầu màn Tài liệu và tab Biên bản ở đó.
 
 **Quản lý sản xuất có màn riêng `/qlsx`** (D254) — chỉ đọc: ghi hộp, nhập kho, phiếu lương khoán / nhật. Vào được:
-`Production Manager`, `SX Quan Ly`, `System Manager`.
+`Production Manager`, `SX Quan Ly`, `System Manager`, và **thủ kho** (D255 — vai `SX Thu Kho`, vai site "Thủ kho", hoặc hồ sơ
+vai trò "Thủ kho").
 
 **QC chế biến ≠ QC vào hộp** — hai người, hai việc, hai role. Ai làm cả hai thì gán cả hai.
 
@@ -330,6 +331,37 @@ bớt thì không huỷ, báo rõ mã, lô, còn bao nhiêu — phải huỷ ch�
 trong ngày ra **đúng mã lô cũ** (lô của phiếu đã huỷ không còn hàng thì được dùng lại),
 không thành `…-2`.
 
+## Thủ kho xem được `/qlsx` — theo vai hoặc theo hồ sơ vai trò "Thủ kho" (D255)
+
+- **Hỏi**: cấp thêm quyền cho hồ sơ vai trò (Role Profile) **Thủ kho** xem màn `/qlsx`.
+- **Dùng**: người là thủ kho mở `<site>/qlsx` là vào — thấy đủ bốn màn như quản lý sản xuất (Tổng quan, Ghi hộp, Nhập
+  kho, **Lương**). Vẫn **chỉ đọc**: duyệt phiếu nhập kho vẫn làm ở `/sx → Nhập kho`.
+- **Luật** — "thủ kho" trên site có thể được gán theo ba cách, **cách nào cũng vào được**:
+  1. **Hồ sơ vai trò tên "Thủ kho"** (Desk → User → ô *Role Profiles*). So tên không phân biệt dấu / hoa thường /
+     khoảng trắng thừa, nhưng phải **trùng cả tên**: "Thủ kho nguyên liệu" không phải "Thủ kho".
+  2. **Vai tự tạo trên site tên "Thủ kho"** (vai này trên site đã có quyền đọc phiếu lương công nhật của app ns).
+  3. **Vai của app `SX Thu Kho`** — vai "Thủ kho" gán ở `Quản lý → Tài khoản portal`.
+  - Hỏi **vai trước**, không có mới hỏi bảng hồ sơ — người có vai không tốn thêm lượt đọc nào.
+  - Luật ẩn lương bộ phận văn phòng (D254) áp cho thủ kho y như người khác.
+  - Menu tài khoản của người vào bằng cách 1 / 2 (không giữ vai nào của app) ghi vai "Thủ kho"; lối sang `/sx` chỉ
+    hiện khi họ có vai của app.
+- **Cần biết**: vào `/qlsx` là thấy **phiếu lương công khoán và công nhật của xưởng** (trừ bộ phận đang ẩn). Không muốn
+  thủ kho thấy lương thì phải tách quyền theo màn — chưa làm.
+- **Không làm**: không sửa hồ sơ vai trò trên site (không thêm vai vào Role Profile — app chỉ **đọc** xem ai đang mang
+  hồ sơ đó); không migrate; thủ kho nguyên liệu (`Warehouse`) không được vào.
+- **Thêm hồ sơ / bớt**: sửa `HO_SO_QLSX` và `VAI_QLSX` ở `sx/config/roles.py` rồi `bench restart`.
+- **Mã**: `sx/config/roles.py` (`VAI_QLSX` thêm `SX Thu Kho` + "Thủ kho"; `HO_SO_QLSX`), `sx/api/qlsx.py`
+  (`ho_so_cua` đọc bảng con `User Role Profile` + ô cũ `role_profile_name` của User — đã đối chiếu
+  `frappe/core/doctype/user/user.json` và `role_profile/role_profile.py` bản v16; `duoc_vao`), `sx/www/qlsx.py`.
+- **Test**: `test-qlsx.py` (**169** — thêm: ba cách gán đều gọi được cả 7 method, ô cũ gõ "THỦ  KHO", hồ sơ "Thủ kho
+  nguyên liệu" / hồ sơ khác bị chặn, rút hồ sơ là hết vào, site thiếu bảng hồ sơ / thiếu ô cũ không nổ, có vai thì
+  không hỏi bảng hồ sơ, thủ kho vẫn không mở được phiếu văn phòng, menu ghi đúng vai), `test-qlsx.mjs` (**167** — bốn
+  kiểu thủ kho mở trang thật, thấy màn Lương; thủ kho nguyên liệu 403). Thử phá **19/19** bị bắt.
+- **Giới hạn**: bộ test dùng Frappe giả — tên bảng `User Role Profile` lấy từ mã nguồn Frappe v16 chứ **chưa chạy trên
+  bench thật**. Hồ sơ vừa gán / vừa rút có hiệu lực ngay lần tải trang kế (không cache).
+- **Deploy**: `git pull` → `bench restart` (không migrate; chưa deploy D254 thì thêm
+  `bench --site <site> clear-website-cache`). Build giữ **qlsx-1** / **sx-178**.
+
 ## Portal `/qlsx` — màn chỉ đọc cho quản lý sản xuất: Ghi hộp, Nhập kho, Phiếu lương (D254)
 
 - **Hỏi**: quản lý sản xuất cần **một chỗ riêng** mở ra là nắm được ghi hộp, nhập kho thành phẩm và phiếu lương công
@@ -350,7 +382,7 @@ không thành `…-2`.
     các khoản cộng / trừ, bảng chấm công từng ngày (công, thêm giờ), lỗi phạt.
 - **Ai vào được**: `Production Manager`, `SX Quan Ly`, `System Manager`, Administrator (`VAI_QLSX` —
   `sx/config/roles.py`). Cấp cho một người: Desk → User → thêm role **Production Manager**. Người khác mở `/qlsx` gặp
-  trang "không có quyền"; chưa đăng nhập thì về trang đăng nhập rồi quay lại.
+  trang "không có quyền"; chưa đăng nhập thì về trang đăng nhập rồi quay lại. **Từ D255 thủ kho cũng vào được.**
 - **Luật**:
   - **Chỉ đọc.** Không nút ghi / duyệt / sửa nào; cả 7 method của `sx/api/qlsx.py` không có lệnh ghi (test soi cây cú
     pháp + so toàn bộ DB trước / sau). Muốn sửa thì sang `/sx` hoặc app Nhân sự.

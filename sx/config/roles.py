@@ -77,7 +77,17 @@ SUPER_ROLES = {QUAN_LY, "System Manager", "Administrator"}
 # D254: portal /qlsx — màn CHỈ ĐỌC của quản lý sản xuất (ghi hộp, nhập kho, phiếu lương khoán / công nhật). Cổng riêng,
 # không đi qua CARD_ROLES: QLSX (Production Manager) không phải vai "siêu quyền" của /sx — họ chỉ XEM, không ghi, không
 # duyệt. Chốt ở sx/api/qlsx._guard_qlsx và sx/www/qlsx.py; test-qlsx.py chốt ma trận.
-VAI_QLSX = {QLSX} | SUPER_ROLES
+#
+# D255: THỦ KHO cũng xem được /qlsx (vẫn chỉ đọc — duyệt phiếu nhập vẫn ở /sx). "Thủ kho" trên site có thể được gán theo
+# ba cách, cách nào cũng vào được:
+#   · vai của app `SX Thu Kho` (Quản lý → Tài khoản portal gán);
+#   · vai tự tạo trên site tên "Thủ kho" (site đã cấp vai này quyền đọc SalaryDay của app ns);
+#   · HỒ SƠ VAI TRÒ (Role Profile) tên "Thủ kho" — HO_SO_QLSX, sx/api/qlsx.duoc_vao hỏi bảng `User Role Profile`.
+VAI_THU_KHO_SITE = "Thủ kho"
+VAI_QLSX = {QLSX, THU_KHO, VAI_THU_KHO_SITE} | SUPER_ROLES
+# Role Profile được vào /qlsx — so tên không phân biệt dấu / hoa thường / khoảng trắng thừa, nhưng phải TRÙNG CẢ TÊN
+# ("Thủ kho nguyên liệu" không phải "Thủ kho").
+HO_SO_QLSX = ("Thủ kho",)
 
 # D236: trang chủ app SX trên DESK — workspace "SX" (sx/sx/workspace/sx/sx.json, khối "roles") và ô SX trên màn Apps
 # (hooks.add_to_apps_screen). Là các vai của app CÓ vào Desk (VAI_MAC_DINH = 1) + quản trị; vai không vào Desk dùng

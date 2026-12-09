@@ -27,15 +27,22 @@ GOI_TRAN = []         # các lượt hỏi tran_con_lai: (từ, đến)
 NO_GIA = {}           # phiếu lương → số dòng nợ giá
 CONF = {}             # frappe.conf (site_config)
 KHONG_CO_BANG = set() # DocType coi như CHƯA có bảng trên site (vd site không cài app ns)
+KHONG_CO_COT = set()  # (DocType, cột) coi như CHƯA có trên site
 NGUOI_DUNG = {        # tài khoản → (họ tên, các vai)
     "qlsx@x": ("Vũ Quản Lý Xưởng", ["Production Manager"]),
     "ql@x": ("Chủ Xưởng", ["SX Quan Ly"]),
     "admin@x": ("Quản Trị", ["System Manager"]),
     "qc1@x": ("Lê Thị QC", ["SX Vao Hop"]),
-    "kho@x": ("Trần Thủ Kho", ["SX Thu Kho"]),
+    "kho@x": ("Trần Thủ Kho", ["SX Thu Kho"]),                # D255: thủ kho theo vai của app
+    "khosite@x": ("Phạm Kho Site", ["Thủ kho"]),              # … theo vai tự tạo trên site
+    "khohs@x": ("Đỗ Kho Hồ Sơ", ["Employee"]),                # … theo HỒ SƠ vai trò "Thủ kho" (HO_SO)
+    "khohscu@x": ("Hồ Kho Ô Cũ", []),                         # … theo ô cũ role_profile_name, gõ "THỦ  KHO"
+    "khonl@x": ("Mai Kho Nguyên Liệu", ["Warehouse"]),        # hồ sơ "Thủ kho nguyên liệu" — KHÔNG phải thủ kho
     "iso@x": ("Trưởng Ban ISO", ["ISO Manager"]),
     "khach@x": ("Người Ngoài", []),
 }
+HO_SO = {"khohs@x": ["Bán hàng", "Thủ kho"], "khonl@x": ["Thủ kho nguyên liệu"]}   # bảng con User Role Profile
+HO_SO_CU = {"khohscu@x": "THỦ  KHO", "khach@x": "Bán hàng"}                         # ô cũ User.role_profile_name
 XSS = 'Bánh <img src=x onerror="window.__xss=1"> lạ'
 M = {}                # module đã nạp: roles, luong, qlsx
 
@@ -48,6 +55,7 @@ def dung():
     fr.conf = CONF
     fr.log_error = lambda *a, **k: None
     fr.db.table_exists = lambda dt: dt not in F.DON and dt not in KHONG_CO_BANG
+    fr.db.has_column = lambda dt, c: (dt, c) not in KHONG_CO_COT
     fr.get_traceback = lambda *a, **k: ""
     fr.db.sql = lambda q, a=None, **k: [(t, NO_GIA[t]) for t in a[0] if NO_GIA.get(t)]
     fr.utils.get_fullname = lambda u=None: NGUOI_DUNG.get(u, (u,))[0]
@@ -119,12 +127,17 @@ def nap_du_lieu():
     F.DB.clear()
     CONF.clear()
     KHONG_CO_BANG.clear()
+    KHONG_CO_COT.clear()
     NO_GIA.clear()
     GOI_TRAN.clear()
     CHUA_NHAP.clear()
     F.dat_ngay(HOM_NAY)
     for u, (ten, _vai) in NGUOI_DUNG.items():
-        _them("User", u, full_name=ten)
+        _them("User", u, full_name=ten, role_profile_name=HO_SO_CU.get(u))
+    for u, ds in HO_SO.items():
+        for i, hs in enumerate(ds, 1):
+            _them("User Role Profile", f"{u}-hs{i}", parent=u, parenttype="User", parentfield="role_profiles", idx=i,
+                  role_profile=hs)
     for ma, ten in TEN_HANG.items():
         _them("Item", ma, item_name=ten)
 

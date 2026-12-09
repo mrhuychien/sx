@@ -98,7 +98,7 @@ try {
     kiem('chưa đăng nhập → bị đưa sang /login', new URL(p.url()).pathname === '/login' && r.status() === 200, p.url());
     await ctx.close();
   }
-  for (const u of ['qc1@x', 'kho@x', 'iso@x', 'khach@x']) {
+  for (const u of ['qc1@x', 'iso@x', 'khach@x', 'khonl@x']) {
     const { ctx, p } = await moPhien(u);
     const r = await p.goto(`${G}/qlsx`);
     kiem(`${u}: trang trả 403, không dựng portal`, r.status() === 403 && (await p.locator('#sx-app').count()) === 0, String(r.status()));
@@ -106,6 +106,21 @@ try {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nam: 2026, thang: 12, loai: 'nhat' }),
     })).status);
     kiem(`${u}: gọi thẳng API lương → 403`, api === 403, String(api));
+    await ctx.close();
+  }
+
+  // D255: thủ kho vào được — theo vai của app, vai tự tạo trên site, hồ sơ vai trò (Role Profile) "Thủ kho"
+  for (const [u, ten, coSx] of [['kho@x', 'Trần Thủ Kho', 1], ['khosite@x', 'Phạm Kho Site', 0], ['khohs@x', 'Đỗ Kho Hồ Sơ', 0], ['khohscu@x', 'Hồ Kho Ô Cũ', 0]]) {
+    const { ctx, p } = await moPhien(u);
+    const r = await p.goto(`${G}/qlsx#/luong?loai=nhat`);
+    await p.waitForSelector('[data-q-man="luong"]', { timeout: 8000 }).catch(() => {});
+    const phieu = await p.locator('#q-luong-ds [data-phieu]').evaluateAll((ds) => ds.map((x) => x.dataset.phieu).sort().join(','));
+    kiem(`thủ kho ${u}: mở được portal, thấy màn Lương công nhật (4 phiếu, không có phiếu văn phòng)`,
+      r.status() === 200 && phieu === 'SD-EM,SD-EM2,SD-KHO,SD-THONG', `${r.status()} ${phieu}`);
+    await p.click('#q-menu');
+    kiem(`thủ kho ${u}: menu ghi tên + vai "Thủ kho"; lối sang /sx ${coSx ? 'có' : 'không có'}`,
+      sach(await chu(p, '.sx-q-menu-ten')).includes(ten) && sach(await chu(p, '.sx-q-menu-ten')).includes('Thủ kho')
+      && (await p.locator('.sx-q-menu a[href="/sx"]').count()) === coSx, sach(await chu(p, '.sx-q-menu-ten')));
     await ctx.close();
   }
 
