@@ -214,6 +214,7 @@ CHOT = {"guard_card", "_kiem_quyen", "_any_sx_guard",
         "_guard_so",                # W43: sổ ghi theo dòng — mọi vai có tài khoản app; quyền từng sổ (sx/api/qc_so.py)
         "_guard_dg",                # W44: đánh giá NCC BM.07.01 — Mua hàng, QC, Giám đốc, ISO (sx/api/qc_danhgiancc.py)
         "_guard_bb",                # W45: biên bản — mọi vai có tài khoản app; quyền theo mẫu, ô ký (sx/api/qc_bienban.py)
+        "_guard_qlsx",              # D254: portal /qlsx — Production Manager + vai quản trị, chỉ đọc (sx/api/qlsx.py)
         "_guard_bg"}                # D247: xuất bảng đơn giá — thẻ banggia (Quản lý) hoặc ai đọc được SX Bang Don Gia trên Desk (sx/api/banggia.py)
 ho = []
 tong = 0

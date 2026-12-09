@@ -1,0 +1,54 @@
+{% extends "templates/web.html" %}
+
+{% block title %}Quản lý sản xuất{% endblock %}
+
+{% block head_include %}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<!-- LUẬT VÀNG #1: import map cache-bust MỌI module import tĩnh của trang này (kể cả module dùng chung với /sx và các
+     module chúng kéo theo). Phải đứng TRƯỚC mọi <script type="module">. View (qlsx/views/*) nạp động bằng ?v. -->
+{% set v = asset_version %}
+<script type="importmap">
+{
+  "imports": {
+    "/assets/sx/sx/lib/api.js":            "/assets/sx/sx/lib/api.js?v={{ v }}",
+    "/assets/sx/sx/lib/queue.js":          "/assets/sx/sx/lib/queue.js?v={{ v }}",
+    "/assets/sx/sx/lib/do.js":             "/assets/sx/sx/lib/do.js?v={{ v }}",
+    "/assets/sx/sx/lib/dom.js":            "/assets/sx/sx/lib/dom.js?v={{ v }}",
+    "/assets/sx/sx/lib/format.js":         "/assets/sx/sx/lib/format.js?v={{ v }}",
+    "/assets/sx/sx/components/toast.js":   "/assets/sx/sx/components/toast.js?v={{ v }}",
+    "/assets/sx/sx/components/modal.js":   "/assets/sx/sx/components/modal.js?v={{ v }}",
+    "/assets/sx/sx/cards/phieuluong.js":   "/assets/sx/sx/cards/phieuluong.js?v={{ v }}",
+    "/assets/sx/sx/qlsx/chung.js":         "/assets/sx/sx/qlsx/chung.js?v={{ v }}"
+  }
+}
+</script>
+<!-- lib/api.js đọc csrfToken ở SX_CONTEXT (dùng chung với /sx) -->
+<script>window.SX_CONTEXT = {{ qlsx_context }}; window.QLSX_CONTEXT = window.SX_CONTEXT;</script>
+<link rel="stylesheet" href="/assets/sx/sx/shell.css?v={{ v }}">
+<link rel="stylesheet" href="/assets/sx/sx/qlsx.css?v={{ v }}">
+<link rel="stylesheet" media="print" onload="this.media='all'"
+      href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap">
+{% endblock %}
+
+{% block page_content %}
+<div id="sx-app" class="sx-app sx-qlsx">
+  <div class="sx-boot-loading">Đang tải…</div>
+</div>
+<script type="module" src="/assets/sx/sx/qlsx/app.js?v={{ asset_version }}"></script>
+<script>
+window.addEventListener('load', function () {
+  setTimeout(function () {
+    var expected = {{ shell_build | tojson }};
+    if (window.QLSX_APP && window.QLSX_APP.build && window.QLSX_APP.build !== expected) {
+      var b = document.createElement('div');
+      b.className = 'sx-stale-banner';
+      b.textContent = 'Trang đang chạy bản cũ do cache — vui lòng tải lại (kéo xuống để refresh).';
+      document.body.prepend(b);
+    }
+  }, 1500);
+});
+</script>
+{% endblock %}

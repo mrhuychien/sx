@@ -44,6 +44,11 @@ def _no_gia(employee_thang):
 def thang(nam, thang, q=None):
     """Phiếu lương một tháng: mỗi người một dòng + tổng cả tháng."""
     guard_card("phieuluong")
+    return doc_thang(nam, thang, q)
+
+
+def doc_thang(nam, thang, q=None):
+    """Thân của `thang` — KHÔNG chốt quyền: chỉ gọi sau khi nơi gọi đã chốt (thẻ Phiếu lương; portal /qlsx — D254)."""
     nam, thang = cint(nam), cint(thang)
     if not (1 <= thang <= 12 and 2000 <= nam <= 2100):
         frappe.throw(_("Tháng không hợp lệ."))
@@ -86,6 +91,11 @@ def chi_tiet(name):
     được dòng cộng ngày: lương SP × hệ số + tiền ăn = thu nhập ngày. Mọi số lấy nguyên từ phiếu, không tính lại.
     """
     guard_card("phieuluong")
+    return doc_chi_tiet(name)
+
+
+def doc_chi_tiet(name):
+    """Thân của `chi_tiet` — KHÔNG chốt quyền: chỉ gọi sau khi nơi gọi đã chốt (thẻ Phiếu lương; portal /qlsx — D254)."""
     p = frappe.get_doc(PL, name)
     sp, gio_ngay, sp_ngay = {}, {}, {}
     for r in p.chi_tiet:

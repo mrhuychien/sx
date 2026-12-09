@@ -174,6 +174,9 @@ Thêm hai tab cho mọi vai: **📚 Tài liệu** (W42 — thấy tài liệu ph
 `SX Bao Ve` chỉ có hai tab này — xem mục D171, D172. Mua hàng (`Purchase User`) có tab Sổ để lập phiếu đánh giá nhà
 cung cấp BM.07.01 (D173). Biên bản (D174): ai có ô ký thấy "Chờ tôi ký" ở đầu màn Tài liệu và tab Biên bản ở đó.
 
+**Quản lý sản xuất có màn riêng `/qlsx`** (D254) — chỉ đọc: ghi hộp, nhập kho, phiếu lương khoán / nhật. Vào được:
+`Production Manager`, `SX Quan Ly`, `System Manager`.
+
 **QC chế biến ≠ QC vào hộp** — hai người, hai việc, hai role. Ai làm cả hai thì gán cả hai.
 
 **Ghi được ≠ chốt được**: QC đóng gói ghi mục 11–13 trên bản nháp của người khác, nhưng
@@ -326,6 +329,66 @@ bao bì đã trừ, nợ BOM / nợ vào hộp của phiếu → *Đã huỷ*, s
 bớt thì không huỷ, báo rõ mã, lô, còn bao nhiêu — phải huỷ chứng từ xuất trước. Duyệt lại
 trong ngày ra **đúng mã lô cũ** (lô của phiếu đã huỷ không còn hàng thì được dùng lại),
 không thành `…-2`.
+
+## Portal `/qlsx` — màn chỉ đọc cho quản lý sản xuất: Ghi hộp, Nhập kho, Phiếu lương (D254)
+
+- **Hỏi**: quản lý sản xuất cần **một chỗ riêng** mở ra là nắm được ghi hộp, nhập kho thành phẩm và phiếu lương công
+  khoán / công nhật — không phải lần qua các tab nhập liệu của `/sx` hay sang app Nhân sự.
+- **Dùng**: mở `<site>/qlsx` (điện thoại hay máy tính). Bốn màn, thanh chuyển ở dưới; góc trên có **🔄 Nạp dữ liệu**
+  (lấy số mới, giữ nguyên chỗ đang xem) và menu tài khoản (lối sang `/sx`, Đăng xuất).
+  - **Tổng quan** — chọn ngày (‹ › / lịch / *Hôm nay*). Khối **Cần xem**: ngày ghi hộp lỗi đồng bộ lương, phiếu nhập
+    kho chờ thủ kho duyệt, mã đã vào hộp mà chưa nhập kho, dòng kho nhận vượt số chấm, dòng ghi hộp 0 đồng chờ đơn giá,
+    phiếu lương khoán còn dòng chưa có giá — bấm vào là tới đúng màn. Ba thẻ: Ghi hộp (ngày + luỹ kế tháng), Nhập kho
+    (ngày + tháng + hàng chưa nhập), Phiếu lương tháng (khoán / nhật: số phiếu, đã duyệt, thực nhận).
+  - **Ghi hộp** — lịch tháng (số hộp từng ngày; ô đỏ = lỗi đồng bộ lương, ô đậm = đã vào phiếu lương), tổng tháng, bấm một ngày
+    ra: theo mã hàng (Tay / Máy), theo người (mở ra từng dòng: sản phẩm, cách làm, số hộp, tiền; giờ làm; ăn ca / ăn
+    đêm), công nhật làm ghi hộp (chỉ số hộp, không tính tiền khoán). Dưới cùng: cả tháng theo người và theo mã.
+  - **Nhập kho** — phiếu **chờ thủ kho duyệt** (mọi tháng, cũ nhất trước), hàng **đã vào hộp chưa nhập kho**, lịch
+    tháng (ngày có phiếu nháp tô vàng), phiếu của ngày (số lập / số đếm từng mã, người lập, người duyệt), tổng theo mã.
+  - **Lương** — nút chuyển **Công khoán / Công nhật**, chọn tháng, tổng (số phiếu, đã duyệt, thu nhập, thực nhận), ô
+    tìm theo tên (gõ không dấu được), bấm một người mở phiếu: khoán vẽ đúng như công nhân tự xem trên `/sx`; nhật có
+    các khoản cộng / trừ, bảng chấm công từng ngày (công, thêm giờ), lỗi phạt.
+- **Ai vào được**: `Production Manager`, `SX Quan Ly`, `System Manager`, Administrator (`VAI_QLSX` —
+  `sx/config/roles.py`). Cấp cho một người: Desk → User → thêm role **Production Manager**. Người khác mở `/qlsx` gặp
+  trang "không có quyền"; chưa đăng nhập thì về trang đăng nhập rồi quay lại.
+- **Luật**:
+  - **Chỉ đọc.** Không nút ghi / duyệt / sửa nào; cả 7 method của `sx/api/qlsx.py` không có lệnh ghi (test soi cây cú
+    pháp + so toàn bộ DB trước / sau). Muốn sửa thì sang `/sx` hoặc app Nhân sự.
+  - Mỗi method tự chốt quyền ở **dòng đầu** (`_guard_qlsx`) — ẩn màn ở trình duyệt không phải là khoá.
+  - **Lương công nhật của bộ phận văn phòng không hiện** — cả trong danh sách lẫn khi gọi thẳng tên phiếu (trả lời y
+    như phiếu không tồn tại). Mặc định ẩn bộ phận có chữ "Văn phòng" (không phân biệt dấu / hoa thường). Đổi ở
+    `site_config.json`, khoá `sx_qlsx_an_bo_phan`:
+    ```bash
+    bench --site site1.local set-config -p sx_qlsx_an_bo_phan '["Văn phòng", "Kế toán"]'   # ẩn thêm
+    bench --site site1.local set-config -p sx_qlsx_an_bo_phan '[]'                          # hiện hết
+    ```
+    Màn Lương ghi rõ đang ẩn bộ phận nào để người xem biết tổng **không gồm** các phiếu đó.
+  - **Tiền lấy từ chứng từ, không tính lại**: tiền ghi hộp = tiền sản phẩm + tiền giờ như bảng ghi hộp đã lưu (chưa
+    nhân hệ số Chủ nhật, chưa cộng ăn ca / chuyên cần — số đó nằm ở phiếu lương); lương = số trên phiếu.
+  - Nhập kho: **đã vào kho** chỉ tính phiếu đã duyệt, theo **số đếm** của thủ kho; phiếu nháp hiện riêng là "chờ duyệt".
+  - "Đã vào hộp chưa nhập kho" dùng lại đúng hàm của màn Nhập kho (`khotp.tran_con_lai`, 30 ngày tính tới **hôm nay**)
+    — hai màn không bao giờ lệch nhau; việc còn kẹt luôn tính tới hôm nay dù đang xem ngày cũ.
+  - Site **không cài app ns**: mục Công nhật báo "chưa có dữ liệu", các màn khác chạy bình thường (đọc mềm bảng
+    `SalaryDay`).
+- **Không làm**: không tự làm mới theo giờ (bấm 🔄); không xuất Excel / in; không có lối tắt từ `/sx` sang `/qlsx`
+  (gõ thẳng địa chỉ hoặc ghim lên màn hình chính) — `/qlsx` thì có lối sang `/sx`; không có mục sổ sách / QC / sự cố
+  (vẫn ở `/sx`).
+- **Giới hạn**: tìm tên ở màn Lương lọc trên danh sách tháng đã tải (không hỏi lại máy chủ); phiếu công nhật ẩn theo
+  **tên bộ phận ghi trên phiếu** — phiếu không ghi bộ phận thì vẫn hiện; bộ test chạy trên bộ giả Frappe nên hàm
+  `khotp.tran_con_lai` và câu SQL đếm nợ được **thay bằng bản giả** (hai hàm đó có test riêng ở thẻ Nhập kho).
+- **Mã**: `sx/api/qlsx.py` (7 method: `tong_quan`, `ghi_hop_thang`, `ghi_hop_ngay`, `nhap_kho_thang`,
+  `nhap_kho_ngay`, `luong_thang`, `luong_phieu`), `sx/www/qlsx.py` + `qlsx.html` (import map, build **qlsx-1**),
+  `sx/public/sx/qlsx/` (`app.js` vỏ + router, `chung.js`, `views/tongquan|ghihop|nhapkho|luong.js`),
+  `sx/public/sx/qlsx.css` (tiền tố `sx-q-`). `sx/api/luong.py` tách `doc_thang` / `doc_chi_tiet` (không chốt quyền) để
+  `/qlsx` dùng chung phần đọc phiếu khoán — hai method cũ của thẻ Phiếu lương vẫn chốt như trước.
+- **Test**: `test-qlsx.py` (**148** — ma trận 19 vai × 7 method, chốt quyền dòng đầu, không ghi, từng con số của ghi
+  hộp / nhập kho / lương, ẩn văn phòng kể cả gọi thẳng tên, site không có ns, trang www), `test-qlsx.mjs` (**160**,
+  Chromium thật gọi API Python thật: 4 màn ở 360px, nút Nạp dữ liệu — phản hồi cũ về muộn bị bỏ, lỗi thì giữ màn, mất
+  mạng; điều hướng, địa chỉ lạ tự tải lại đúng một lần, lệch build báo đỏ, không lời gọi ghi nào, chống chèn mã, bố
+  cục 1280px), `test-importmap.py` (kiểm cả hai trang), `test-quyen.py` (thêm `_guard_qlsx`). Thử phá **88/88** bị bắt.
+- **Chưa thử trên bench thật.** **Deploy**: `git pull` → `bench --site <site> clear-website-cache` → `bench restart`.
+  Không migrate (không đổi DocType); build `/sx` giữ **sx-178**. Bước `clear-website-cache` cần vì `/qlsx` là **trang
+  mới**: ai đã thử mở địa chỉ này trước khi deploy thì Frappe còn nhớ "không có trang" trong cache.
 
 ## Bỏ người khỏi ngày / xoá ngày khi phiếu lương của họ ĐÃ DUYỆT còn tính ngày đó: dừng, không còn "êm" (D253)
 

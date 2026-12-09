@@ -689,4 +689,15 @@ python3 scripts/test-dulieumau.py > /tmp/sx-dulieumau.log 2>&1 \
   && tail -1 /tmp/sx-dulieumau.log \
   || { cat /tmp/sx-dulieumau.log; loi=1; }
 
+# D254: portal /qlsx — màn CHỈ ĐỌC của quản lý sản xuất (ghi hộp, nhập kho, phiếu lương khoán / công nhật). Bảng / phiếu
+# đã huỷ lọt vào tổng, phiếu nháp bị đếm là "đã vào kho", lương văn phòng lộ ra (ở danh sách hoặc gõ thẳng tên phiếu),
+# người không phải quản lý gọi được API, site không có app ns thì nổ. Bài .mjs chạy Chromium thật trên API Python thật:
+# lệch shape method ↔ màn, nút Nạp dữ liệu (lỗi giữ màn, phản hồi cũ về muộn), 360px không kéo ngang, shell cũ.
+python3 scripts/test-qlsx.py > /tmp/sx-qlsx.log 2>&1 \
+  && tail -1 /tmp/sx-qlsx.log \
+  || { cat /tmp/sx-qlsx.log; loi=1; }
+node scripts/test-qlsx.mjs > /tmp/sx-qlsx-js.log 2>&1 \
+  && tail -1 /tmp/sx-qlsx-js.log \
+  || { cat /tmp/sx-qlsx-js.log; loi=1; }
+
 exit $loi

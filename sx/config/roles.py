@@ -74,6 +74,11 @@ VAI_MAC_DINH = {
 # Role "siêu quyền" — thấy mọi view/card
 SUPER_ROLES = {QUAN_LY, "System Manager", "Administrator"}
 
+# D254: portal /qlsx — màn CHỈ ĐỌC của quản lý sản xuất (ghi hộp, nhập kho, phiếu lương khoán / công nhật). Cổng riêng,
+# không đi qua CARD_ROLES: QLSX (Production Manager) không phải vai "siêu quyền" của /sx — họ chỉ XEM, không ghi, không
+# duyệt. Chốt ở sx/api/qlsx._guard_qlsx và sx/www/qlsx.py; test-qlsx.py chốt ma trận.
+VAI_QLSX = {QLSX} | SUPER_ROLES
+
 # D236: trang chủ app SX trên DESK — workspace "SX" (sx/sx/workspace/sx/sx.json, khối "roles") và ô SX trên màn Apps
 # (hooks.add_to_apps_screen). Là các vai của app CÓ vào Desk (VAI_MAC_DINH = 1) + quản trị; vai không vào Desk dùng
 # portal /sx. Link trong trang chủ Frappe tự lọc theo quyền đọc DocType của từng người. test-workspace.py chốt khớp.
