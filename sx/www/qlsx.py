@@ -13,7 +13,7 @@ from sx.api.qlsx import duoc_vao
 from sx.config.roles import ROLE_VIEWS, vai_tro_hien
 
 # Build marker chống "shell cũ" (LUẬT VÀNG #2 — frappe-portal-spa). PHẢI khớp BUILD trong public/sx/qlsx/app.js.
-QLSX_BUILD = "qlsx-1"
+QLSX_BUILD = "qlsx-2"
 
 no_cache = 1
 sitemap = 0

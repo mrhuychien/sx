@@ -136,6 +136,13 @@ a.sx-q-luong-dong:hover, .sx-q-the .sx-pl-dong:hover { background: var(--sx-surf
 .sx-q-gap > summary::before { content: "▸"; color: var(--sx-text-3); transition: transform var(--sx-t-fast); }
 .sx-q-gap[open] > summary::before { transform: rotate(90deg); }
 
+/* ── Nhập kho: khoảng xem "đã vào hộp, chưa nhập kho" (D256) ── */
+.sx-q-khoang { margin-bottom: var(--sx-s2); }
+.sx-q-khoang-ngay {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2px var(--sx-s2); margin-bottom: var(--sx-s2);
+}
+.sx-q-khoang-ngay > input { min-height: var(--sx-tap); width: 100%; min-width: 0; font-size: 16px; }
+
 /* ── Lương ── */
 .sx-q-chon { display: flex; gap: 4px; padding: 4px; border-radius: var(--sx-radius); background: var(--sx-surface-2); }
 .sx-q-chon-nut {

@@ -8,8 +8,9 @@ Dùng chung cho hai bài test — để số mà test Python chốt cũng là s�
 cũng được). Hôm nay = thứ Tư 09/12/2026.
 
 Thứ KHÔNG thật ở đây (và bài test không chốt được):
-  · `sx.api.khotp.tran_con_lai` là bản GIẢ trả bảng CHUA_NHAP — luật "đã chấm − đã nhận" kiểm ở test của màn Nhập kho.
-    Ở đây chỉ chốt: /qlsx hỏi ĐÚNG hàm đó, đúng cửa sổ 30 ngày, và bày đúng kết quả.
+  · `sx.api.khotp.tran_con_lai` là bản GIẢ: tính "chấm trong khoảng − nhận từ đầu khoảng trở đi" (như hàm thật) trên
+    hai bảng CHAM_HOP / DA_NHAN — KHÔNG có mốc tính nợ, hàng Tết… Luật thật kiểm ở test của màn Nhập kho.
+    Ở đây chỉ chốt: /qlsx hỏi ĐÚNG hàm đó, đúng khoảng ngày, và bày đúng kết quả.
   · `frappe.db.sql` (đếm dòng nợ đơn giá của phiếu lương) trả bảng NO_GIA.
 """
 
@@ -22,7 +23,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fakefrappe as F  # noqa: E402
 
 HOM_NAY = date(2026, 12, 9)
-CHUA_NHAP = {}        # bản giả của khotp.tran_con_lai: {mã: còn}
+CHAM_HOP = []         # bản giả của khotp.tran_con_lai — đã chấm vào hộp: (ngày, mã, số)
+DA_NHAN = []          # … thủ kho đã nhận: (ngày, mã, số)
+CHUA_NHAP = {}        # công tắc của bản giả: {"__no": 1} = hàm nổ
 GOI_TRAN = []         # các lượt hỏi tran_con_lai: (từ, đến)
 NO_GIA = {}           # phiếu lương → số dòng nợ giá
 CONF = {}             # frappe.conf (site_config)
@@ -68,10 +71,18 @@ def dung():
     kho = types.ModuleType("sx.api.khotp")
 
     def tran_con_lai(tu, den, tru_phieu=None):
-        GOI_TRAN.append((str(F.getdate(tu)), str(F.getdate(den))))
+        tu, den = F.getdate(tu), F.getdate(den)
+        GOI_TRAN.append((str(tu), str(den)))
         if CHUA_NHAP.get("__no"):
             raise RuntimeError("khotp nổ")
-        return dict(CHUA_NHAP)
+        ra = {}
+        for d, ma, q in CHAM_HOP:
+            if tu <= d <= den:
+                ra[ma] = ra.get(ma, 0) + q
+        for d, ma, q in DA_NHAN:                      # như hàm thật: nhận từ `tu` trở đi, KHÔNG chặn ở `den`
+            if d >= tu and ma in ra:
+                ra[ma] -= q
+        return ra
 
     kho.tran_con_lai = tran_con_lai
     sys.modules["sx.api.khotp"] = kho
@@ -131,6 +142,8 @@ def nap_du_lieu():
     NO_GIA.clear()
     GOI_TRAN.clear()
     CHUA_NHAP.clear()
+    CHAM_HOP.clear()
+    DA_NHAN.clear()
     F.dat_ngay(HOM_NAY)
     for u, (ten, _vai) in NGUOI_DUNG.items():
         _them("User", u, full_name=ten, role_profile_name=HO_SO_CU.get(u))
@@ -191,7 +204,14 @@ def nap_du_lieu():
     _nhap("NK-5", date(2026, 12, 8), 2, [("TP-SEN", 999, 999, None)])                          # đã huỷ
     _nhap("NK-6", date(2026, 12, 9), 1, [("TP-TT", 20, 20, date(2027, 3, 9)), ("TP-XSS", 5, 5, None)])
     _nhap("NK-7", date(2026, 11, 28), 1, [("TP-SEN", 40, 40, None)])                           # tháng trước, đã duyệt
-    CHUA_NHAP.update({"TP-SEN": 82, "TP-TT": 0, "TP-XSS": -3, "TP-LA": 12})
+    # Vào hộp chưa nhập kho (bản giả khotp). Tháng này 01/12–09/12: SEN 150−100 = 50, LA 12, TT 0, XSS −3 → 2 mã 62 sp.
+    # 30 ngày 10/11–09/12: SEN 32+150−100 = 82, LA 12 → 94. Tháng trước 01/11–30/11: SEN 32−100 < 0 → không mã nào
+    # (hàng chấm 20/11 đã được nhận ngày 06/12). Tháng 10: LA 7.
+    CHAM_HOP.extend([(date(2026, 10, 15), "TP-LA", 7), (date(2026, 11, 20), "TP-SEN", 32),
+                     (date(2026, 12, 3), "TP-TT", 30), (date(2026, 12, 5), "TP-SEN", 150),
+                     (date(2026, 12, 6), "TP-XSS", 5), (date(2026, 12, 8), "TP-LA", 12)])
+    DA_NHAN.extend([(date(2026, 12, 4), "TP-TT", 30), (date(2026, 12, 6), "TP-SEN", 100),
+                    (date(2026, 12, 7), "TP-XSS", 8)])
 
     # ── Phiếu lương công khoán (SX Phieu Luong) ───────────────────────────────────────────────────────────────
     D = F.Doc

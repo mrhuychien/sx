@@ -69,6 +69,15 @@ export function ngayChon(q, th) {
   return !laNgay(q.ngay) && trongThang(homNay(), th) ? homNay() : null;
 }
 
+/** Cộng / trừ ngày trên chuỗi "YYYY-MM-DD" — tính qua UTC, không lệch múi giờ. */
+export function congNgay(ngay, n) {
+  const d = String(ngay).split('-').map(Number);
+  return new Date(Date.UTC(d[0], d[1] - 1, d[2] + n)).toISOString().slice(0, 10);
+}
+export const dauThang = (ngay) => `${String(ngay).slice(0, 8)}01`;
+/** Số ngày của khoảng, tính cả hai đầu. */
+export const soNgay = (tu, den) => Math.round((Date.parse(`${den}T00:00:00Z`) - Date.parse(`${tu}T00:00:00Z`)) / 864e5) + 1;
+
 /** Bỏ dấu + chữ thường + gộp khoảng trắng — tìm tên: "thong", "THÔNG", "Thông" đều ra "Đào Quang Thông". */
 export function khongDau(s) {
   return String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')

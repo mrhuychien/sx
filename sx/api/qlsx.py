@@ -23,14 +23,14 @@ from datetime import date
 
 import frappe
 from frappe import _
-from frappe.utils import add_days, cint, flt, getdate, nowdate
+from frappe.utils import cint, flt, getdate, nowdate
 
 from sx.config.roles import HO_SO_QLSX, VAI_QLSX, user_roles
 
 SD = "SalaryDay"                 # phiếu lương công nhật — DocType của app ns
 AN_BO_PHAN_MAC_DINH = ["Văn phòng"]
 KHOA_AN_BO_PHAN = "sx_qlsx_an_bo_phan"
-SO_NGAY_CHO_NHAP = 30            # cửa sổ "vào hộp chưa nhập kho" — bằng SO_NGAY_TRAN của màn Nhập kho
+SO_NGAY_CHO_NHAP_TOI_DA = 366    # D256: khoảng xem "vào hộp chưa nhập kho" dài nhất (một năm) — chặn hỏi cả lịch sử
 
 # Các khoản trên phiếu công nhật, theo thứ tự phiếu giấy (ô của SalaryDay → nhãn)
 KHOAN_NHAT = (
@@ -406,14 +406,16 @@ def _nhap_kho_thang(tu, den):
 
 
 @frappe.whitelist()
-def nhap_kho_thang(nam, thang):
+def nhap_kho_thang(nam, thang, tu=None, den=None):
     """Nhập kho một tháng: mỗi ngày số đã duyệt (lịch), tổng tháng, luỹ kế theo mã; kèm hai thứ KHÔNG theo tháng đang
-    xem (việc đang kẹt là của HÔM NAY): mọi phiếu chờ duyệt, và hàng vào hộp chưa nhập kho 30 ngày gần đây."""
+    xem (việc đang kẹt): mọi phiếu chờ duyệt, và hàng vào hộp chưa nhập kho trong khoảng `tu` – `den` (D256 — bỏ trống
+    = THÁNG NÀY: từ mồng 1 tới hôm nay)."""
     _guard_qlsx()
-    tu, den = _khoang_thang(nam, thang)
-    g = _nhap_kho_thang(tu, den)
-    return {"nam": tu.year, "thang": tu.month, "ngay": g["ngay"], "tong": g["tong"], "ma": _ma_nhap(g["dong"]),
-            "cho_duyet": _cho_duyet(), "chua_nhap": _chua_nhap(getdate(nowdate()))}
+    dau, cuoi = _khoang_thang(nam, thang)
+    k_tu, k_den = _khoang_chua_nhap(tu, den)
+    g = _nhap_kho_thang(dau, cuoi)
+    return {"nam": dau.year, "thang": dau.month, "ngay": g["ngay"], "tong": g["tong"], "ma": _ma_nhap(g["dong"]),
+            "cho_duyet": _cho_duyet(), "chua_nhap": _chua_nhap(k_tu, k_den)}
 
 
 @frappe.whitelist()
@@ -440,13 +442,29 @@ def nhap_kho_ngay(ngay=None):
             "tong": {"so_dem": sum(flt(r.so_dem) for r in da), "so_phieu": len(duyet), "nhap": len(ds) - len(duyet)}}
 
 
-def _chua_nhap(den):
-    """Hàng ĐÃ CHẤM VÀO HỘP mà CHƯA NHẬP KHO trong 30 ngày tới `den` — đúng con số thủ kho thấy ở màn Nhập kho
-    (cùng hàm `khotp.tran_con_lai`: một luật, không tính lại ở đây). Hỏng → None (màn vẫn chạy, chỉ thiếu ô này)."""
+def _khoang_chua_nhap(tu=None, den=None):
+    """Khoảng xem "đã vào hộp, chưa nhập kho" (D256) → (từ, đến). Bỏ trống cả hai = THÁNG NÀY (mồng 1 → hôm nay);
+    chỉ có `den` = từ mồng 1 của tháng đó; chỉ có `tu` = tới hôm nay. Sai thì dừng với lời nói rõ sai gì."""
+    try:
+        den = getdate(den) if den else getdate(nowdate())
+        tu = getdate(tu) if tu else den.replace(day=1)
+    except Exception:
+        frappe.throw(_("Khoảng ngày không hợp lệ."))
+    if tu > den:
+        frappe.throw(_("Khoảng ngày không hợp lệ: ngày bắt đầu sau ngày kết thúc."))
+    if (den - tu).days + 1 > SO_NGAY_CHO_NHAP_TOI_DA:
+        frappe.throw(_("Chỉ xem được tối đa {0} ngày một lần.").format(SO_NGAY_CHO_NHAP_TOI_DA))
+    return tu, den
+
+
+def _chua_nhap(tu, den):
+    """Hàng ĐÃ CHẤM VÀO HỘP trong khoảng `tu` – `den` mà tới nay CHƯA NHẬP KHO. Cùng hàm `khotp.tran_con_lai` của màn
+    Nhập kho (một luật, không tính lại ở đây): số chấm trong khoảng − số thủ kho đã nhận TỪ `tu` TRỞ ĐI (không chặn
+    ở `den` — hàng chấm tháng trước mà tháng này mới nhập thì không còn là "chưa nhập"). Màn Nhập kho của thủ kho gọi
+    nó với 30 ngày tới hôm nay. Hỏng → None (màn vẫn chạy, chỉ thiếu ô này)."""
     try:
         from sx.api.khotp import tran_con_lai
 
-        tu = add_days(den, -SO_NGAY_CHO_NHAP + 1)
         con = {k: flt(v) for k, v in tran_con_lai(tu, den).items() if flt(v) > 1e-6}
         ten = _ten_hang(con)
         dong = sorted(({"item": k, "ten": ten.get(k, k), "con": flt(v, 0)} for k, v in con.items()),
@@ -604,7 +622,7 @@ def tong_quan(ngay=None):
     nk = _nhap_kho_thang(tu, den)
     cho = _cho_duyet()
     # Việc đang kẹt (chờ duyệt, chưa nhập kho, sổ nợ) luôn tính tới HÔM NAY — xem lại ngày cũ không làm chúng "hết kẹt".
-    chua = _chua_nhap(getdate(nowdate()))
+    chua = _chua_nhap(*_khoang_chua_nhap())
     khoan = _luong_khoan_thang(d.year, d.month)["tong"]
     nhat_r = _luong_nhat_thang(d.year, d.month)
     no_vh = _dem("SX No Vao Hop", {"trang_thai": "Chờ chấm"})
@@ -624,7 +642,7 @@ def tong_quan(ngay=None):
         them("cho_duyet", "vang", _("{0} phiếu nhập kho đang chờ thủ kho duyệt").format(len(cho))
              + (_(" — cũ nhất {0}").format(_vn(cu)) if cu else ""), "#/nhap-kho")
     if chua and chua["so_ma"]:
-        them("chua_nhap", "vang", _("{0} mã hàng đã vào hộp mà chưa nhập kho ({1} sp)").format(
+        them("chua_nhap", "vang", _("{0} mã hàng vào hộp tháng này mà chưa nhập kho ({1} sp)").format(
             chua["so_ma"], f"{chua['tong']:,.0f}".replace(",", ".")), "#/nhap-kho")
     if no_vh:
         them("no_vao_hop", "vang", _("{0} dòng kho nhận vượt số chấm — chờ QC chấm bù").format(no_vh), "#/ghi-hop")

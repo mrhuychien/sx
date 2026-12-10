@@ -272,13 +272,45 @@ kiem("chờ duyệt: người lập bằng họ tên, nguồn Tết ghi rõ", ch
 kiem("xem tháng khác vẫn thấy đủ phiếu chờ duyệt (việc kẹt không theo tháng đang xem)",
      [p["name"] for p in Q.nhap_kho_thang(2026, 3)["cho_duyet"]] == ["NK-4", "NK-3"])
 c = k["chua_nhap"]
-kiem("chưa nhập kho: hỏi đúng khotp.tran_con_lai, cửa sổ 30 ngày tới hôm nay (10/11 → 09/12)",
-     G.GOI_TRAN[-1] == ("2026-11-10", "2026-12-09") and (c["tu_ngay"], c["den_ngay"]) == ("2026-11-10", "2026-12-09"),
+kiem("chưa nhập kho: hỏi đúng khotp.tran_con_lai; không nói khoảng = THÁNG NÀY (01/12 → hôm nay 09/12)",
+     G.GOI_TRAN[-1] == ("2026-12-01", "2026-12-09") and (c["tu_ngay"], c["den_ngay"]) == ("2026-12-01", "2026-12-09"),
      str(G.GOI_TRAN[-1]))
 kiem("chưa nhập kho: chỉ mã còn DƯƠNG (0 và âm bỏ), nhiều trước",
-     [(x["item"], x["con"]) for x in c["dong"]] == [("TP-SEN", 82), ("TP-LA", 12)], str(c["dong"]))
-kiem("chưa nhập kho: 2 mã, 94 sp; mã không có trong Item hiện bằng mã",
-     (c["so_ma"], c["tong"]) == (2, 94) and c["dong"][1]["ten"] == "TP-LA" and c["dong"][0]["ten"] == "Bánh đậu xanh sen")
+     [(x["item"], x["con"]) for x in c["dong"]] == [("TP-SEN", 50), ("TP-LA", 12)], str(c["dong"]))
+kiem("chưa nhập kho: 2 mã, 62 sp; mã không có trong Item hiện bằng mã",
+     (c["so_ma"], c["tong"]) == (2, 62) and c["dong"][1]["ten"] == "TP-LA" and c["dong"][0]["ten"] == "Bánh đậu xanh sen")
+
+
+# D256: xem theo khoảng thời gian
+def chua(tu=None, den=None, nam=2026, thang=12):
+    c_ = Q.nhap_kho_thang(nam, thang, tu, den)["chua_nhap"]
+    return (c_["tu_ngay"], c_["den_ngay"], c_["so_ma"], c_["tong"], [(x["item"], x["con"]) for x in c_["dong"]])
+
+
+kiem("khoảng 30 ngày (10/11 → 09/12): 2 mã 94 sp — hỏi khotp đúng hai ngày đó",
+     chua("2026-11-10", "2026-12-09") == ("2026-11-10", "2026-12-09", 2, 94, [("TP-SEN", 82), ("TP-LA", 12)])
+     and G.GOI_TRAN[-1] == ("2026-11-10", "2026-12-09"), str(chua("2026-11-10", "2026-12-09")))
+kiem("khoảng tháng trước (01/11 → 30/11): hàng chấm 20/11 đã nhận 06/12 → không còn mã nào",
+     chua("2026-11-01", "2026-11-30") == ("2026-11-01", "2026-11-30", 0, 0, []), str(chua("2026-11-01", "2026-11-30")))
+kiem("khoảng tháng 10: TP-LA 7", chua("2026-10-01", "2026-10-31")[2:] == (1, 7, [("TP-LA", 7)]), str(chua("2026-10-01", "2026-10-31")))
+kiem("khoảng một ngày (05/12 → 05/12): được — SEN 150 − 100", chua("2026-12-05", "2026-12-05")[2:] == (1, 50, [("TP-SEN", 50)]))
+kiem("chỉ có ngày kết thúc → từ mồng 1 của tháng đó; chỉ có ngày bắt đầu → tới hôm nay",
+     chua(None, "2026-11-25")[:2] == ("2026-11-01", "2026-11-25") and chua("2026-11-15")[:2] == ("2026-11-15", "2026-12-09"))
+kiem("khoảng không đổi theo THÁNG ĐANG XEM trên lịch (xem tháng 3 vẫn là tháng này 01/12 → 09/12)",
+     chua(nam=2026, thang=3)[:4] == ("2026-12-01", "2026-12-09", 2, 62) and chua("2026-10-01", "2026-10-31", 2026, 3)[2:4] == (1, 7))
+kiem("ngày bắt đầu sau ngày kết thúc → dừng, nói rõ", "bắt đầu sau" in str(bat(lambda: Q.nhap_kho_thang(2026, 12, "2026-12-09", "2026-12-01"))[1]))
+kiem("ngày gõ bậy → dừng (không lặng lẽ đổi sang khoảng khác)",
+     all("không hợp lệ" in str(bat(lambda t=t, d=d: Q.nhap_kho_thang(2026, 12, t, d))[1])
+         for t, d in (("khong-phai-ngay", "2026-12-09"), ("2026-12-01", "32/13/2026"))))
+kiem("khoảng đúng 366 ngày: được; 367 ngày: dừng (không cho hỏi cả lịch sử)",
+     bat(lambda: Q.nhap_kho_thang(2026, 12, "2025-12-09", "2026-12-09"))[1] is None
+     and "tối đa 366" in str(bat(lambda: Q.nhap_kho_thang(2026, 12, "2025-12-08", "2026-12-09"))[1]))
+n_goi = len(G.GOI_TRAN)
+G.vao("qc1@x")
+kiem("chưa qua cổng thì khoảng sai cũng chỉ thấy PermissionError, và khotp không bị hỏi",
+     isinstance(bat(lambda: Q.nhap_kho_thang(2026, 12, "2026-12-09", "2026-12-01"))[1], fr.PermissionError)
+     and len(G.GOI_TRAN) == n_goi)
+G.vao("qlsx@x")
 G.CHUA_NHAP["__no"] = 1
 kiem("khotp hỏng: ô chưa nhập = None, phần còn lại của màn vẫn trả đủ",
      Q.nhap_kho_thang(2026, 12)["chua_nhap"] is None and Q.nhap_kho_thang(2026, 12)["tong"]["so_dem"] == 163
@@ -436,15 +468,18 @@ kiem("lỗi đồng bộ: mức ĐỎ, nêu ngày, dẫn tới đúng ngày lỗ
      can["loi_dong_bo"]["muc"] == "do" and "08/12" in can["loi_dong_bo"]["chu"]
      and can["loi_dong_bo"]["den"] == "#/ghi-hop?ngay=2026-12-08")
 kiem("chờ duyệt: nêu 2 phiếu và ngày cũ nhất 20/11", "2 phiếu" in can["cho_duyet"]["chu"] and "20/11" in can["cho_duyet"]["chu"])
-kiem("chưa nhập kho: 2 mã, 94 sp", "2 mã" in can["chua_nhap"]["chu"] and "94 sp" in can["chua_nhap"]["chu"])
+kiem("chưa nhập kho (tổng quan = THÁNG NÀY): 2 mã, 62 sp, lời báo nói rõ 'tháng này'",
+     "2 mã" in can["chua_nhap"]["chu"] and "62 sp" in can["chua_nhap"]["chu"] and "tháng này" in can["chua_nhap"]["chu"]
+     and (tq["chua_nhap"]["tu_ngay"], tq["chua_nhap"]["den_ngay"]) == ("2026-12-01", "2026-12-09"), can["chua_nhap"]["chu"])
 kiem("sổ nợ: chỉ đếm dòng ĐANG chờ (2 chờ chấm, 1 chờ giá)", can["no_vao_hop"]["chu"].startswith("2 ")
      and can["no_don_gia"]["chu"].startswith("1 "))
 kiem("các việc khác mức vàng", all(c["muc"] == "vang" for m, c in can.items() if m != "loi_dong_bo"))
 cu = Q.tong_quan("2026-11-28")
 kiem("xem ngày cũ 28/11: số của ngày đó và tháng 11", (cu["thang"], cu["ghi_hop"]["ngay"]["so_hop"], cu["nhap_kho"]["ngay"]["so_dem"],
      cu["ghi_hop"]["thang"]["so_hop"]) == (11, 40, 40, 40), str(cu["ghi_hop"]))
-kiem("… nhưng việc đang kẹt vẫn tính tới HÔM NAY (cửa sổ chưa nhập kho kết thúc 09/12, vẫn 2 phiếu chờ)",
-     cu["chua_nhap"]["den_ngay"] == "2026-12-09" and cu["nhap_kho"]["cho_duyet"]["so_phieu"] == 2
+kiem("… nhưng việc đang kẹt vẫn tính tới HÔM NAY (chưa nhập kho vẫn là tháng này 01/12 → 09/12, vẫn 2 phiếu chờ)",
+     (cu["chua_nhap"]["tu_ngay"], cu["chua_nhap"]["den_ngay"]) == ("2026-12-01", "2026-12-09")
+     and cu["nhap_kho"]["cho_duyet"]["so_phieu"] == 2
      and cu["hom_nay"] == "2026-12-09")
 kiem("xem tháng 11: lỗi đồng bộ của tháng 12 không báo ở đây; lương theo tháng 11",
      "loi_dong_bo" not in [c["ma"] for c in cu["can_xem"]] and cu["luong"]["khoan"]["thuc_nhan"] == 5000000)
@@ -454,7 +489,7 @@ for dt in ("SX No Vao Hop", "SX No Don Gia"):
 for ten_p in ("NK-3", "NK-4"):
     F.bang("SX Phieu Nhap TP").pop(ten_p)
 F.bang("SX Ngay San Xuat")["N-1208"]["loi_dong_bo_vh"] = None
-G.CHUA_NHAP.clear()
+G.CHAM_HOP.clear()
 G.NO_GIA.clear()
 kiem("hết việc kẹt → 'cần xem' rỗng", Q.tong_quan()["can_xem"] == [], str(Q.tong_quan()["can_xem"]))
 

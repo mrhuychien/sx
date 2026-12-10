@@ -15,6 +15,7 @@ Không cần bench. Phục vụ:
   · POST /__test/build {build}      → đổi build máy chủ bơm vào trang (giả shell cũ do cache)
   · POST /__test/conf {…}           → đặt site_config (frappe.conf)
   · POST /__test/bang {thieu: […]}  → các DocType coi như chưa có bảng (site không cài app ns)
+  · POST /__test/tran {no: 0|1}     → bản giả khotp.tran_con_lai nổ / chạy lại (mục "chưa nhập kho" không tính được)
   · GET  /__test/goi                → nhật ký lượt gọi API [{method, args, user}]
 Người dùng của request = cookie `sid`. Nhiều luồng (để một lượt chậm không chặn lượt sau) nhưng phần CHẠY hàm nằm
 trong một khoá — state frappe giả là biến toàn cục; chỉ khoảng ngủ "trả lời chậm" nằm ngoài khoá.
@@ -158,6 +159,12 @@ class H(BaseHTTPRequestHandler):
             return self._tra(200, "{}")
         if u.path == "/__test/build":
             BUILD["v"] = than.get("build")
+            return self._tra(200, "{}")
+        if u.path == "/__test/tran":
+            with KHOA:
+                G.CHUA_NHAP.pop("__no", None)
+                if than.get("no"):
+                    G.CHUA_NHAP["__no"] = 1
             return self._tra(200, "{}")
         if u.path == "/__test/bang":
             with KHOA:

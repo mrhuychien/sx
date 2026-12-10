@@ -331,6 +331,53 @@ bớt thì không huỷ, báo rõ mã, lô, còn bao nhiêu — phải huỷ ch�
 trong ngày ra **đúng mã lô cũ** (lô của phiếu đã huỷ không còn hàng thì được dùng lại),
 không thành `…-2`.
 
+## `/qlsx` — "Đã vào hộp, chưa nhập kho" xem theo khoảng thời gian, mặc định Tháng này (D256)
+
+- **Hỏi**: mục *Đã vào hộp, chưa nhập kho* ở `/qlsx` cho xem theo khoảng thời gian; mặc định là **Tháng này**.
+- **Dùng**: `/qlsx → Nhập kho`, thẻ *Đã vào hộp, chưa nhập kho*:
+  - Ba nút bấm sẵn: **Tháng này** (mồng 1 → hôm nay, mặc định) · **Tháng trước** (trọn tháng) · **30 ngày** (30 ngày
+    tới hôm nay — đúng con số màn Nhập kho của thủ kho ở `/sx`).
+  - Hai ô **Từ ngày / Đến ngày** để tự chọn; đổi một ô là số tải lại ngay. Chọn ngược (từ sau đến) thì báo tại chỗ,
+    không gọi máy chủ, số đang xem giữ nguyên. Không chọn được ngày tương lai; tối đa **366 ngày** một lần.
+  - Thẻ **luôn hiện** — khoảng không còn mã nào thì ghi rõ *"Không có mã nào vào hộp trong … mà chưa nhập kho"* (trước
+    D256 thẻ biến mất khi hết hàng kẹt, nay phải còn để đổi khoảng). Danh sách mở sẵn khi ≤ 10 mã.
+  - Khoảng đang xem nằm trên địa chỉ (`#/nhap-kho?tu=2026-11-01&den=2026-11-30`): bấm ngày khác trên lịch, đổi tháng,
+    bấm 🔄 Nạp dữ liệu, tải lại trang hay gửi link cho người khác đều giữ nguyên khoảng. "Tháng này" thì địa chỉ không
+    mang ngày — sang tháng sau mở lại vẫn là tháng đang chạy.
+- **Tổng quan** (thẻ Nhập kho + dòng "Cần xem") cũng tính theo **tháng này** — cùng con số với mặc định của màn Nhập
+  kho; lời báo ghi rõ *"… vào hộp tháng này mà chưa nhập kho"*. Tổng quan không có nút đổi khoảng.
+- **Luật**:
+  - Con số = hộp QC **chấm trong khoảng** − số thủ kho **đã nhận từ ngày đầu khoảng TỚI NAY** (không dừng ở ngày cuối
+    khoảng). Vì thế "Tháng trước" trả lời câu *"hàng chấm tháng trước đến giờ còn kẹt bao nhiêu"* — hàng chấm 20/11 mà
+    06/12 mới nhập kho thì **không** còn là "chưa nhập". Đây vẫn là hàm `khotp.tran_con_lai` của màn Nhập kho, không
+    tính lại ở `/qlsx`.
+  - Khoảng xem **không** đi theo tháng đang lật trên lịch (lịch là số đã nhập; đây là việc còn kẹt).
+  - Khoảng sai (ngày bậy, từ sau đến, dài quá 366 ngày) → máy chủ **dừng và nói rõ**, không lặng lẽ đổi sang khoảng
+    khác. Địa chỉ gõ tay sai thì trình duyệt tự về Tháng này, không trắng màn.
+- **Cần biết khi đọc số**:
+  - **Đầu tháng**, mặc định "Tháng này" chỉ có vài ngày: hàng chấm cuối tháng trước chưa nhập **không hiện** ở mặc định
+    và ở Tổng quan — bấm «30 ngày» hoặc «Tháng trước» để thấy.
+  - Hàng chấm **trước** ngày đầu khoảng mà nhập kho **trong** khoảng vẫn bị trừ vào số của khoảng (hàm chỉ biết "nhận
+    từ ngày đầu khoảng trở đi", không biết phiếu nhập thuộc mẻ chấm nào) → con số của khoảng ngắn có thể **thấp hơn
+    thật**. Khoảng rộng hơn thì đỡ lệch. Màn của thủ kho (30 ngày) cũng chịu đúng giới hạn này từ trước.
+  - Mặc định của `/qlsx` (tháng này) **khác** màn Nhập kho của thủ kho ở `/sx` (30 ngày) — hai số chỉ trùng khi bấm
+    «30 ngày».
+- **Không làm**: không đổi màn Nhập kho của thủ kho ở `/sx`; không nhớ khoảng đã chọn giữa các lần mở (mở lại là Tháng
+  này, trừ khi mở bằng địa chỉ có khoảng); Tổng quan không chọn khoảng.
+- **Mã**: `sx/api/qlsx.py` (`nhap_kho_thang(nam, thang, tu=None, den=None)`, `_khoang_chua_nhap`, `_chua_nhap(tu, den)`,
+  `SO_NGAY_CHO_NHAP_TOI_DA`), `sx/public/sx/qlsx/views/nhapkho.js` (`theChuaNhap`, `khoangSan`, `khoangCua`),
+  `qlsx/chung.js` (`congNgay`, `dauThang`, `soNgay`), `qlsx.css`. Build portal lên **qlsx-2** (đổi JS/CSS — máy đang mở
+  bản cũ sẽ tự báo và tải lại).
+- **Test**: `test-qlsx.py` (**179**: mặc định tháng này, 30 ngày, tháng trước rỗng, một ngày, thiếu một đầu, không theo
+  tháng trên lịch, từ sau đến, ngày bậy, 366 / 367 ngày, chưa qua cổng thì không hỏi kho), `test-qlsx.mjs` (**191**:
+  nút bấm sẵn, tự chọn ngày, báo lỗi tại chỗ không gọi máy chủ, giữ khoảng khi đổi ngày / nạp lại / mở bằng địa chỉ,
+  địa chỉ hỏng, không tính được, khoảng vắt năm ghi kèm năm, 360px không tràn). Thử phá **33/33** bị bắt.
+- **Giới hạn**: bản giả của `khotp.tran_con_lai` trong test tính "chấm trong khoảng − nhận từ đầu khoảng" nhưng không có
+  mốc tính nợ (D230), hàng Tết… — luật thật có test riêng ở thẻ Nhập kho. Ô ngày là ô chọn ngày của trình duyệt: hiện
+  ngày / tháng theo ngôn ngữ máy người dùng.
+- **Chưa thử trên bench thật.** **Deploy**: `git pull` → `bench restart` (không migrate; chưa deploy D254 thì thêm
+  `bench --site <site> clear-website-cache`). Build **qlsx-2**, `/sx` giữ **sx-178**.
+
 ## Thủ kho xem được `/qlsx` — theo vai hoặc theo hồ sơ vai trò "Thủ kho" (D255)
 
 - **Hỏi**: cấp thêm quyền cho hồ sơ vai trò (Role Profile) **Thủ kho** xem màn `/qlsx`.
@@ -398,8 +445,9 @@ không thành `…-2`.
   - **Tiền lấy từ chứng từ, không tính lại**: tiền ghi hộp = tiền sản phẩm + tiền giờ như bảng ghi hộp đã lưu (chưa
     nhân hệ số Chủ nhật, chưa cộng ăn ca / chuyên cần — số đó nằm ở phiếu lương); lương = số trên phiếu.
   - Nhập kho: **đã vào kho** chỉ tính phiếu đã duyệt, theo **số đếm** của thủ kho; phiếu nháp hiện riêng là "chờ duyệt".
-  - "Đã vào hộp chưa nhập kho" dùng lại đúng hàm của màn Nhập kho (`khotp.tran_con_lai`, 30 ngày tính tới **hôm nay**)
-    — hai màn không bao giờ lệch nhau; việc còn kẹt luôn tính tới hôm nay dù đang xem ngày cũ.
+  - "Đã vào hộp chưa nhập kho" dùng lại đúng hàm của màn Nhập kho (`khotp.tran_con_lai`); việc còn kẹt luôn tính tới
+    hôm nay dù đang xem ngày cũ. **Từ D256**: xem theo khoảng thời gian, mặc định **tháng này** (lúc làm D254 là 30
+    ngày tính tới hôm nay — nay là nút «30 ngày»).
   - Site **không cài app ns**: mục Công nhật báo "chưa có dữ liệu", các màn khác chạy bình thường (đọc mềm bảng
     `SalaryDay`).
 - **Không làm**: không tự làm mới theo giờ (bấm 🔄); không xuất Excel / in; không có lối tắt từ `/sx` sang `/qlsx`

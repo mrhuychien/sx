@@ -145,8 +145,8 @@ try {
   const tNk = await the('Nhập kho thành phẩm');
   kiem('thẻ Nhập kho: hôm nay đã nhập 25 · 1 phiếu duyệt · 1 nháp', /ĐÃ NHẬP 25 PHIẾU ĐÃ DUYỆT 1 PHIẾU NHÁP 1/i.test(tNk), tNk);
   kiem('thẻ Nhập kho: cả tháng 163 sp · 3 phiếu · 2 phiếu chờ thủ kho duyệt', tNk.includes('Cả tháng 12/2026: 163 sp đã vào kho · 3 phiếu · 2 phiếu chờ thủ kho duyệt'), tNk);
-  kiem('thẻ Nhập kho: hàng vào hộp chưa nhập kho — sen 82, TP-LA 12 (mã 0 / âm không hiện)',
-    (await cacChu(p, '#q-chua-nhap .sx-vh-row')).map(sach).join('|') === 'Bánh đậu xanh sen 82|TP-LA 12', (await cacChu(p, '#q-chua-nhap .sx-vh-row')).join('|'));
+  kiem('thẻ Nhập kho: hàng vào hộp THÁNG NÀY chưa nhập kho — sen 50, TP-LA 12 (mã 0 / âm không hiện), ghi rõ 01/12 – 09/12',
+    (await cacChu(p, '#q-chua-nhap .sx-vh-row')).map(sach).join('|') === 'Bánh đậu xanh sen 50|TP-LA 12' && tNk.includes('(01/12 – 09/12)'), (await cacChu(p, '#q-chua-nhap .sx-vh-row')).join('|'));
   const lg = (await cacChu(p, '#q-tq-luong .sx-vh-row')).map(sach);
   kiem('thẻ Lương: khoán 3 phiếu duyệt 1/3 → 501.000 đ', lg[0] === 'Công khoán 3 phiếu · đã duyệt 1/3 501.000 đ', lg[0]);
   kiem('thẻ Lương: công nhật 4 phiếu duyệt 2/4 → 6.500.001 đ (không gồm văn phòng)', lg[1] === 'Công nhật 4 phiếu · đã duyệt 2/4 6.500.001 đ', lg[1]);
@@ -245,7 +245,7 @@ try {
   const cho = (await cacChu(p, '#q-nk-cho .sx-vh-row')).map(sach);
   kiem('chờ thủ kho duyệt: phiếu nháp CŨ tháng trước (NK-4 · Tết) đứng trên phiếu hôm nay', cho.join('|')
     === 'NK-4 Tết ngày 20/11/2026 · 1 dòng · lập: Lê Thị QC 40|NK-3 ngày 09/12/2026 · 1 dòng · lập: Lê Thị QC 150', cho.join('|'));
-  kiem('vào hộp chưa nhập kho: 2 mã · 94 sp (10/11 – 09/12)', sach(await chu(p, '.sx-q-the:has(#q-nk-chua) summary')) === '2 MÃ · 94 SP (10/11 – 09/12)', await chu(p, '.sx-q-the:has(#q-nk-chua) summary'));
+  kiem('vào hộp chưa nhập kho: mặc định THÁNG NÀY — 2 mã · 62 sp (01/12 – 09/12)', sach(await chu(p, '#q-nk-the-chua summary')) === '2 MÃ · 62 SP (01/12 – 09/12)', await chu(p, '#q-nk-the-chua summary'));
   kiem('dải tổng tháng: 163 đã nhập · 3 phiếu · 3 ngày', sach(await chu(p, '.sx-q-lich .sx-q-dai')) === 'ĐÃ NHẬP CẢ THÁNG 163 PHIẾU ĐÃ DUYỆT 3 NGÀY CÓ NHẬP 3', await chu(p, '.sx-q-lich .sx-q-dai'));
   kiem('lịch: 07 → 60, 08 → 78 (số ĐẾM, phiếu huỷ 999 không lọt), 09 → 25 (phiếu nháp 150 không cộng)', [await soO('2026-12-07'), await soO('2026-12-08'), await soO('2026-12-09')].join(',') === '60,78,25');
   kiem('lịch: 09 mang dấu "còn phiếu nháp", 08 thì không', (await o('2026-12-09').getAttribute('class')).includes('sx-q-o-vang') && !(await o('2026-12-08').getAttribute('class')).includes('sx-q-o-vang'));
@@ -275,6 +275,97 @@ try {
     && (await p.locator('details[data-phieu="NK-4"]').count()) === 1 && (await o('2026-11-20').getAttribute('class')).includes('sx-q-o-vang'), p.url());
 
   // ═════════════════════════════════════════════════════════════════════════════════════════════════════════
+  // ── D256: "Đã vào hộp, chưa nhập kho" xem theo khoảng thời gian, mặc định Tháng này ──
+  console.log('-- Nhập kho: khoảng xem "đã vào hộp, chưa nhập kho" --');
+  await mo(p, '#/nhap-kho');
+  const kh = async () => ({
+    nut: (await p.locator('#q-nk-khoang [data-khoang]').evaluateAll((ds) => ds.map((b) => `${b.textContent.trim()}${b.getAttribute('aria-pressed') === 'true' ? '*' : ''}`))).join('|'),
+    tu: await p.locator('#q-nk-tu').inputValue(), den: await p.locator('#q-nk-den').inputValue(),
+    tom: (await p.locator('#q-nk-the-chua summary').count()) ? sach(await chu(p, '#q-nk-the-chua summary')) : '',
+    dong: (await cacChu(p, '#q-nk-chua .sx-vh-row')).map(sach).join('|'),
+  });
+  const goiNk = async () => (await nhatKy()).filter((m) => ten(m) === 'nhap_kho_thang');
+  const choTom = (chuoi) => p.waitForFunction((c) => (document.querySelector('#q-nk-the-chua')?.innerText || '').replace(/\s+/g, ' ').includes(c), chuoi, { timeout: 8000 }).catch(() => {});
+  let k0 = await kh();
+  kiem('mặc định: nút "Tháng này" sáng, hai ô ngày 01/12 → 09/12, danh sách mở sẵn (sen 50, TP-LA 12)',
+    k0.nut === 'Tháng này*|Tháng trước|30 ngày' && k0.tu === '2026-12-01' && k0.den === '2026-12-09' && k0.dong === 'Bánh đậu xanh sen 50|TP-LA 12'
+    && await p.locator('#q-nk-the-chua details').evaluate((d) => d.open), JSON.stringify(k0));
+  kiem('mặc định: địa chỉ không mang khoảng, lời gọi máy chủ không gửi tu / den (máy chủ tự lấy tháng này)',
+    !p.url().includes('tu=') && (await goiNk()).every((m) => !('tu' in m.args) && !('den' in m.args)), p.url());
+  kiem('ô ngày không cho chọn quá hôm nay', (await p.locator('#q-nk-tu').getAttribute('max')) === '2026-12-09' && (await p.locator('#q-nk-den').getAttribute('max')) === '2026-12-09');
+  await p.click('[data-khoang="30-ngay"]');
+  await choTom('94 SP'); await choNap(p);
+  k0 = await kh();
+  kiem('bấm "30 ngày": 2 mã · 94 sp (10/11 – 09/12), sen 82; chỉ nút đó sáng; địa chỉ + lời gọi mang đúng hai ngày',
+    k0.nut === 'Tháng này|Tháng trước|30 ngày*' && k0.tom === '2 MÃ · 94 SP (10/11 – 09/12)' && k0.dong === 'Bánh đậu xanh sen 82|TP-LA 12'
+    && p.url().endsWith('#/nhap-kho?tu=2026-11-10&den=2026-12-09')
+    && (({ tu, den }) => tu === '2026-11-10' && den === '2026-12-09')((await goiNk()).pop().args), `${JSON.stringify(k0)} ${p.url()}`);
+  kiem('đổi khoảng không làm mất lịch và ngày đang xem (vẫn tháng 12, ngày 09)', sach(await chu(p, '.sx-lich-ten')).includes('Tháng 12/2026')
+    && (await p.locator('.sx-q-o-chon').getAttribute('data-ngay')) === '2026-12-09');
+  await p.click('[data-khoang="thang-truoc"]');
+  await choTom('Không có mã nào'); await choNap(p);
+  k0 = await kh();
+  kiem('bấm "Tháng trước" (01/11 – 30/11): không còn mã nào → nói rõ, thẻ + nút chọn khoảng VẪN còn',
+    k0.nut === 'Tháng này|Tháng trước*|30 ngày' && k0.tu === '2026-11-01' && k0.den === '2026-11-30' && k0.tom === ''
+    && sach(await chu(p, '#q-nk-chua-rong')) === 'Không có mã nào vào hộp trong 01/11 – 30/11 mà chưa nhập kho.', JSON.stringify(k0));
+  await p.fill('#q-nk-tu', '2026-10-01');
+  await choTom('7 SP'); await choNap(p);
+  k0 = await kh();
+  kiem('tự chọn ngày bắt đầu 01/10 (tới 30/11): 1 mã · 7 sp, không nút bấm sẵn nào sáng, địa chỉ ghi khoảng',
+    k0.nut === 'Tháng này|Tháng trước|30 ngày' && k0.tom === '1 MÃ · 7 SP (01/10 – 30/11)' && k0.dong === 'TP-LA 7'
+    && p.url().endsWith('#/nhap-kho?tu=2026-10-01&den=2026-11-30'), `${JSON.stringify(k0)} ${p.url()}`);
+  const truocSai = (await goiNk()).length;
+  await p.fill('#q-nk-den', '2026-09-30');
+  await ngu(400);
+  kiem('ngày kết thúc trước ngày bắt đầu: báo ngay tại chỗ, KHÔNG gọi máy chủ, địa chỉ và số đang xem giữ nguyên',
+    sach(await chu(p, '#q-nk-khoang-loi')) === 'Ngày bắt đầu phải trước hoặc trùng ngày kết thúc.' && (await goiNk()).length === truocSai
+    && p.url().endsWith('tu=2026-10-01&den=2026-11-30') && (await kh()).dong === 'TP-LA 7', `${await chu(p, '#q-nk-khoang-loi')} ${p.url()}`);
+  await p.fill('#q-nk-den', '2026-10-31');
+  await choTom('(01/10 – 31/10)'); await choNap(p);
+  kiem('sửa lại ngày kết thúc 31/10: lời báo biến mất, 1 mã · 7 sp (01/10 – 31/10)', (await kh()).tom === '1 MÃ · 7 SP (01/10 – 31/10)'
+    && !(await p.locator('#q-nk-khoang-loi').isVisible()), JSON.stringify(await kh()));
+  await o('2026-12-08').click();
+  await p.waitForFunction(() => document.querySelector('.sx-q-ngay-ct .sx-q-h2')?.textContent.includes('08/12/2026'));
+  await choNap(p);
+  kiem('bấm ngày khác trên lịch: khoảng đang xem giữ nguyên', (await kh()).tom === '1 MÃ · 7 SP (01/10 – 31/10)' && p.url().includes('tu=2026-10-01') && p.url().includes('ngay=2026-12-08'), p.url());
+  kiem('lối sang ngày của phiếu chờ duyệt cũng mang theo khoảng', (await p.locator('#q-nk-cho [data-phieu="NK-4"]').getAttribute('href')) === '#/nhap-kho?ngay=2026-11-20&tu=2026-10-01&den=2026-10-31');
+  await p.click('#q-nap');
+  await choNap(p);
+  kiem('bấm 🔄 Nạp dữ liệu: vẫn khoảng đó', (await kh()).tom === '1 MÃ · 7 SP (01/10 – 31/10)' && (await goiNk()).pop().args.tu === '2026-10-01');
+  await mo(p, '#/nhap-kho?tu=2026-10-01&den=2026-10-31');
+  k0 = await kh();
+  kiem('mở lại bằng địa chỉ có khoảng: vào thẳng khoảng đó', k0.tom === '1 MÃ · 7 SP (01/10 – 31/10)' && k0.tu === '2026-10-01' && k0.den === '2026-10-31', JSON.stringify(k0));
+  await p.click('[data-khoang="thang-nay"]');
+  await choTom('62 SP'); await choNap(p);
+  kiem('bấm "Tháng này": về 2 mã · 62 sp, địa chỉ hết mang khoảng', (await kh()).tom === '2 MÃ · 62 SP (01/12 – 09/12)' && !p.url().includes('tu=') && !p.url().includes('den='), p.url());
+  await mo(p, '#/nhap-kho?tu=2025-12-09&den=2026-12-09');
+  kiem('khoảng dài đúng 366 ngày, vắt qua hai năm: xem được và ghi kèm NĂM (09/12/2025 – 09/12/2026)', (await kh()).tu === '2025-12-09' && (await kh()).tom === '2 MÃ · 101 SP (09/12/2025 – 09/12/2026)'
+    && (await p.locator('.sx-error-box').count()) === 0, JSON.stringify(await kh()));
+  for (const sai of ['?tu=abc&den=2026-12-09', '?tu=2026-12-09&den=2026-12-01', '?tu=2020-01-01&den=2026-12-09', '?tu=2025-12-08&den=2026-12-09', '?tu=2026-12-01']) {
+    await mo(p, `#/nhap-kho${sai}`);
+    k0 = await kh();
+    kiem(`địa chỉ gõ tay hỏng (${sai}): không trắng màn — về Tháng này`, k0.nut === 'Tháng này*|Tháng trước|30 ngày' && k0.tom === '2 MÃ · 62 SP (01/12 – 09/12)'
+      && (await p.locator('.sx-error-box').count()) === 0, JSON.stringify(k0));
+  }
+  await post('/__test/tran', { no: 1 });
+  await mo(p, '#/nhap-kho?tu=2026-11-10&den=2026-12-09');
+  k0 = await kh();
+  kiem('không tính được (khotp hỏng): thẻ báo "chưa tính được", nút khoảng + ô ngày vẫn đúng khoảng đang hỏi, lịch vẫn chạy',
+    sach(await chu(p, '#q-nk-chua-loi')).startsWith('Chưa tính được mục này') && k0.nut === 'Tháng này|Tháng trước|30 ngày*' && k0.tu === '2026-11-10'
+    && k0.den === '2026-12-09' && (await soO('2026-12-07')) === '60', JSON.stringify(k0));
+  await mo(p, '#/nhap-kho');
+  k0 = await kh();
+  kiem('không tính được + chưa chọn khoảng: ô ngày vẫn hiện Tháng này (01/12 → 09/12)', k0.nut === 'Tháng này*|Tháng trước|30 ngày'
+    && k0.tu === '2026-12-01' && k0.den === '2026-12-09' && (await p.locator('#q-nk-chua-loi').count()) === 1, JSON.stringify(k0));
+  await mo(p, '#/nhap-kho?tu=2026-11-10&den=2026-12-09');
+  await post('/__test/tran', { no: 0 });
+  await p.click('#q-nap');
+  await choTom('94 SP'); await choNap(p);
+  kiem('khotp chạy lại + 🔄 Nạp dữ liệu: số hiện lại (2 mã · 94 sp)', (await kh()).tom === '2 MÃ · 94 SP (10/11 – 09/12)');
+  kiem('360px: thẻ chọn khoảng không làm tràn ngang, hai ô ngày nằm gọn trong thẻ', (await tranNgang(p)) <= 0
+    && await p.evaluate(() => { const t = document.querySelector('#q-nk-the-chua').getBoundingClientRect(); return [...document.querySelectorAll('#q-nk-tu, #q-nk-den, #q-nk-khoang')].every((e) => { const r = e.getBoundingClientRect(); return r.left >= t.left && r.right <= t.right && r.height >= 44; }); }), String(await tranNgang(p)));
+  await chup(p, 'qlsx-nhapkho-khoang-360');
+
   console.log('-- Lương: công khoán --');
   await mo(p, '#/luong');
   kiem('mặc định mở Công khoán', (await p.locator('.sx-q-chon-dang').innerText()) === 'Công khoán' && (await p.locator('.sx-q-chon-dang').getAttribute('aria-selected')) === 'true');

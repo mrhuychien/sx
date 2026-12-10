@@ -9,7 +9,7 @@ import { onOffline } from '/assets/sx/sx/lib/api.js';
 import { toastErr } from '/assets/sx/sx/components/toast.js';
 import { CTX } from '/assets/sx/sx/qlsx/chung.js';
 
-const BUILD = 'qlsx-1'; // PHẢI khớp QLSX_BUILD trong www/qlsx.py
+const BUILD = 'qlsx-2'; // PHẢI khớp QLSX_BUILD trong www/qlsx.py
 window.QLSX_APP = { build: BUILD };
 
 const MAN = [
