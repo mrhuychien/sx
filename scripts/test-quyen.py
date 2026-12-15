@@ -216,8 +216,17 @@ CHOT = {"guard_card", "_kiem_quyen", "_any_sx_guard",
         "_guard_bb",                # W45: biên bản — mọi vai có tài khoản app; quyền theo mẫu, ô ký (sx/api/qc_bienban.py)
         "_guard_qlsx",              # D254: portal /qlsx — Production Manager + vai quản trị, chỉ đọc (sx/api/qlsx.py)
         "_guard_bg"}                # D247: xuất bảng đơn giá — thẻ banggia (Quản lý) hoặc ai đọc được SX Bang Don Gia trên Desk (sx/api/banggia.py)
+# D257: method cho KHÁCH gọi (allow_guest) — cổng của nó là thứ nó đòi (mã đăng nhập), không phải vai. Danh sách ĐÓNG:
+# thêm một method cho khách mà không ghi tên vào đây là bài này đỏ. {tệp:hàm: hàm cổng phải gọi}
+CHO_KHACH = {"dangnhap.py:vao": "tim_ma"}
 ho = []
 tong = 0
+khach = []
+
+
+def _cho_khach(fn):
+    return any(isinstance(d, ast.Call) and any(k.arg == "allow_guest" and getattr(k.value, "value", False)
+                                               for k in d.keywords) for d in fn.decorator_list)
 
 
 def _goi_trong(fn):
@@ -237,9 +246,16 @@ for p in sorted(pathlib.Path("sx/api").glob("*.py")):
                    for d in fn.decorator_list):
             continue
         tong += 1
+        if _cho_khach(fn):
+            khach.append(f"{p.name}:{fn.name}")
+            if CHO_KHACH.get(f"{p.name}:{fn.name}") not in _goi_trong(fn):
+                ho.append(f"{p.name}:{fn.name} (cho khách, thiếu cổng)")
+            continue
         if not (_goi_trong(fn) & (CHOT | chot_giap)):
             ho.append(f"{p.name}:{fn.name}")
 kiem(f"cả {tong} method đều có chốt quyền", not ho, ", ".join(ho) or "không có cửa hậu")
+kiem("method cho khách (allow_guest) đúng danh sách đã duyệt — chỉ cửa đăng nhập bằng mã", sorted(khach) == sorted(CHO_KHACH),
+     str(khach))
 
 # Trang www mặc định là CHO KHÁCH VÀO. Trang nào không tự đá Guest sang /login thì
 # nội dung của nó công khai với cả internet — /vao là trang DUY NHẤT cố ý như vậy

@@ -1813,6 +1813,46 @@ main > .container {
 }
 /* Tài khoản đã khoá: mờ đi nhưng vẫn đọc được — vẫn phải bấm mở lại được. */
 .sx-nd-khoa { opacity: .55; }
+/* D257 — màn Tài khoản làm như app ns: lọc, nhãn trạng thái, link / QR xem lại được, chọn người từ hồ sơ nhân viên. */
+/* Hàng chip lọc / chọn cách tạo: một hàng, tràn thì vuốt ngang — không đẩy danh sách xuống hai tầng trên điện thoại */
+.sx-nd-loc, .sx-nd-che { display: flex; gap: var(--sx-s2); overflow-x: auto; padding-bottom: var(--sx-s1); }
+.sx-nd-loc .sx-sp-chip, .sx-nd-che .sx-sp-chip { flex: 0 0 auto; white-space: nowrap; }
+.sx-nd-loc .sx-sp-chip b { font-weight: 800; margin-left: 2px; }
+.sx-nd-nhan {
+  display: inline-block;
+  padding: 1px var(--sx-s2);
+  border-radius: var(--sx-radius-pill);
+  background: var(--sx-surface-2);
+  color: var(--sx-text-2);
+  font-size: var(--sx-f-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.sx-nd-nhan-khoa { background: var(--sx-danger-soft); color: var(--sx-danger-text); }
+.sx-nd-dong .sx-vh-meta { overflow-wrap: anywhere; }
+.sx-nd-ba-cham { color: var(--sx-text); font-size: var(--sx-f-lg); font-weight: 800; flex: 0 0 auto; }
+/* Chồng nút trong cửa sổ thao tác: mỗi việc một nút rộng cả hàng, ngón cái bấm không trượt */
+.sx-nd-cot { display: flex; flex-direction: column; gap: var(--sx-s2); }
+.sx-nd-cot .sx-btn { width: 100%; }
+.sx-nd-rong-nut { width: 100%; margin-top: var(--sx-s2); }
+.sx-nd-than { display: flex; flex-direction: column; gap: var(--sx-s3); }
+.sx-nd-than .sx-vh-search { margin-top: 0; }
+/* QR nền trắng kể cả khi mùa đổi màu nền — máy quét cần tương phản */
+.sx-nd-qr { display: flex; justify-content: center; padding: var(--sx-s2); background: #fff; border-radius: var(--sx-radius-sm); }
+.sx-nd-qr svg { max-width: 100%; height: auto; }
+/* box-sizing ghi rõ: trang không có Bootstrap (hoặc Bootstrap đổi) thì ô 100% + padding tràn mép phải cửa sổ */
+.sx-nd-link { box-sizing: border-box; width: 100%; font-family: var(--sx-mono); font-size: var(--sx-f-xs); color: var(--sx-text-2); }
+.sx-nd-canh { font-size: var(--sx-f-sm); }
+/* Ô chọn nhân viên: cuộn trong khung, nút Tạo luôn nằm trong tầm ngón cái */
+.sx-nd-nv { max-height: 42vh; overflow-y: auto; border: 1px solid var(--sx-line); border-radius: var(--sx-radius-sm); padding: 0 var(--sx-s3); }
+.sx-nd-nv-dong { cursor: pointer; min-height: var(--sx-tap-lg); }
+.sx-nd-nv-dong.sx-nd-khoa { cursor: not-allowed; }
+.sx-nd-tick { flex: 0 0 auto; width: 24px; height: 24px; accent-color: var(--sx-season-text); }
+.sx-nd-nv-ghi { color: var(--sx-warning-text); font-weight: 600; }
+/* Thẻ kết quả: mỗi người một khối, mật khẩu to để chép tay */
+.sx-nd-kq { display: flex; flex-direction: column; gap: var(--sx-s3); }
+.sx-nd-the { display: flex; flex-direction: column; gap: var(--sx-s1); padding: var(--sx-s3); border: 1px solid var(--sx-line); border-radius: var(--sx-radius-sm); }
+.sx-nd-o { display: flex; flex-direction: column; }
 
 .sx-quet-hang { display: flex; gap: var(--sx-s2); }
 .sx-quet-hang:empty { display: none; }

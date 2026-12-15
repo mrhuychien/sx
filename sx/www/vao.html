@@ -1,17 +1,99 @@
-{% extends "templates/web.html" %}
-{% block title %}Đăng nhập xưởng{% endblock %}
-{% block page_content %}
-<div style="max-width:32rem;margin:3rem auto;padding:0 1rem;font-family:system-ui,sans-serif">
-  <h1 style="font-size:1.4rem;margin-bottom:1rem">Không vào được</h1>
-  <p style="font-size:1.05rem;line-height:1.6;color:#b45309;font-weight:600">
-    {{ loi or "Đường dẫn không hợp lệ." }}
-  </p>
-  <p style="font-size:1rem;line-height:1.6;color:#475569">
-    Bạn vẫn đăng nhập được bằng <b>số điện thoại</b> và <b>mật khẩu</b> in trên thẻ.
-  </p>
-  <p><a href="/login?redirect-to=/sx"
-        style="display:inline-block;margin-top:.5rem;padding:.7rem 1.2rem;border-radius:.5rem;
-               background:#0f172a;color:#fff;text-decoration:none;font-weight:700">
-    Đăng nhập bằng số điện thoại</a></p>
-</div>
-{% endblock %}
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<title>Vào app xưởng</title>
+<meta property="og:title" content="Vào app xưởng">
+<meta property="og:description" content="Bấm để mở app sản xuất.">
+<style>
+ * { box-sizing: border-box; }
+ body { margin: 0; min-height: 100vh; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+   background: #f1f5f9; color: #0f172a; line-height: 1.5; }
+ .sx-vao { max-width: 420px; margin: 0 auto; padding: 3rem 1rem 2rem; text-align: center; }
+ .sx-vao-logo { display: inline-block; font-weight: 800; background: #0f172a; color: #fff;
+   border-radius: 12px; padding: 6px 12px; letter-spacing: .5px; }
+ .sx-vao h1 { font-size: 1.35rem; margin: .8rem 0 1.4rem; }
+ .sx-vao-o { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 1.4rem 1.1rem;
+   box-shadow: 0 4px 12px rgba(15,23,42,.06); }
+ .sx-vao-o p { margin: 0 0 .8rem; color: #475569; }
+ .sx-vao-o b { color: #0f172a; }
+ .sx-vao-xoay { width: 34px; height: 34px; border: 4px solid #e2e8f0; border-top-color: #0f172a; border-radius: 50%;
+   margin: 0 auto .8rem; animation: sx-vao-xoay .8s linear infinite; }
+ @keyframes sx-vao-xoay { to { transform: rotate(360deg); } }
+ .sx-vao-nut { display: block; width: 100%; min-height: 52px; margin-top: .7rem; padding: .8rem 1rem; border-radius: 12px;
+   border: 0; font: inherit; font-size: 1.02rem; font-weight: 700; cursor: pointer; text-decoration: none; }
+ .sx-vao-chinh { background: #0f172a; color: #fff; }
+ .sx-vao-phu { background: #e2e8f0; color: #334155; }
+ .sx-vao-loi { color: #b45309 !important; font-weight: 600; }
+ [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main class="sx-vao">
+  <span class="sx-vao-logo">SX</span>
+  <h1>App xưởng</h1>
+  <div class="sx-vao-o" id="sx-vao-dang"><div class="sx-vao-xoay" aria-hidden="true"></div><p>Đang vào app…</p></div>
+  <div class="sx-vao-o" id="sx-vao-doi" hidden>
+    <p>Máy này đang đăng nhập tài khoản <b id="sx-vao-dang-dung"></b>.</p>
+    <p>Vào bằng tài khoản của <b id="sx-vao-ten"></b>? Tài khoản đang dùng trên máy này sẽ được đăng xuất.</p>
+    <button type="button" class="sx-vao-nut sx-vao-chinh" id="sx-vao-dong-y">Đăng xuất và vào tài khoản này</button>
+    <a class="sx-vao-nut sx-vao-phu" id="sx-vao-giu" href="/sx">Không — giữ tài khoản đang dùng</a>
+  </div>
+  <div class="sx-vao-o" id="sx-vao-loi" hidden>
+    <p class="sx-vao-loi" id="sx-vao-loi-chu"></p>
+    <button type="button" class="sx-vao-nut sx-vao-chinh" id="sx-vao-thu-lai">Thử lại</button>
+    <a class="sx-vao-nut sx-vao-phu" id="sx-vao-mat-khau" href="/login?redirect-to=%2Fsx">Đăng nhập bằng số điện thoại + mật khẩu</a>
+  </div>
+  <noscript><div class="sx-vao-o"><p class="sx-vao-loi">Trình duyệt đang tắt JavaScript — bật lên rồi mở lại link,
+    hoặc đăng nhập bằng số điện thoại + mật khẩu.</p></div></noscript>
+</main>
+<script>
+(function () {
+  var CSRF = {{ (csrf_token or "") | tojson }};
+  var k = new URLSearchParams(location.search).get('k') || '';
+  var $ = function (id) { return document.getElementById(id); };
+  function hien(id) { ['sx-vao-dang', 'sx-vao-doi', 'sx-vao-loi'].forEach(function (x) { $(x).hidden = x !== id; }); }
+  // Mã sai / đã dùng / hết hạn / tài khoản khoá (401): thử lại vô ích → chỉ còn lối đăng nhập bằng mật khẩu.
+  // Lỗi mạng / máy chủ / quá lượt: cho Thử lại.
+  function loi(chu, thuLai) { $('sx-vao-loi-chu').textContent = chu; $('sx-vao-thu-lai').hidden = !thuLai; hien('sx-vao-loi'); }
+  function thongBao(status, j) {
+    if (status === 429) return 'Mở link quá nhiều lần — đợi vài phút rồi bấm lại.';
+    try {
+      var m = JSON.parse(JSON.parse(j._server_messages || '[]')[0] || '{}').message;
+      if (m) return String(m).replace(/<[^>]+>/g, '');
+    } catch (e) { /* bỏ qua */ }
+    if (String(j.exc_type || '').indexOf('CSRF') >= 0) return 'Trang đã cũ — bấm Thử lại.';
+    return 'Không vào được (lỗi ' + status + ') — bấm Thử lại.';
+  }
+  function goi(doi) {
+    hien('sx-vao-dang');
+    fetch('/api/method/sx.api.dangnhap.vao', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Frappe-CSRF-Token': CSRF },
+      body: JSON.stringify({ k: k, doi: doi ? 1 : 0 })
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        var m = j && j.message;
+        if (r.ok && m && m.ok) { location.replace(m.chuyen || '/sx'); return; }
+        if (r.ok && m && m.can_doi) {
+          $('sx-vao-dang-dung').textContent = m.dang_dung || '';
+          $('sx-vao-ten').textContent = m.ten || '';
+          hien('sx-vao-doi');
+          return;
+        }
+        loi(thongBao(r.status, j || {}), r.status !== 401);
+      });
+    }).catch(function () { loi('Không kết nối được máy chủ — kiểm tra mạng rồi bấm Thử lại.', true); });
+  }
+  $('sx-vao-dong-y').onclick = function () { goi(1); };
+  // Thử lại = tải lại trang (lấy CSRF mới nếu phiên trên máy vừa đổi)
+  $('sx-vao-thu-lai').onclick = function () { location.reload(); };
+  if (!k) loi('Đường dẫn thiếu mã. Quét lại QR trên thẻ, hoặc bấm lại đúng link quản lý gửi.', false);
+  else goi(0);
+})();
+</script>
+</body>
+</html>

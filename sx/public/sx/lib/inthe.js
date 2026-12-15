@@ -51,12 +51,14 @@ const KHUNG = `
  @media print { .huongdan { display: none } }`;
 
 /**
- * Thẻ ĐĂNG NHẬP cho một tài khoản portal (D81).
+ * Thẻ ĐĂNG NHẬP cho một tài khoản portal (D81, D257).
  *
  * Ba thứ trên một tờ, vì chúng phục vụ ba tình huống khác nhau:
- *   · QR      — lần đầu, quét là vào thẳng. DÙNG MỘT LẦN.
+ *   · QR      — quét là vào thẳng. Tài khoản chỉ có vai ở xưởng: link LÂU DÀI, quét bao nhiêu lần cũng được
+ *               (e.lau_dai). Quản lý / tài khoản kiêm vai khác: mã MỘT LẦN, có hạn.
  *   · SĐT     — tên đăng nhập, dùng mãi.
- *   · Mật khẩu— đường vào khi máy mất phiên, hoặc đổi điện thoại.
+ *   · Mật khẩu— đường vào khi không có thẻ trong tay. Chỉ in được lúc vừa tạo / cấp lại (không ai đọc lại được mật
+ *               khẩu cũ); in lại thẻ từ màn Link thì ô này nhắc "mật khẩu đang dùng".
  * In mật khẩu ra giấy là đánh đổi có ý thức: xưởng không có email để gửi, mà bắt
  * quản lý đọc mật khẩu qua điện thoại thì sai một ký tự là gọi lại lần nữa.
  */
@@ -65,17 +67,21 @@ export function moTrangInDangNhap(ds) {
     <div class="the">
       <div class="ten">${esc(e.ten)}</div>
       <div class="vai">${esc(e.nhan_role || '')}</div>
-      ${veQR(e.link, 3)}
-      <div class="nhac">Quét để vào lần đầu · dùng được MỘT lần${
-  e.het_han ? ` · hết hạn ${esc(veNgay(e.het_han))}` : ''}</div>
+      ${e.link ? veQR(e.link, 3) : ''}
+      <div class="nhac">${e.link ? (e.lau_dai ? 'Quét là vào app · dùng được nhiều lần'
+    : `Quét để vào lần đầu · dùng được MỘT lần${e.het_han ? ` · hết hạn ${esc(veNgay(e.het_han))}` : ''}`)
+    : 'Đăng nhập bằng số điện thoại + mật khẩu'}</div>
       <div class="o">
         <div class="nhan">Số điện thoại</div>
         <div class="gt">${esc(e.sdt)}</div>
         <div class="nhan">Mật khẩu</div>
-        <div class="gt mk">${esc(e.mat_khau || '(không đổi)')}</div>
+        ${e.mat_khau ? `<div class="gt mk">${esc(e.mat_khau)}</div>`
+    : '<div class="cu">mật khẩu đang dùng — quên thì báo quản lý cấp lại</div>'}
       </div>
       <div class="chan">Giữ tờ này như giữ chìa khoá.</div>
     </div>`).join('');
+  const coLauDai = ds.some((e) => e.link && e.lau_dai);
+  const coMotLan = ds.some((e) => e.link && !e.lau_dai);
 
   return moTrang(`<!doctype html><html lang="vi"><head><meta charset="utf-8">
 <title>Thẻ đăng nhập</title><style>${KHUNG}
@@ -89,11 +95,12 @@ export function moTrangInDangNhap(ds) {
  .gt { font-family: monospace; font-size: 12pt; font-weight: 700; margin-bottom: 1.5mm;
    letter-spacing: 1px; word-break: break-all; }
  .gt.mk { font-size: 14pt; }
+ .cu { font-size: 8pt; color: #555; margin-bottom: 1.5mm; line-height: 1.3; }
  .chan { margin-top: 2mm; font-size: 7.5pt; color: #888; }
 </style></head><body>
-<div class="huongdan">Cắt rời từng thẻ, đưa TẬN TAY người dùng. Trên thẻ có mật khẩu
- — đừng để lại trên bàn. Mã QR chỉ quét được một lần; quét xong thẻ vẫn giữ lại vì
- còn số điện thoại và mật khẩu để đăng nhập sau này.</div>
+<div class="huongdan">Cắt rời từng thẻ, đưa TẬN TAY người dùng — thẻ là chìa khoá, đừng để lại trên bàn.${
+  coLauDai ? ' Mã QR quét được nhiều lần: mất thẻ thì bấm Đổi link (hoặc Cấp lại) ở màn Tài khoản để thẻ cũ hết dùng.' : ''}${
+  coMotLan ? ' Thẻ ghi "MỘT lần": mã QR chỉ quét được một lần; quét xong vẫn giữ thẻ vì còn số điện thoại và mật khẩu.' : ''}</div>
 <div class="luoi">${the}</div>
 </body></html>`);
 }

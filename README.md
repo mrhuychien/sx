@@ -216,15 +216,15 @@ nhập lại để gửi. Đăng xuất cũng xoá bản số liệu lưu trên 
 Xưởng không có email, nên tài khoản định danh bằng **số điện thoại** — số đó vừa là
 tên đăng nhập, vừa là thứ họ vốn đã nhớ.
 
-Nhập số → app tự đặt mật khẩu và cấp một **mã QR đăng nhập** → bấm **IN THẺ** → đưa
-tận tay. QC quét QR là vào thẳng portal, không gõ gì.
+**Từ D257** (xem mục D257 phía dưới để biết đủ): chọn người từ danh sách nhân viên (hoặc nhập số) → app tự đặt mật
+khẩu và cấp **link / mã QR đăng nhập** → gửi link qua Zalo hoặc **IN THẺ**. Bấm link / quét QR là vào thẳng portal.
 
-- **Mã QR dùng được MỘT lần** và hết hạn sau 14 ngày. Tờ giấy có QR đăng nhập là giấy
-  tờ tuỳ thân: rơi ra ngoài thì ai nhặt được cũng vào được. Một lần + có hạn giới hạn
-  thiệt hại, và còn để lại dấu — QC bảo "quét không vào" nghĩa là có người quét trước.
-- **Mật khẩu là đường vào lâu dài**, in cùng trên thẻ, dùng mãi.
-- Mật khẩu và QR **chỉ hiện đúng một lần** ngay sau khi tạo (Frappe lưu băm, không ai
-  đọc lại được). Lỡ đóng thì bấm **Cấp lại** — mật khẩu mới, thẻ mới.
+- **Tài khoản chỉ có vai ở xưởng: link dùng được NHIỀU lần**, quản lý xem lại được bằng nút 🔗 LINK, đổi được khi lộ.
+- **Quản lý và tài khoản kiêm vai khác: mã QR dùng MỘT lần**, hết hạn sau 14 ngày. Tờ giấy có QR đăng nhập là giấy
+  tờ tuỳ thân: rơi ra ngoài thì ai nhặt được cũng vào được. Một lần + có hạn giới hạn thiệt hại, và còn để lại dấu —
+  "quét không vào" nghĩa là có người quét trước.
+- **Mật khẩu** in cùng trên thẻ, dùng mãi, **chỉ hiện đúng một lần** ngay sau khi tạo (Frappe lưu băm, không ai
+  đọc lại được). Lỡ đóng thì bấm **Cấp lại** — mật khẩu mới, link / thẻ mới.
 - Chỉ gán được **role của app này** (QC vào hộp / Ghi sổ / Thủ kho / Quản lý / QC vào hộp Tết / Cơ điện / Hành
   chính – Văn thư / Bảo vệ / QC chế biến / QC đóng gói). Không tạo được System Manager, và không sửa được tài khoản
   không thuộc app.
@@ -330,6 +330,95 @@ bao bì đã trừ, nợ BOM / nợ vào hộp của phiếu → *Đã huỷ*, s
 bớt thì không huỷ, báo rõ mã, lô, còn bao nhiêu — phải huỷ chứng từ xuất trước. Duyệt lại
 trong ngày ra **đúng mã lô cũ** (lô của phiếu đã huỷ không còn hàng thì được dùng lại),
 không thành `…-2`.
+
+## Tài khoản xưởng: chọn từ nhân viên, tạo nhiều người một lượt, link đăng nhập một chạm gửi Zalo — như bên ns (D257)
+
+- **Hỏi**: "Phần sx làm cấp tài khoản như bên ns ấy cho dễ dùng."
+- **Dùng**: `/sx → Quản lý → Tài khoản portal`:
+  - **Danh sách**: lọc bằng 4 nút có số đếm (*Tất cả · Đang dùng · Chưa vào lần nào · Đã khoá*), ô tìm gõ không dấu
+    theo tên / số điện thoại / mã nhân viên, 30 dòng một lượt (*Xem thêm*). Mỗi dòng: tên, số, vai, lần vào cuối.
+  - **+ TẠO → Chọn từ nhân viên**: chọn vai, tick một hay nhiều người đang làm (họ tên + số điện thoại lấy từ hồ sơ),
+    bấm **TẠO n TÀI KHOẢN**. Người chọn được đứng trước; người không chọn được vẫn hiện kèm lý do (*chưa có số điện
+    thoại*, *số đang là tài khoản khác*…). Người đã có tài khoản xưởng chỉ hiện khi gõ tìm. Một người lỗi không làm mất
+    kết quả của người khác — màn kết quả ghi tên + lý do từng người chưa tạo được.
+  - **+ TẠO → Nhập số điện thoại**: cho người không có hồ sơ nhân viên (thời vụ, bảo vệ thuê ngoài) — như trước.
+  - **Người đã có tài khoản xem phiếu lương** (app ns): không tạo tài khoản thứ hai — app hỏi lại rồi **gắn thêm vai
+    xưởng** vào chính tài khoản đó, mật khẩu giữ nguyên. Dòng của họ có nhãn *+ xem lương*.
+  - **🔗 LINK**: hiện mã QR + link đăng nhập của người đó — **Sao chép link**, **Gửi qua Zalo…** (điện thoại), **In thẻ**.
+    Bấm lại lúc nào cũng ra ĐÚNG link đó; màn ghi link đã được dùng mấy lần, lần cuối khi nào. **Đổi link** khi gửi
+    nhầm: link cũ chết ngay, mọi máy của người đó bị đăng xuất, mật khẩu giữ nguyên.
+  - **⋯**: *Cấp lại mật khẩu* (mật khẩu mới + link mới + đăng xuất mọi máy) · *Đổi vai trò* (một người giữ được nhiều
+    vai) · *Khoá / Mở khoá* · *Gỡ khỏi xưởng* (chỉ cho tài khoản còn dùng việc khác, vd xem lương: bỏ vai xưởng, tài
+    khoản vẫn sống).
+  - **Người nhận** bấm link hoặc quét QR → vào thẳng `/sx`, không gõ gì, dùng được nhiều lần. Máy đó đang đăng nhập tài
+    khoản KHÁC thì trang hỏi trước: *Đăng xuất và vào tài khoản này* / *Không — giữ tài khoản đang dùng*.
+- **Luật**:
+  - **Ai có link một chạm**: tài khoản giữ ít nhất một vai ở xưởng và KHÔNG giữ vai nào ngoài (vai xưởng + vai xem
+    phiếu lương). **Quản lý, System Manager, tài khoản kiêm vai kế toán / kho ERPNext / vai riêng của site → không có
+    link**: vẫn mật khẩu + mã QR MỘT lần 14 ngày như trước. Lý do: link nằm trong tin Zalo lâu dài, lọt ra thì thiệt
+    hại phải dừng ở việc của một người thợ. Kiểm ở HAI chỗ — lúc cấp và lúc bấm link — nên thêm vai Quản lý cho một
+    người thì link đã gửi của họ chết theo.
+  - **Lưu**: bảng `SX Ma Dang Nhap` giữ BĂM của mã (để tra) + bản mã hoá (ô Password, nằm ở `__Auth`) để quản lý xem
+    lại đúng link cũ. Mã gốc không nằm trên bản ghi.
+  - **Không đăng nhập bằng GET**: trang `/vao` chỉ là khung; JavaScript của trang mới POST mã về
+    `sx.api.dangnhap.vao`. Ô xem trước link của Zalo / Facebook tải trang mà không chạy JS nên không đăng nhập ai,
+    không đốt mã. Đăng nhập xong trang thay địa chỉ (`location.replace`) — bấm Back không quay lại trang có mã.
+  - **Khoá**: đăng xuất mọi máy, huỷ mã QR một lần; link lâu dài giữ nguyên nhưng không vào được — mở khoá là dùng tiếp
+    link cũ, không phải gửi lại.
+  - **Gắn vai vào tài khoản sẵn có**: CHỈ tài khoản xem phiếu lương của công nhân (đúng một loại vai `NS Cong Nhan`,
+    đang bật), và phải xác nhận. Tài khoản kế toán, tài khoản không vai của portal khác, tài khoản đang khoá → từ chối
+    kèm lý do, làm trong Desk. (Gắn được vào tài khoản bất kỳ là một cửa chiếm tài khoản: gắn vai xưởng → thành
+    "tài khoản của app" → Cấp lại mật khẩu.)
+  - **Không tự khoá / tự đổi vai / tự gỡ chính mình**; tài khoản System Manager của người khác không sửa được từ màn
+    này (dòng ghi *sửa trong Desk*, không có nút). Đổi vai phải còn ít nhất một vai.
+  - **Tài khoản nhận vai theo Hồ sơ vai trò (Role Profile)**: Frappe tự đặt lại vai theo hồ sơ mỗi lần lưu, nên app
+    kiểm lại sau khi đổi và báo *"đổi trong Desk (User → Role Profile)"* thay vì báo xong cho việc chưa xảy ra.
+  - **Site chưa migrate** (bảng chưa có ô mới): mọi thứ chạy như trước D257 — không nút Link, thẻ in QR một lần.
+- **Không làm**: không tạo / sửa hồ sơ nhân viên; không ghi gì vào `Employee` (chỉ đọc tên, số, bộ phận, ô tài khoản
+  xem lương `ns_tai_khoan` nếu site có); không gửi Zalo / SMS thay người (chỉ mở bảng chia sẻ của điện thoại); không
+  xoá tài khoản (chỉ Khoá hoặc Gỡ); không giữ đăng nhập bằng khoá lưu trên máy như trang lương của ns — phiên Frappe
+  hết hạn thì bấm lại link.
+- **Giới hạn**:
+  - **Link = chìa khoá**: ai có link là vào được tài khoản đó. Gửi riêng từng người, đừng thả vào nhóm chung; lộ thì
+    *Đổi link*.
+  - Gắn vai xưởng vào tài khoản xem lương xong thì **link xem lương của ns đã gửi trước đó hết dùng** (ns chỉ cấp link
+    cho tài khoản riêng của nó). Người đó vẫn xem lương được sau khi đăng nhập bằng link xưởng hoặc mật khẩu.
+  - Luật cũ giữ nguyên, chưa siết: tài khoản có vai xưởng KIÊM vai Desk khác (không phải System Manager) vẫn bị quản lý
+    xưởng *Cấp lại mật khẩu* / *Khoá* được từ màn này — đã vậy từ D81.
+  - Frappe chặn tạo quá 60 tài khoản một giờ (`throttle_user_limit`) — lượt tạo hàng loạt quá số đó sẽ báo lỗi ở
+    người thứ 61, tạo tiếp sau.
+  - `sx.api.dangnhap.vao` giới hạn 120 lượt / 10 phút cho mỗi địa chỉ mạng (cả xưởng chung một wifi là chung một địa
+    chỉ) — quá thì trang bảo đợi vài phút.
+  - Bản giả Frappe trong test không có: cookie thật, trình duyệt trong Zalo, `encryption_key`, hàng đợi phiên Redis.
+- **Mã**: `sx/api/nguoidung.py` (`duoc_link`, `cap_link`, `tim_ma`, `ghi_dung`, `_khong_gan`, `_nhan_vien`, `_dat_vai`;
+  method `danh_sach`, `tao_user(employee=, xac_nhan=)`, `link`, `doi_link`, `cap_lai`, `bat_tat`, `doi_vai_tro`, `go`),
+  `sx/api/dangnhap.py` (`vao` — method duy nhất của app cho khách gọi, cổng là chính mã), `sx/www/vao.py` + `vao.html`,
+  DocType `SX Ma Dang Nhap` (+ `lau_dai`, `ma`, `so_lan`, `lan_cuoi`), `sx/public/sx/cards/nguoidung.js`,
+  `lib/inthe.js` (thẻ in ghi *dùng được nhiều lần* / *MỘT lần*), `shell.css`. Build **sx-179**.
+- **Test**: `test-nguoidung.py` (**188** — chạy API thật trên bản giả Frappe: ai được link, vòng đời link, gắn vai,
+  đổi vai, gỡ, cửa đăng nhập, 11 lối × 4 người không phải quản lý trên đích hợp lệ), `test-nguoidung.mjs` (**105** —
+  Chromium thật gọi API Python thật qua `server-nguoidung.py`: nút theo loại tài khoản, lọc / tìm, link → người nhận vào
+  đúng tài khoản, tick nhiều người, một người lỗi, gắn có hỏi lại, đổi vai, khoá / mở, cấp lại, gỡ, trang `/vao` hỏi
+  trước khi đổi tài khoản, mã sai / hết lượt / mất mạng, chữ lạ không thành HTML, 360px không tràn), `test-quyen.py`
+  (method cho khách phải nằm trong danh sách đóng và có cổng riêng), `test-inthe.mjs`. Thử phá **172 kiểu**: vòng đầu bắt 162/170, 8 ca lọt (tự cấp lại của System Manager, ô tài khoản xem lương không số / trỏ vào tài khoản đã xoá, link lâu dài lỡ có hạn, mã dài, thiếu mã vẫn gọi máy chủ, bấm Link ở dòng đang lọc, nút của chính System Manager) → thêm bài test, nay **172/172** bị bắt.
+- **Chưa thử trên bench thật** — nhất là: bấm link trong trình duyệt của Zalo (cookie), `login_as` + CSRF khi máy đang
+  có phiên, ô Password mã hoá của `SX Ma Dang Nhap`, `clear_sessions`.
+- **Deploy** (CÓ migrate — DocType thêm ô):
+
+  ```bash
+  cd ~/frappe-bench/apps/sx && git pull && cd ~/frappe-bench
+  ```
+
+  ```bash
+  bench --site <site> migrate
+  ```
+
+  ```bash
+  bench restart
+  ```
+
+  Quên migrate thì màn vẫn chạy kiểu cũ (không có nút 🔗 LINK). Thử sau deploy: mở Tài khoản portal → bấm 🔗 LINK ở một
+  QC → chép link → mở bằng cửa sổ ẩn danh → phải vào thẳng `/sx` bằng tài khoản QC đó.
 
 ## `/qlsx` — "Đã vào hộp, chưa nhập kho" xem theo khoảng thời gian, mặc định Tháng này (D256)
 

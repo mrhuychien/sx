@@ -147,6 +147,12 @@ python3 scripts/test-nguoidung.py > /tmp/sx-nd.log 2>&1 \
   && tail -1 /tmp/sx-nd.log \
   || { cat /tmp/sx-nd.log; loi=1; }
 
+# D257: màn Tài khoản xưởng + trang /vao trên Chromium thật, API Python thật. Bắt cái bài .py không thấy:
+# nút bày sai người, tick 3 tạo 2, mật khẩu hiện rồi mất, bấm link đăng nhập nhầm tài khoản đang dùng trên máy.
+node scripts/test-nguoidung.mjs > /tmp/sx-nd-js.log 2>&1 \
+  && tail -1 /tmp/sx-nd-js.log \
+  || { cat /tmp/sx-nd-js.log; loi=1; }
+
 # Import map hỏng KHÔNG báo lỗi ở chỗ nó hỏng: thừa dấu phẩy là trình duyệt vứt cả
 # khối, mọi module nạp bản CŨ trong cache, và triệu chứng là "sửa rồi mà máy nó
 # vẫn thế".
