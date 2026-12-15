@@ -124,7 +124,12 @@ const choDong = (p, user, chu) => p.waitForFunction(([u, c]) => {
   return d && d.textContent.includes(c);
 }, [user, chu], { timeout: 5000 });
 const tran = (p) => p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-const chup = async (p, ten) => { if (SHOT) await p.screenshot({ path: join(SHOT, `${ten}.png`), fullPage: false }); };
+// Chờ cửa sổ trượt lên xong rồi mới chụp — không thì ảnh dính lúc còn mờ
+const chup = async (p, ten) => {
+  if (!SHOT) return;
+  await ngu(450);
+  await p.screenshot({ path: join(SHOT, `${ten}.png`), fullPage: false });
+};
 const vaoBang = async (k, doi = 0, dau = {}) => post('/api/method/sx.api.dangnhap.vao', { k, doi }, dau);
 
 try {
