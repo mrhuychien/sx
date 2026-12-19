@@ -435,6 +435,15 @@ def la_lo_hsd(batch):
     return "-HSD" in str(batch or "")
 
 
+def la_lo_ton_cu(batch):
+    """Lô "tồn cũ — chưa rõ HSD" (D191, sx_kiem_ke.ma_lo_ton_cu): `{prefix}-TONCU`, trùng mã của mặt hàng khác
+    thì -2, -3. Lô này CỐ Ý không có HSD: hàng không lô ở cửa hàng / xưởng lúc mã bật lô, hộp nhiều HSD lẫn nhau,
+    và còn được dùng lại để nhận hàng chưa rõ HSD về sau — không ghi một HSD cho cả lô (D258)."""
+    import re
+
+    return bool(re.search(r"-TONCU(-\d+)?$", str(batch or "")))
+
+
 def lo_chua_dung(ma, item_code):
     """Batch `ma` của `item_code` và không còn giao dịch kho nào còn hiệu lực."""
     if frappe.db.get_value("Batch", ma, "item") != item_code:

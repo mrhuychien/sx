@@ -453,6 +453,12 @@ python3 scripts/test-lohsd.py > /tmp/sx-lohsd.log 2>&1 \
   && tail -1 /tmp/sx-lohsd.log \
   || { cat /tmp/sx-lohsd.log; loi=1; }
 
+# D258: nút DỌN LÔ ĐÃ HẾT HÀNG trên thẻ Lô cũ chưa có HSD — xem trước 5 nhóm, hai bước xác nhận, dọn xong thẻ vẽ lại,
+# lô tồn cũ đứng ngoài. CSS thật + bấm thật trong Chromium (máy chủ giả theo bộ ô test-lohsd.py khoá).
+node scripts/test-donlo.mjs > /tmp/sx-donlo.log 2>&1 \
+  && tail -1 /tmp/sx-donlo.log \
+  || { cat /tmp/sx-donlo.log; loi=1; }
+
 # D132 (W06): bán trừ kho thành phẩm phải chọn đúng lô. ERPNext tự chọn lô khi bỏ
 # trống — hoá đơn vẫn qua, truy xuất xuôi gọi nhầm khách lúc thu hồi.
 python3 scripts/test-banlo.py > /tmp/sx-banlo.log 2>&1 \

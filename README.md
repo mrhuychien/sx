@@ -331,6 +331,65 @@ bớt thì không huỷ, báo rõ mã, lô, còn bao nhiêu — phải huỷ ch�
 trong ngày ra **đúng mã lô cũ** (lô của phiếu đã huỷ không còn hàng thì được dùng lại),
 không thành `…-2`.
 
+## Dọn lô thành phẩm chưa có HSD: nút DỌN LÔ ĐÃ HẾT HÀNG, lô tồn cũ đứng ngoài (D258)
+
+- **Hỏi**: "app sx dọn lô không có hạn sử dụng thế nào" → "viết code dọn lô cho tao".
+- **Dùng**: thẻ *Lô cũ chưa có HSD* (màn Nhập kho + Quản lý) có thêm nút **DỌN LÔ ĐÃ HẾT HÀNG** (hiện khi còn lô đã
+  hết hàng chưa có HSD). Bấm → cửa sổ **xem trước**, chưa ghi gì, chia lô chưa có HSD thành 5 nhóm:
+  - **Sẽ ghi HSD ước tính** — lô đã bán hết ở MỌI kho và mã có khai hạn dùng. Mỗi dòng: `NSX (hoặc nhập) dd/mm/yyyy →
+    HSD dd/mm/yyyy`. Ngay dưới nhóm là nút **DỌN n LÔ** → hai bước xác nhận → ghi.
+  - **Không dọn được: mã chưa khai hạn dùng** — khai hạn dùng (Sản phẩm tự công bố) rồi dọn lại, hoặc nhập HSD tay.
+  - **Để nguyên: còn hàng** — kể kho + số còn. Hàng còn thì đếm theo HSD in trên hộp (Kiểm kê kho thành phẩm — D154),
+    hoặc soát bao bì rồi GHI HSD như trước.
+  - **Để nguyên: sổ đang âm** — lô âm ở một kho là sổ lệch; sửa sổ trước.
+  - **Để nguyên: lô tồn cũ** (`…-TONCU`).
+  Mỗi nhóm vẽ 30 dòng đầu + "… và n lô nữa"; tiêu đề và nút đếm đủ.
+- **Luật**:
+  - **Chỉ dọn lô đã hết hàng.** Lô không còn hộp nào để soát bao bì, HSD chỉ còn để truy xuất khách đã mua → ước tính
+    `NSX + hạn dùng của mã` (lô không có NSX thì lấy ngày tạo lô) là số tốt nhất có được. Lô còn hàng KHÔNG ước tính:
+    một lô cũ có thể chứa hộp nhiều HSD, ghi một HSD cho cả lô là sai (D154).
+  - **"Hết hàng" = sổ kho** (`ton_cac_lo`: Stock Ledger + Serial and Batch Bundle) bằng 0 ở mọi kho **và** ô `batch_qty`
+    của lô không dương. Hai số lệch nhau (sổ kho hết mà `batch_qty` còn) → coi là còn hàng, dòng ghi *còn sổ lô n*.
+    Âm ở bất kỳ kho nào → nhóm sổ âm, kể cả khi tổng các kho bằng 0.
+  - **Ghi rõ là ước tính**: `Batch.description` được nối thêm một dòng *"HSD ước tính lúc dọn lô dd/mm/yyyy (người
+    bấm): NSX|ngày nhập dd/mm/yyyy + hạn dùng của mã — lô đã hết hàng, không còn hộp để soát theo bao bì."* Ghi chú cũ
+    của lô giữ nguyên.
+  - **Tính lại lúc bấm**: `don` không nhận danh sách lô từ trình duyệt — máy chủ phân loại lại; lô vừa có hàng trở lại
+    (khách trả, chuyển kho) giữa lúc xem và lúc bấm thì không bị ghi. Không lô nào được ghi → báo lỗi, không báo "đã ghi".
+  - **Không dính mức 500 dòng** của danh sách trên thẻ: dọn làm hết mọi lô đã hết hàng trong một lần bấm.
+  - **Lô tồn cũ `…-TONCU`** (D191 — hàng chưa rõ HSD ở cửa hàng / xưởng lúc mã bật lô; `la_lo_ton_cu`, kể cả đuôi
+    `-2`, `-3`): **cố ý không có HSD** — lẫn nhiều HSD, còn được dùng lại để nhận hàng chưa rõ HSD; ghi một HSD thì tới
+    ngày đó ERPNext coi cả lô hết hạn. Từ bản này lô tồn cũ **không còn nằm trong thẻ** (trước đây thẻ liệt kê nó kèm
+    HSD gợi ý, bấm GHI HSD là ghi mất — lỗi đã sửa), `dat_hsd` từ chối kèm lý do, dọn không đụng. Thẻ có một dòng nói
+    còn bao nhiêu lô tồn cũ đang có hàng và vì sao chúng không ở đây.
+  - **Quyền**: như thẻ (`lohsd` — Thủ kho, Quản lý); `guard_card` ở dòng đầu cả `don_xem` lẫn `don`.
+- **Không làm**: không xoá / vô hiệu lô nào; không đụng tồn kho, không sinh chứng từ; không tự ghi HSD cho lô còn hàng;
+  không ghi đè HSD đã có; không chạy tự động theo lịch (phải có người xem trước rồi bấm).
+- **Giới hạn**:
+  - HSD ghi ra là **ước tính** — lô thật có thể in HSD khác vài ngày. Gỡ: xoá ô *Expiry Date* của lô trong Desk (dòng
+    ghi chú trên lô cho biết lô nào do dọn mà có).
+  - Số *"n lô đã hết hàng"* trên thẻ đếm theo `batch_qty`; dọn xét theo sổ kho. Hai số có thể lệch (lô lệch sổ, lô mã
+    chưa khai hạn dùng) nên nút trên thẻ không ghi số — số đúng nằm trong cửa sổ xem trước.
+  - Lô có HSD ước tính đã qua vẫn được ghi (lô cũ từ năm trước). Sau đó lô ấy như mọi lô quá hạn khác của ERPNext
+    (`StockController.validate_serialized_batch`, đã đọc mã v16): chứng từ **trả hàng** (số âm) vào lô vẫn được; Stock
+    Entry xuất / chuyển kho vẫn được; còn dòng số dương ở chứng từ khác (bán, nhập thường) bị chặn *"The batch … has
+    already expired"*. Hàng trả về một lô đã dọn muốn bán lại thì phải kiểm kê sang lô đúng HSD.
+  - Bài test trình duyệt dùng máy chủ giả; bộ ô máy chủ trả (`batch,item,ten,dvt,nsx,co_nsx,hsd,kho`) do
+    `test-lohsd.py` khoá.
+- **Mã**: `sx/api/lohsd.py` (`_phan_loai`, `don_xem`, `don`; `_lo_trong` / `danh_sach` / `dat_hsd` bỏ lô tồn cũ),
+  `sx/utils.py` (`la_lo_ton_cu`), `sx/public/sx/cards/lohsd.js` (`moDon`). Build **sx-180**.
+- **Test**: `test-lohsd.py` (**72** — thêm: tên lô tồn cũ khớp chỗ sinh mã ở `sx_kiem_ke.py`, 5 nhóm phân loại, sổ
+  kho lệch `batch_qty`, xem trước không ghi, người không có quyền bị chặn trên dữ liệu hợp lệ, tính lại lúc bấm, ghi
+  chú nối thêm, bấm lần hai không ghi lại, 620 lô, site không có mã thành phẩm không hỏi bảng Batch),
+  `test-donlo.mjs` (**28**, Chromium thật — nút chỉ hiện khi có lô hết hàng, 5 nhóm đúng chữ, nút đếm đúng nhóm
+  sẽ ghi và đứng ngay dưới nhóm đó, hai bước xác nhận, lỗi máy chủ giữ nguyên cửa sổ, dọn xong thẻ vẽ lại vẫn mở,
+  máy chủ ghi 0 lô → báo lỗi, tên / mã lô / tên kho chứa HTML không chèn, 620 lô cắt 30 dòng, 360px không tràn).
+  **Thử phá: 64/64 kiểu phá đều làm test đỏ** (bỏ cổng quyền, dọn lô còn hàng / lô âm / lô tồn cũ / lô nguyên liệu /
+  lô đã có HSD, không ghi dấu ước tính, đè ghi chú cũ, xem trước đã ghi, bấm một lần là ghi, không tải lại thẻ…).
+- **Chưa thử trên bench thật** — nhất là `ton_cac_lo` trên dữ liệu thật có lô chỉ nằm trong Serial and Batch Bundle,
+  và thời gian chạy khi có vài nghìn lô (mỗi lô một lệnh ghi).
+- **Deploy**: `git pull` → `bench restart` (không migrate, không `bench build`).
+
 ## Tài khoản xưởng: chọn từ nhân viên, tạo nhiều người một lượt, link đăng nhập một chạm gửi Zalo — như bên ns (D257)
 
 - **Hỏi**: "Phần sx làm cấp tài khoản như bên ns ấy cho dễ dùng."
@@ -3415,6 +3474,8 @@ nhận giấy. Căn cứ QT.01 phần kiểm soát tài liệu; QĐ ban hành 21
   soát theo bao bì rồi **GHI HSD**. Không ghi đè HSD đã có, không nhận HSD trước NSX.
   Hàng còn trong kho thì nên **kiểm kê** (D154): đếm theo HSD in trên hộp — một lô cũ có thể
   chứa hộp nhiều HSD, ghi một HSD cho cả lô là sai.
+  Lô **đã hết hàng** thì bấm **DỌN LÔ ĐÃ HẾT HÀNG** (D258) — ghi HSD ước tính một lượt, có xem trước. Lô **tồn cũ**
+  `…-TONCU` (D191) không nằm trong thẻ: cố ý không có HSD.
 
 ## Danh mục sản phẩm tự công bố (D127 — W28)
 
