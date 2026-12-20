@@ -32,7 +32,10 @@ KHÔNG làm (chỉ báo, làm tay): hoá đơn chưa gửi / đã huỷ / không
 đóng ca); không có phiếu kiểm kê nào chặn; phiếu kiểm kê "Adjustment Entry"; mã có số serial.
 Giữa hai bước: các lô trong danh sách có thêm phần nhập tạm — đừng bán / chuyển chúng tới khi khoá xong.
 
-Chạy bằng bench (không gọi từ web):
+TRÊN WEB (D260): thẻ "Huỷ hoá đơn bị kiểm kê khoá" ở màn Quản lý (chỉ quản lý — CARD_ROLES["huylui"]) — tìm hoá đơn,
+xem trước, HUỶ HOÁ ĐƠN (bước mở), danh sách hoá đơn đang chờ KHOÁ LẠI. Gọi đúng xu_ly_mo / xu_ly_khoa như lệnh bench.
+
+Chạy bằng bench (cùng việc, cho quản trị):
   bench --site <site> execute sx.api.huy_lui.mo --kwargs "{'hoa_don': 'ACC-SINV-2026-00123'}"              # xem trước
   bench --site <site> execute sx.api.huy_lui.mo --kwargs "{'hoa_don': 'ACC-SINV-2026-00123', 'chay': 1}"   # làm thật
   bench --site <site> execute sx.api.huy_lui.khoa --kwargs "{'hoa_don': 'ACC-SINV-2026-00123'}"            # xem trước
@@ -51,6 +54,7 @@ from frappe import _
 from frappe.utils import cint, flt, get_datetime
 
 RECO = "Stock Reconciliation"
+CARD = "huylui"
 LOAI = ("Sales Invoice", "Delivery Note")
 MUC_DICH = ("Stock Reconciliation", "Opening Stock")
 DAU = "sx-huy-lui"                       # dấu của bình luận ghi nhớ trên hoá đơn
@@ -466,3 +470,96 @@ def bao_cao(kq):
         ra.append(_("Làm thật: bench --site <site> execute sx.api.huy_lui.{0} --kwargs \"{1}\"").format(
             lenh, _tham_so(kq, True)))
     return "\n".join(ra)
+
+
+# ───────────────────────────────────────────────────────────────────────────────── web (D260) ──
+# Thẻ "Huỷ hoá đơn bị kiểm kê khoá" — màn Quản lý. Cùng xu_ly_mo / xu_ly_khoa với lệnh bench; mỗi bước làm thật vẫn
+# một lần, cả hoặc không (lỗi → quay lui, kết quả trả về mang `loi`). Ghi bằng ignore_permissions sau cổng quyền: quản
+# lý không cần quyền Desk huỷ phiếu kiểm kê.
+
+TIM_TOI_DA = 20
+
+
+def _cho_khoa(loai, ten):
+    """Bước khoá của chứng từ đã mở: kq xem trước, hoặc None khi không còn gì để làm."""
+    kq = {"buoc": "khoa", "chay": 0, "loai": loai, "hoa_don": ten, "chan": [], "loi": None, "kiem_ke": [],
+          "hd_moi": [], "xong": False}
+    _xem_khoa(kq)
+    return kq if any(r["viec"] for r in kq["kiem_ke"]) else None
+
+
+@frappe.whitelist()
+def danh_sach():
+    """Chứng từ đã MỞ (huỷ xong) mà chưa KHOÁ LẠI — thẻ nhắc ở đầu: phiếu kiểm kê đang huỷ, lô đang có phần nhập
+    tạm."""
+    from sx.config.roles import guard_card
+
+    guard_card(CARD)
+    # Ghi nhớ chỉ bước mở ghi, mỗi chứng từ một lần (mở xong chứng từ đã huỷ, không mở lại được).
+    cm = frappe.get_all("Comment", filters={"content": ("like", f"%{DAU}%")},
+                        fields=["reference_doctype", "reference_name", "creation"], order_by="creation desc",
+                        limit=200)
+    ra = []
+    for c in cm:
+        k = (c.reference_doctype, c.reference_name)
+        try:
+            kq = _cho_khoa(*k)
+        except Exception as e:  # noqa: BLE001 — một chứng từ đọc lỗi không được giấu cả danh sách (và cả thẻ)
+            kq = {"kiem_ke": [], "hd_moi": [], "loi": _sach(e)}
+        if kq:
+            ra.append({"loai": k[0], "hoa_don": k[1], "luc": str(c.creation)[:16],
+                       "khach": frappe.db.get_value(k[0], k[1], "customer_name") or "",
+                       "kiem_ke": [r["ten"] for r in kq["kiem_ke"]],
+                       "hd_moi": [list(x) for x in kq["hd_moi"]], "loi": kq.get("loi")})
+    return {"cho_khoa": ra}
+
+
+@frappe.whitelist()
+def tim(q=None, loai="Sales Invoice"):
+    """Tìm chứng từ ĐÃ GỬI có trừ kho theo số hoặc tên khách — mới nhất trước."""
+    from sx.config.roles import guard_card
+
+    guard_card(CARD)
+    q = (q or "").strip()
+    if loai not in LOAI or len(q) < 2:
+        return {"ds": []}
+    loc = {"docstatus": 1}
+    if loai == "Sales Invoice":
+        loc["update_stock"] = 1
+    ds = frappe.get_all(loai, filters=loc, or_filters={"name": ("like", f"%{q}%"),
+                                                        "customer_name": ("like", f"%{q}%")},
+                        fields=["name", "posting_date", "customer_name", "grand_total"],
+                        order_by="posting_date desc, creation desc", limit=TIM_TOI_DA)
+    return {"ds": [{"hoa_don": d.name, "ngay": str(d.posting_date), "khach": d.customer_name or "",
+                    "tong": flt(d.grand_total)} for d in ds]}
+
+
+@frappe.whitelist()
+def xem(hoa_don=None, loai="Sales Invoice"):
+    """Xem trước bước đang tới của chứng từ: KHOÁ nếu nó đã được mở bằng công cụ này và còn việc, không thì MỞ."""
+    from sx.config.roles import guard_card
+
+    guard_card(CARD)
+    if loai in LOAI and hoa_don and frappe.db.exists(loai, hoa_don) and _doc_nho(loai, hoa_don):
+        kq = xu_ly_khoa(hoa_don, loai)
+        if kq["loi"] or any(r["viec"] for r in kq["kiem_ke"]):     # hết việc: bước mở báo "đã huỷ"
+            return kq
+    return xu_ly_mo(hoa_don, loai)
+
+
+@frappe.whitelist(methods=["POST"])
+def lam_mo(hoa_don=None, loai="Sales Invoice"):
+    """HUỶ HOÁ ĐƠN: nhập tạm → huỷ phiếu kiểm kê (mới trước) → huỷ chứng từ. Máy chủ tính lại hết lúc bấm."""
+    from sx.config.roles import guard_card
+
+    guard_card(CARD)
+    return xu_ly_mo(hoa_don, loai, chay=1)
+
+
+@frappe.whitelist(methods=["POST"])
+def lam_khoa(hoa_don=None, loai="Sales Invoice"):
+    """KHOÁ LẠI: lập lại phiếu kiểm kê đúng giờ, đúng số đếm cũ (cũ trước), huỷ nhập tạm."""
+    from sx.config.roles import guard_card
+
+    guard_card(CARD)
+    return xu_ly_khoa(hoa_don, loai, chay=1)

@@ -331,6 +331,46 @@ bớt thì không huỷ, báo rõ mã, lô, còn bao nhiêu — phải huỷ ch�
 trong ngày ra **đúng mã lô cũ** (lô của phiếu đã huỷ không còn hàng thì được dùng lại),
 không thành `…-2`.
 
+## Nút web cho việc huỷ hoá đơn bị kiểm kê khoá — thẻ trên màn Quản lý (D260)
+
+- **Hỏi**: "làm thành nút trên web cho dễ dùng" — lệnh bench hai bước của D259 làm thành nút bấm.
+- **Dùng**: portal `/sx` → **Quản lý** → thẻ **"Huỷ hoá đơn bị kiểm kê khoá"** (cột phải, gập sẵn):
+  1. Chọn *Hoá đơn bán* / *Phiếu giao hàng*, gõ số hoá đơn hoặc tên khách → **TÌM** → **XEM** ở dòng cần huỷ. Cửa sổ
+     xem trước kể lô trên hoá đơn, phiếu kiểm kê sẽ huỷ (mới nhất trước), phần nhập tạm từng lô — chưa ghi gì.
+  2. **HUỶ &lt;số hoá đơn&gt;** → xác nhận hai lần → máy làm bước mở của D259 (nhập tạm → huỷ phiếu kiểm kê → huỷ hoá
+     đơn). Xong cửa sổ báo bước tiếp và có link mở hoá đơn trên Desk để **Amend → sửa → Submit** (không làm lại thì
+     bỏ qua).
+  3. Hoá đơn vừa huỷ nằm ở danh sách **"Chờ khoá lại"** đầu thẻ (thẻ tự mở, dòng gập nhắc "n hoá đơn chờ KHOÁ LẠI") →
+     **KHOÁ LẠI** → xem trước (hoá đơn sửa đã gửi chưa, phiếu kiểm kê lập lại với số đếm nào, phiếu nhập tạm sẽ huỷ) →
+     xác nhận hai lần → phiếu kiểm kê về đúng giờ, đúng số đếm cũ; hoá đơn rời danh sách.
+- **Luật**:
+  - Cùng `xu_ly_mo` / `xu_ly_khoa` với lệnh bench — mọi luật D259 giữ nguyên (một lần, cả hoặc không; máy chủ soát lại
+    hết lúc bấm; hoá đơn sửa còn nháp thì không khoá). Lỗi → cửa sổ hiện **"LỖI — đã quay lui, không ghi gì: …"**, nút
+    vẫn còn để bấm lại sau khi sửa.
+  - Danh sách chờ khoá đọc từ bình luận ghi nhớ bước mở để trên hoá đơn — kể cả hoá đơn mở bằng lệnh bench. Một chứng
+    từ đọc lỗi vẫn bày ra kèm dòng lỗi (không giấu cả thẻ). XEM một hoá đơn đã mở mà còn việc → cửa sổ bước khoá.
+  - Tìm: chỉ chứng từ **đã gửi**; hoá đơn bán phải tick *Update Stock*; mới nhất trước, tối đa 20; ít nhất 2 ký tự.
+  - Quyền: thẻ `huylui` chỉ vai **Quản lý** (`CARD_ROLES`); năm method `sx.api.huy_lui.danh_sach / tim / xem / lam_mo /
+    lam_khoa` đều `guard_card("huylui")` ở dòng đầu; hai method ghi chỉ nhận POST. Ghi bằng `ignore_permissions` sau
+    cổng: quản lý không cần quyền Desk huỷ phiếu kiểm kê.
+- **Không làm**: không gỡ / tạo lại hoá đơn điện tử; không tự Amend hoá đơn (sửa gì là việc người bán, trên Desk).
+- **Giới hạn**:
+  - Giữa HUỶ và KHOÁ LẠI **đừng bán / chuyển các lô của hoá đơn** (thẻ nhắc bằng ô đỏ ở danh sách chờ khoá).
+  - ERPNext *Stock Settings → Role Allowed to Create/Edit Back-dated Transactions*: nếu đặt vai mà người quản lý không
+    có, phiếu nhập tạm / phiếu kiểm kê lập lại (ghi lùi) bị chặn → báo lỗi, đã quay lui.
+- **Mã**: `sx/api/huy_lui.py` (khối "TRÊN WEB": `danh_sach`, `tim`, `xem`, `lam_mo`, `lam_khoa`, `_cho_khoa`),
+  `sx/config/roles.py` (`huylui`), `sx/public/sx/cards/huylui.js`, `shell.js` (`CARD_PATHS`), `views/quanly.js`
+  (`COT_PHAI`). Build **sx-181**.
+- **Test**: `test-huylui.py` (**100**, thêm cho web: cả 5 method chặn người không phải quản lý trên hoá đơn hợp lệ
+  trước khi đọc gì; tìm theo số / tên khách, cắt khoảng trắng, mới nhất trước, bỏ hoá đơn không trừ kho / đã huỷ, tổng
+  tiền đổi được sang JSON; xem chuyển bước mở → khoá → mở; danh sách chờ khoá vào / ra đúng lúc, chứng từ đọc lỗi vẫn
+  bày; hoá đơn sửa nháp; thẻ chỉ của Quản lý) + `test-huylui.mjs` (**42**, Chromium thật 360px: xem trước không gọi
+  làm, hai bước xác nhận, Quay lại không làm, lỗi đã quay lui không báo "đã huỷ" và giữ nút, lỗi mạng giữ hộp xác
+  nhận, huỷ xong vẽ lại danh sách chờ khoá + thẻ tự mở, khoá xong hết chờ, phiếu giao hàng gửi đúng loại + link Desk
+  `delivery-note`, chữ HTML trong tên khách / mã lô / lỗi để nguyên). **Thử phá: 55/55 kiểu phá đều làm test đỏ.**
+- **Chưa thử trên bench thật** — như D259, cộng: lọc `or_filters` theo số / tên khách của `frappe.get_all`.
+- **Deploy**: `git pull` → `bench restart` → tải lại trang (không migrate, không `bench build`).
+
 ## Huỷ hoá đơn bị phiếu kiểm kê (Stock Reconciliation) ghi sau khoá — lệnh bench hai bước (D259)
 
 - **Hỏi**: huỷ hoá đơn bán → *"Since the stock reconciliation exists for future dates, cancel it first…"*
@@ -340,7 +380,8 @@ không thành `…-2`.
   chứng từ ghi lùi trước nó trên cùng lô, cùng kho — kể cả huỷ — bị chặn (`SerialandBatchBundle.
   check_future_entries_exists`). Huỷ phiếu kiểm kê thì bỏ phần nó đã cộng vào lô, mà sau đó đã bán tiếp theo số đếm →
   âm. Phiếu kiểm kê trên Desk; kiểm kê của app ghi bằng Stock Entry nên không khoá kiểu này.
-- **Dùng** — mỗi bước chạy KHÔNG có `'chay': 1` để xem trước (không ghi gì), rồi thêm `'chay': 1` để làm thật:
+- **Dùng** — trên web: thẻ **"Huỷ hoá đơn bị kiểm kê khoá"** ở màn Quản lý (D260, cùng hai bước). Bằng bench — mỗi
+  bước chạy KHÔNG có `'chay': 1` để xem trước (không ghi gì), rồi thêm `'chay': 1` để làm thật:
   1. `bench --site <site> execute sx.api.huy_lui.mo --kwargs "{'hoa_don': '<số hoá đơn>'}"` — **mở**: với mỗi phiếu
      kiểm kê chặn (tìm cả chuỗi: phiếu kiểm kê ghi sau trên lô của phiếu đó cũng phải huỷ trước), từ mới tới cũ: phiếu
      **nhập tạm** đúng phần phiếu đã cộng vào từng lô / mã, ghi 1 giây sau giờ phiếu → huỷ phiếu kiểm kê; cuối cùng
@@ -360,7 +401,7 @@ không thành `…-2`.
     rỗng → không lập lại, chỉ huỷ nhập tạm. Đã có người Amend phiếu kiểm kê tay → giữ phiếu đó, không lập thêm.
   - Hoá đơn sửa còn **nháp** → không khoá (khoá xong không ghi lùi trước phiếu kiểm kê được nữa): Submit hoặc xoá
     nháp trước. Chạy lại bước nào cũng an toàn (đã xong thì báo, không ghi thêm).
-  - Lệnh không có `@frappe.whitelist` — chỉ chạy bằng bench. Hàm không bao giờ ném lỗi ra: `bench execute` gặp lỗi sẽ
+  - `mo` / `khoa` không có `@frappe.whitelist` — chỉ chạy bằng bench (bản web: method riêng có cổng quyền, D260). Hàm không bao giờ ném lỗi ra: `bench execute` gặp lỗi sẽ
     **gọi lại hàm lần nữa** (đọc mã `frappe/commands/utils.py`).
 - **Không làm** (chỉ báo): hoá đơn nháp / đã huỷ / không tick Update Stock / không có dòng lô / không có phiếu kiểm kê
   nào ghi sau (huỷ bình thường); hoá đơn gộp từ POS (huỷ phiếu đóng ca); phiếu kiểm kê loại *Adjustment Entry*; mã có

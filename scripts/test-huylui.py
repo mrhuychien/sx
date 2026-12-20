@@ -14,6 +14,7 @@ Chạy: python3 scripts/test-huylui.py   (verify.sh gọi sẵn)
 import copy
 import importlib.util
 import json
+from decimal import Decimal
 import os
 import re
 import sqlite3
@@ -299,8 +300,10 @@ def lap_reco(luc, dong, purpose="Stock Reconciliation", ten=None):
 
 def ban(luc, dong, ten=None, loai="Sales Invoice", **k):
     """Hoá đơn trừ kho: dòng (mã, kho, lô, số)."""
+    k = {"update_stock": 1, "customer": "KH-BL", "customer_name": "KH Bán Lẻ", "grand_total": Decimal("1000000.00"),
+         **k}
     d = Doc(loai, posting_date=str(get_datetime(luc).date()), posting_time=str(get_datetime(luc).time()),
-            update_stock=1, customer="KH Bán Lẻ", name=ten or _ten(loai), **k)
+            name=ten or _ten(loai), **k)
     d.dong_ban = dong
     S["docs"][(loai, d.name)] = d
     for item, kho, lo, q in dong:
@@ -359,20 +362,24 @@ def _khop(d, f):
             if x not in v[1]:
                 return False
         elif isinstance(v, tuple) and v[0] == "like":
-            if not re.search(re.escape(v[1]).replace("%", ".*"), str(x or ""), re.S):
+            if not re.search(re.escape(v[1]).replace("%", ".*"), str(x or ""), re.S | re.I):   # MariaDB: không phân hoa thường
                 return False
         elif x != v:
             return False
     return True
 
 
-def _get_all(dt, filters=None, fields=None, order_by=None, limit=None, **k):
+def _get_all(dt, filters=None, fields=None, order_by=None, limit=None, or_filters=None, **k):
     if dt == "Item":
         return [_dict(v) for n, v in ITEM.items() if _khop(v, filters)]
     if dt == "Stock Reconciliation Item":
         d = S["docs"].get(("Stock Reconciliation", filters["parent"]))
         return [_dict(r, serial_no=None) for r in (d.items if d else [])]
-    ds = [d for (t, n), d in S["docs"].items() if t == dt and _khop(d, filters)]
+    ds = [d for (t, n), d in S["docs"].items() if t == dt and _khop(d, filters)
+          and (not or_filters or any(_khop(d, {kk: v}) for kk, v in or_filters.items()))]
+    if dt in ("Sales Invoice", "Delivery Note") and (order_by or "").startswith("posting_date"):
+        ds.sort(key=lambda d: (str(d.posting_date), str(d.name)), reverse=order_by.split(",")[0].endswith(" desc"))
+    GET_ALL.append(dt)
     if dt == "Comment":
         ds.sort(key=lambda d: d.creation, reverse=True)
     ds = ds[:limit] if limit else ds
@@ -380,6 +387,7 @@ def _get_all(dt, filters=None, fields=None, order_by=None, limit=None, **k):
 
 
 SAO = {}
+GET_ALL = []
 
 
 def _savepoint(ten):
@@ -400,6 +408,22 @@ fr.db = types.SimpleNamespace(sql=sql, get_value=_get_value, exists=_exists, sav
 fr.get_doc = _get_doc
 fr.new_doc = lambda dt: Doc(dt)
 fr.get_all = _get_all
+fr.whitelist = lambda *a, **k: (lambda f: f)
+fr.PermissionError = PermissionError
+CONG = {"vai": "quan_ly", "goi": []}
+
+
+def _guard_card(card):
+    CONG["goi"].append(card)
+    if CONG["vai"] != "quan_ly":
+        raise PermissionError(f"Bạn không có quyền thao tác '{card}'.")
+
+
+cfg_roles = types.ModuleType("sx.config.roles")
+cfg_roles.guard_card = _guard_card
+sx_cfg = types.ModuleType("sx.config")
+sx_cfg.__path__ = []
+sys.modules.update({"sx.config": sx_cfg, "sx.config.roles": cfg_roles})
 fu = types.ModuleType("frappe.utils")
 fu.cint = lambda v: int(float(v or 0))
 fu.flt = lambda v, p=None: round(float(v or 0), p) if p is not None else float(v or 0)
@@ -776,6 +800,95 @@ try:
 finally:
     builtins.print = cu_print
 kiem("mo / khoa in báo cáo chữ (không trả JSON)", len(out) == 2 and "Không thấy" in out[0] and "BƯỚC 2" in out[1], out)
+
+print("\n-- web (D260): thẻ Huỷ hoá đơn bị kiểm kê khoá --")
+hd, r = ca_that()
+goc = chup()
+ban("2026-12-06 09:00:00", [], ten="ACC-SINV-2026-00200", update_stock=0)
+kiem("tìm theo số: ra hoá đơn", [x["hoa_don"] for x in H.tim("00123")["ds"]] == ["ACC-SINV-2026-00123"],
+     H.tim("00123"))
+kiem("tìm theo tên khách: ra hoá đơn có trừ kho, mới nhất trước; không ra hoá đơn không trừ kho",
+     [x["hoa_don"] for x in H.tim("Bán Lẻ")["ds"]] == ["SINV-SAU", "ACC-SINV-2026-00123"],
+     H.tim("Bán Lẻ"))
+kiem("tìm trả ngày, khách, tổng tiền", H.tim("00123")["ds"][0] == {"hoa_don": "ACC-SINV-2026-00123",
+                                                                 "ngay": "2026-12-05", "khach": "KH Bán Lẻ",
+                                                                 "tong": 1000000.0}, H.tim("00123"))
+GET_ALL.clear()
+kiem("tìm dưới 2 ký tự / loại lạ: rỗng, không đọc bảng nào", H.tim("0")["ds"] == []
+     and H.tim(" 0 ")["ds"] == [] and H.tim("00123", "Journal Entry")["ds"] == [] and GET_ALL == [], GET_ALL)
+t = H.tim("  bán lẻ ")
+kiem("tìm: cắt khoảng trắng, không phân hoa thường", len(t["ds"]) == 2, t)
+kiem("tìm trả tổng tiền là số thường (Decimal của MariaDB không đổi được sang JSON)",
+     type(t["ds"][0]["tong"]) is float and json.dumps(t), t)
+x0 = H.xem("ACC-SINV-2026-00123")
+kiem("xem: bước MỞ, có phiếu kiểm kê, chưa ghi gì", x0["buoc"] == "mo" and not x0["chay"]
+     and [k["ten"] for k in x0["kiem_ke"]] == ["MAT-RECO-2026-00038"] and hd.docstatus == 1)
+kiem("kết quả gửi về trình duyệt đổi được sang JSON", json.dumps(x0, ensure_ascii=False) and True)
+kiem("chưa mở gì: danh sách chờ khoá rỗng", H.danh_sach() == {"cho_khoa": []})
+for vai in ("thu_kho", "khach"):
+    CONG["vai"] = vai
+    sl, nk = len(SQL_LOG), len(S["nhat_ky"])
+    bi = []
+    for ten, fn in (("danh_sach", lambda: H.danh_sach()), ("tim", lambda: H.tim("00123")),
+                    ("xem", lambda: H.xem("ACC-SINV-2026-00123")),
+                    ("lam_mo", lambda: H.lam_mo("ACC-SINV-2026-00123")),
+                    ("lam_khoa", lambda: H.lam_khoa("ACC-SINV-2026-00123"))):
+        CONG["goi"].clear()
+        try:
+            fn()
+            bi.append(f"{ten} lọt")
+        except PermissionError:
+            if CONG["goi"] != ["huylui"]:
+                bi.append(f"{ten} sai cổng {CONG['goi']}")
+    kiem(f"không phải quản lý ({vai}): cả 5 method bị chặn ở cổng 'huylui' trên hoá đơn hợp lệ, trước khi đọc gì",
+         not bi and len(SQL_LOG) == sl and len(S["nhat_ky"]) == nk and hd.docstatus == 1, bi)
+CONG["vai"] = "quan_ly"
+src = open("sx/api/huy_lui.py", encoding="utf-8").read()
+kiem("hai method ghi chỉ nhận POST", '@frappe.whitelist(methods=["POST"])\ndef lam_mo(' in src
+     and '@frappe.whitelist(methods=["POST"])\ndef lam_khoa(' in src)
+k1 = H.lam_mo("ACC-SINV-2026-00123")
+kiem("HUỶ HOÁ ĐƠN trên web: xong, hoá đơn + phiếu kiểm kê đã huỷ", k1["xong"] and hd.docstatus == 2
+     and r.docstatus == 2 and json.dumps(k1, ensure_ascii=False), k1["loi"])
+ds = H.danh_sach()["cho_khoa"]
+kiem("danh sách chờ khoá: hoá đơn vừa huỷ, khách, phiếu kiểm kê đang huỷ, chưa có hoá đơn sửa",
+     [(x["hoa_don"], x["khach"], x["kiem_ke"], x["hd_moi"]) for x in ds]
+     == [("ACC-SINV-2026-00123", "KH Bán Lẻ", ["MAT-RECO-2026-00038"], [])] and json.dumps(ds), ds)
+kiem("tìm không còn ra hoá đơn đã huỷ", "ACC-SINV-2026-00123" not in [x["hoa_don"] for x in H.tim("00123")["ds"]])
+x1 = H.xem("ACC-SINV-2026-00123")
+kiem("xem hoá đơn đã mở: bước KHOÁ", x1["buoc"] == "khoa" and x1["kiem_ke"][0]["viec"] and not x1["chay"]
+     and r.docstatus == 2, x1)
+sua_hd(hd, "2026-12-05 09:00:00", [("TLT", TP, B, 30)])
+kiem("danh sách chờ khoá thấy hoá đơn sửa đã gửi", H.danh_sach()["cho_khoa"][0]["hd_moi"]
+     == [["ACC-SINV-2026-00123-1", 1]])
+cu_xk = H._xem_khoa
+H._xem_khoa = lambda kq: (_ for _ in ()).throw(RuntimeError("<b>hỏng</b> đọc"))
+try:
+    ds = H.danh_sach()["cho_khoa"]
+    xl = H.xem("ACC-SINV-2026-00123")
+finally:
+    H._xem_khoa = cu_xk
+kiem("xem hoá đơn đã mở mà đọc bước khoá lỗi: báo lỗi ở bước KHOÁ (không rơi về bước mở báo 'đã huỷ')",
+     xl["buoc"] == "khoa" and xl["loi"] == "hỏng đọc", xl)
+kiem("một chứng từ đọc lỗi: vẫn nằm trong danh sách chờ khoá, kèm lỗi (không giấu cả thẻ)",
+     [(x["hoa_don"], x["loi"], x["kiem_ke"]) for x in ds] == [("ACC-SINV-2026-00123", "hỏng đọc", [])], ds)
+kiem("danh sách chờ khoá bình thường: không có lỗi", H.danh_sach()["cho_khoa"][0]["loi"] is None)
+src_r = open("sx/config/roles.py", encoding="utf-8").read()
+kiem("thẻ huylui: chỉ Quản lý (CARD_ROLES), có trên màn Quản lý (VIEW_CARDS)", '"huylui": [QUAN_LY],' in src_r
+     and '"banggia", "huylui",' in src_r)
+k2 = H.lam_khoa("ACC-SINV-2026-00123")
+kiem("KHOÁ LẠI trên web: xong, tồn như cũ, hết chờ", k2["xong"] and chup() == goc and H.danh_sach() == {"cho_khoa": []}
+     and json.dumps(k2, ensure_ascii=False), (k2["loi"], chup()))
+x2 = H.xem("ACC-SINV-2026-00123")
+kiem("xem sau khi khoá xong: quay về bước mở, báo đã huỷ (không bày nút)", x2["buoc"] == "mo" and x2["chan"]
+     and "đã huỷ" in x2["chan"][0], x2)
+kiem("lam_mo lên hoá đơn bị chặn: trả lý do, không ném", H.lam_mo("KHONG-CO")["chan"])
+hd, r = ca_that()
+H.lam_mo("ACC-SINV-2026-00123")
+moi = ban("2026-12-05 09:00:00", [("TLT", TP, B, 30)], ten="ACC-SINV-2026-00123-1")
+moi.docstatus, moi.amended_from = 0, "ACC-SINV-2026-00123"
+x3 = H.xem("ACC-SINV-2026-00123")
+kiem("xem khi hoá đơn sửa còn nháp: bước KHOÁ, có lý do chặn (không rơi về bước mở)", x3["buoc"] == "khoa"
+     and x3["chan"] and "NHÁP" in x3["chan"][0], x3)
 
 print()
 if hong:

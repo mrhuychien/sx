@@ -198,8 +198,9 @@ VIEW_CARDS = {
     # truyxuat (D115): truy xuất nguồn gốc 2 chiều — thay ô "nhập mã batch" cũ.
     # lichchot (D117): chốt ngày bằng lịch tháng — bấm ngày, xem nhanh, chốt luôn.
     # Thay thẻ chotngay (vẫn giữ file: lịch dùng lại phần nút chốt của nó).
+    # huylui (D260): huỷ hoá đơn bị phiếu kiểm kê khoá — gập sẵn, cột phải (tra cứu / việc thỉnh thoảng).
     "quanly": ["qcnhac", "nobom", "nogia", "novaohop", "lohsd", "kiemke", "lichchot", "truyxuat",
-               "phieuluong", "banggia", "luutrinhbtp", "nguoidung"],
+               "phieuluong", "banggia", "huylui", "luutrinhbtp", "nguoidung"],
 }
 
 # card nào role nào được GỌI API (chốt bảo mật thật — không phải ẩn tab)
@@ -233,6 +234,8 @@ CARD_ROLES = {
     # Kiểm kê kho TP (D154) / bán thành phẩm (D155): thủ kho + quản lý đếm / cân và CHỐT (D155: thủ kho chốt
     # luôn — sx/api/kiemke._duoc_chot); bỏ phiếu đang đếm chỉ quản lý hoặc người lập.
     "kiemke": [THU_KHO, QUAN_LY],
+    # D260: huỷ hoá đơn bị phiếu kiểm kê ghi sau khoá — huỷ / lập lại phiếu kiểm kê, phiếu nhập tạm: chỉ quản lý.
+    "huylui": [QUAN_LY],
     # Sổ nợ đơn giá (D99): áp giá là SỬA LƯƠNG của người khác — chỉ quản lý.
     "nogia": [QUAN_LY],
     # Sổ nợ vào hộp (D101): QC vào hộp XEM (để chấm bù), quản lý thêm quyền BỎ QUA

@@ -464,6 +464,9 @@ python3 scripts/test-lohsd.py > /tmp/sx-lohsd.log 2>&1 \
 node scripts/test-donlo.mjs > /tmp/sx-donlo.log 2>&1 \
   && tail -1 /tmp/sx-donlo.log \
   || { cat /tmp/sx-donlo.log; loi=1; }
+node scripts/test-huylui.mjs > /tmp/sx-huylui-js.log 2>&1 \
+  && tail -1 /tmp/sx-huylui-js.log \
+  || { cat /tmp/sx-huylui-js.log; loi=1; }
 
 # D132 (W06): bán trừ kho thành phẩm phải chọn đúng lô. ERPNext tự chọn lô khi bỏ
 # trống — hoá đơn vẫn qua, truy xuất xuôi gọi nhầm khách lúc thu hồi.
