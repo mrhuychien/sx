@@ -300,6 +300,12 @@ python3 scripts/test-loam.py > /tmp/sx-loam.log 2>&1 \
   && tail -1 /tmp/sx-loam.log \
   || { cat /tmp/sx-loam.log; loi=1; }
 
+# D259: huỷ hoá đơn / phiếu giao bị phiếu Stock Reconciliation ghi sau khoá (lệnh bench sx.api.huy_lui mo / khoa) —
+# SQL chạy thật trên SQLite, ERPNext giả kiểm đúng các luật của v16 (ghi lùi trước phiếu kiểm kê, lô âm, phiếu rỗng).
+python3 scripts/test-huylui.py > /tmp/sx-huylui.log 2>&1 \
+  && tail -1 /tmp/sx-huylui.log \
+  || { cat /tmp/sx-huylui.log; loi=1; }
+
 # D221: phiếu POS bán một dòng mà phải gộp nhiều lô mới đủ — ERPNext gắn mỗi dòng MỘT lô rồi báo lô âm lúc thanh toán.
 # Chia sang các lô khác thành một gói lô (lô đang gắn trước, HSD gần trước, lô thu hồi / chưa duyệt xuất xưởng sau
 # cùng); dòng sau khi chia đúng là dòng ERPNext không dựng gói một lô nữa.

@@ -331,6 +331,58 @@ bớt thì không huỷ, báo rõ mã, lô, còn bao nhiêu — phải huỷ ch�
 trong ngày ra **đúng mã lô cũ** (lô của phiếu đã huỷ không còn hàng thì được dùng lại),
 không thành `…-2`.
 
+## Huỷ hoá đơn bị phiếu kiểm kê (Stock Reconciliation) ghi sau khoá — lệnh bench hai bước (D259)
+
+- **Hỏi**: huỷ hoá đơn bán → *"Since the stock reconciliation exists for future dates, cancel it first…"*
+  (TLT-HSD180927 in MAT-RECO-2026-00038); huỷ phiếu kiểm kê đó → *"Batch No TLT-HSD180927 … has negative stock of
+  quantity -40.0 in the warehouse Thành phẩm - HGC"*. "Bắt buộc phải huỷ hoá đơn làm lại."
+- **Vì sao** (đọc mã ERPNext v16): phiếu Stock Reconciliation chốt cứng số của lô tại giờ của nó (= số đếm). Mọi
+  chứng từ ghi lùi trước nó trên cùng lô, cùng kho — kể cả huỷ — bị chặn (`SerialandBatchBundle.
+  check_future_entries_exists`). Huỷ phiếu kiểm kê thì bỏ phần nó đã cộng vào lô, mà sau đó đã bán tiếp theo số đếm →
+  âm. Phiếu kiểm kê trên Desk; kiểm kê của app ghi bằng Stock Entry nên không khoá kiểu này.
+- **Dùng** — mỗi bước chạy KHÔNG có `'chay': 1` để xem trước (không ghi gì), rồi thêm `'chay': 1` để làm thật:
+  1. `bench --site <site> execute sx.api.huy_lui.mo --kwargs "{'hoa_don': '<số hoá đơn>'}"` — **mở**: với mỗi phiếu
+     kiểm kê chặn (tìm cả chuỗi: phiếu kiểm kê ghi sau trên lô của phiếu đó cũng phải huỷ trước), từ mới tới cũ: phiếu
+     **nhập tạm** đúng phần phiếu đã cộng vào từng lô / mã, ghi 1 giây sau giờ phiếu → huỷ phiếu kiểm kê; cuối cùng
+     **huỷ hoá đơn**. Số đếm của từng phiếu ghi vào một bình luận trên hoá đơn (kèm lệnh bước khoá).
+  2. Trên Desk: **Amend** hoá đơn → sửa → **Submit**, giữ lô cũ (lô khác mà có phiếu kiểm kê ghi sau thì vẫn bị
+     chặn). Không làm lại hoá đơn thì bỏ qua.
+  3. `bench --site <site> execute sx.api.huy_lui.khoa --kwargs "{'hoa_don': '<số hoá đơn>'}"` — **khoá lại**: từ cũ tới
+     mới, lập lại từng phiếu kiểm kê (Amend → `<tên>-1`) ĐÚNG giờ cũ, ĐÚNG số đếm cũ, giá cũ, rồi huỷ phiếu nhập tạm.
+  Phiếu giao hàng: thêm `'loai': 'Delivery Note'`.
+- **Luật**:
+  - Số đếm là hàng thật lúc đếm → sau khoá, **tồn từ giờ kiểm kê trở đi y như trước**. Chỉ phần chênh kiểm kê (số sổ
+    lúc đó, giá trị điều chỉnh kho) tính lại theo hoá đơn đã sửa. Hàng của hoá đơn huỷ mà chưa hề rời kho (người đếm
+    đã đếm nó) thì phần chênh nhỏ lại đúng bằng số đó — không bị cộng hai lần.
+  - Mỗi bước **một lần, cả hoặc không**: lỗi ở đâu (hoá đơn đã thanh toán, kỳ kế toán đã khoá, phiếu nào đó không huỷ
+    được…) thì quay lui hết, báo lỗi, không ghi gì; sửa xong chạy lại.
+  - Phiếu kiểm kê lập lại mà mọi dòng khớp sổ (hoá đơn huỷ đúng phần chênh, không làm lại) → ERPNext không nhận phiếu
+    rỗng → không lập lại, chỉ huỷ nhập tạm. Đã có người Amend phiếu kiểm kê tay → giữ phiếu đó, không lập thêm.
+  - Hoá đơn sửa còn **nháp** → không khoá (khoá xong không ghi lùi trước phiếu kiểm kê được nữa): Submit hoặc xoá
+    nháp trước. Chạy lại bước nào cũng an toàn (đã xong thì báo, không ghi thêm).
+  - Lệnh không có `@frappe.whitelist` — chỉ chạy bằng bench. Hàm không bao giờ ném lỗi ra: `bench execute` gặp lỗi sẽ
+    **gọi lại hàm lần nữa** (đọc mã `frappe/commands/utils.py`).
+- **Không làm** (chỉ báo): hoá đơn nháp / đã huỷ / không tick Update Stock / không có dòng lô / không có phiếu kiểm kê
+  nào ghi sau (huỷ bình thường); hoá đơn gộp từ POS (huỷ phiếu đóng ca); phiếu kiểm kê loại *Adjustment Entry*; mã có
+  số serial. Không đụng hoá đơn điện tử (huỷ / điều chỉnh bên nhà cung cấp hoá đơn điện tử là việc riêng).
+- **Giới hạn**:
+  - **Giữa bước 1 và bước 3** các lô trong danh sách có thêm phần nhập tạm (lô mà phiếu kiểm kê đã trừ bớt thì có thêm
+    phần đó): **đừng bán / chuyển chúng** — làm xong hoá đơn mới thì chạy khoá ngay.
+  - Ghi lùi trước nhiều chứng từ → ERPNext tính lại giá vốn các chứng từ sau (Repost Item Valuation chạy nền).
+  - Bài test chạy trên ERPNext giả viết theo mã v16 (SQL của lệnh chạy thật trên SQLite).
+- **Mã**: `sx/api/huy_lui.py` (`mo` / `khoa` in báo cáo; `xu_ly_mo` / `xu_ly_khoa` trả dict; `_chuoi`, `_dong_reco`,
+  `_nhap_tam`, `_lap_lai`, `_ghi_nho`).
+- **Test**: `test-huylui.py` (**75** — ERPNext giả tái hiện đúng hai lỗi của ca thật; xem trước không ghi; thứ tự
+  nhập tạm → huỷ kiểm kê → huỷ hoá đơn; giờ nhập tạm khi phiếu có lẻ giây; hoá đơn sửa nháp chặn khoá; lập lại đúng
+  giờ / số đếm / giá / lô; tồn cuối y như trước cả khi làm lại hoá đơn, khi không làm lại, khi phiếu rỗng, với chuỗi 3
+  phiếu kiểm kê (gồm phiếu chỉ chạm lô khác); quay lui khi huỷ hoá đơn lỗi, khi huỷ nhập tạm lỗi, khi gửi phiếu lập
+  lại lỗi; phiếu đã Amend tay; bỏ dòng đã huỷ / phiếu kiểm kê đã huỷ / cùng giờ / kho khác; phiếu giao hàng; không ném
+  lỗi). **Thử phá: 58/58 kiểu phá đều làm test đỏ.**
+- **Chưa thử trên bench thật** — nhất là: `amended_from` đặt bằng code cho tên `-1`; dòng phiếu kiểm kê lập lại bằng ô
+  `batch_no` (`use_serial_batch_fields`) để ERPNext tự tạo gói lô; giờ ghi sổ có phần lẻ giây; huỷ hoá đơn đã có
+  thanh toán (tuỳ thiết lập *Unlink Payment on Cancellation of Invoice*).
+- **Deploy**: `git pull` → `bench restart` (không migrate, không `bench build`).
+
 ## Dọn lô thành phẩm chưa có HSD: nút DỌN LÔ ĐÃ HẾT HÀNG, lô tồn cũ đứng ngoài (D258)
 
 - **Hỏi**: "app sx dọn lô không có hạn sử dụng thế nào" → "viết code dọn lô cho tao".
