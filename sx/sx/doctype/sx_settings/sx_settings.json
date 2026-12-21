@@ -13,6 +13,7 @@
   "nhom_tp",
   "nhom_tet",
   "chan_ban_thieu_lo",
+  "cho_ban_thieu",
   "chan_nhap_chua_xuat_xuong",
   "xuat_xuong_tu_ngay",
   "kho_xuong",
@@ -253,6 +254,13 @@
    "description": "Hoá đơn bán trừ kho / phiếu giao: dòng thành phẩm có quản lý lô mà chưa chọn lô (HSD) thì không submit được. Bỏ tích = để ERPNext tự chọn lô (có thể sai lô đã giao)."
   },
   {
+   "fieldname": "cho_ban_thieu",
+   "fieldtype": "Check",
+   "default": "1",
+   "label": "Bán thiếu hàng: ghi vào lô chờ, trừ vào lô nhập sau",
+   "description": "D261 — hoá đơn bán trừ kho / phiếu giao: thành phẩm mà kho không đủ hàng thì phần thiếu ghi vào lô chờ của mã (phiếu nhập tạm), duyệt phiếu nhập kho TP thì tự trừ vào lô mới nhập. Xem thẻ \"Bán thiếu — lô chờ\" ở màn Quản lý. Bỏ tích = như cũ (ERPNext báo lô âm, không gửi được)."
+  },
+  {
    "default": "1",
    "fieldname": "chan_nhap_chua_xuat_xuong",
    "fieldtype": "Check",
@@ -353,7 +361,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-03 18:00:00.000000",
+ "modified": "2026-12-21 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "SX",
  "name": "SX Settings",

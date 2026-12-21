@@ -475,6 +475,14 @@ def _ban(so_cai):
                         "tra_lai": m["so"] > 0})
         elif m["so"] < 0:
             se = _se_cua(m["chung_tu"]) if m["loai"] == "Stock Entry" else {}
+            goc = _ban_qua_lo_cho(se.get("remarks"))
+            if goc:
+                # D261: phiếu xuất trả nợ lô chờ — hàng lô này đi theo chứng từ bán đã giao trước (khi kho thiếu)
+                v = frappe.db.get_value(goc[0], goc[1], ["customer", "customer_name"], as_dict=True) or {}
+                ban.append({**m, "so": -m["so"], "loai": goc[0], "chung_tu": goc[1], "qua_lo_cho": m["chung_tu"],
+                            "khach": v.get("customer"), "ten_khach": v.get("customer_name") or v.get("customer"),
+                            "tra_lai": False})
+                continue
             khac.append({**m, "so": -m["so"], "muc_dich": se.get("purpose"),
                          "kiem_ke": se.get("custom_kiem_ke")})
     return {
@@ -487,11 +495,20 @@ def _ban(so_cai):
 
 
 def _se_cua(name):
-    """purpose + phiếu kiểm kê (D154) của một Stock Entry. Chưa migrate D154 → chỉ purpose."""
+    """purpose + phiếu kiểm kê (D154) + ghi chú (D261) của một Stock Entry. Chưa migrate D154 → purpose + ghi chú."""
     try:
-        return frappe.db.get_value("Stock Entry", name, ["purpose", "custom_kiem_ke"], as_dict=True) or {}
+        return frappe.db.get_value("Stock Entry", name, ["purpose", "custom_kiem_ke", "remarks"], as_dict=True) or {}
     except Exception:
-        return {"purpose": frappe.db.get_value("Stock Entry", name, "purpose")}
+        return frappe.db.get_value("Stock Entry", name, ["purpose", "remarks"], as_dict=True) or {}
+
+
+def _ban_qua_lo_cho(remarks):
+    """Ghi chú phiếu xuất trả nợ lô chờ (D261) → (loại, số) chứng từ bán đã giao trước; phiếu khác → None."""
+    if not str(remarks or "").startswith("sx-lo-cho:tra|"):
+        return None
+    from sx.api.lo_cho import ban_cua_tra
+
+    return ban_cua_tra(remarks)
 
 
 def _kiem_ke_cua(batch):

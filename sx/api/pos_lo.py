@@ -17,6 +17,12 @@ hàng giao; lô đó bị khoá thì chốt bán chặn, không lặng lẽ đ�
 chiếu. Ghi thành MỘT gói lô (Serial and Batch Bundle) nhiều lô cho dòng đó: dòng, giá, tiền không đổi; đóng ca gộp hoá
 đơn mang nguyên gói lô sang hoá đơn bán. Các lô cộng lại vẫn không đủ thì để nguyên — ERPNext báo như cũ.
 
+D261 (hoá đơn / phiếu giao — không phải phiếu POS): các lô bán được cộng lại vẫn không đủ → lấy hết phần đang có, phần
+THIẾU ghi vào lô chờ của mã (sx.api.lo_cho: nhập tạm đúng phần thiếu ngay trước chứng từ, trừ vào lô nhập kho sau).
+Dòng chưa chọn lô mà kho không còn lô bán được (banhang.kiem_lo_ban cho để trống) cũng đi đường này. Dòng được ghi lô chờ
+thì lô đang thu hồi / chưa duyệt xuất xưởng (trừ lô người lập chọn) không lấp chỗ thiếu — thiếu vào lô chờ. Tắt ở SX Settings →
+"Bán thiếu hàng: ghi vào lô chờ" thì như cũ (ERPNext báo lô âm).
+
 Không xét: phiếu trả hàng; hoá đơn không trừ kho; hoá đơn gộp từ POS lúc đóng ca (dòng đã mang lô từ phiếu POS / lo_cu
 gán lô; các phiếu POS đang gộp còn tính là hàng giữ chỗ).
 """
@@ -42,6 +48,17 @@ def chia(can, co):
     return ra if con <= EPS else None
 
 
+def chia_thieu(can, co):
+    """Hàm thuần: lấy hết phần các lô `co` đang có (theo thứ tự) tới đủ `can`. Trả ({lô: số}, phần còn thiếu)."""
+    ra, con = {}, flt(can)
+    for b, q in co:
+        lay = min(flt(q), con)
+        if lay > EPS:
+            ra[b] = ra.get(b, 0.0) + lay
+            con -= lay
+    return ra, max(con, 0.0)
+
+
 def _xet(doc):
     """Chứng từ cần chia lô (xem đầu module)."""
     if cint(doc.get("is_return")):
@@ -57,9 +74,10 @@ def chia_lo(doc, method=None):
         return
     giu = doc.doctype != "POS Invoice"
     ton, dung, da_chia = {}, {}, []
+    cho = _cho(doc) if giu else (lambda r: False)
     for r in doc.get("items") or []:
         b = r.get("batch_no")
-        if not b or r.get("serial_and_batch_bundle") or not r.get("warehouse"):
+        if r.get("serial_and_batch_bundle") or not r.get("warehouse") or not b and not cho(r):
             continue
         can = flt(r.get("stock_qty")) or flt(r.get("qty")) * (flt(r.get("conversion_factor")) or 1)
         if can <= EPS:
@@ -68,25 +86,59 @@ def chia_lo(doc, method=None):
         if k not in ton:
             ton[k] = _con_lai(doc, r.item_code, r.warehouse)
         da = dung.setdefault(k, {})
-        con = [(x, flt(q) - da.get(x, 0.0)) for x, q in ton[k].items()]
-        co_b = dict(con).get(b, 0.0)
-        if co_b + EPS >= can:
+        con = [(x, flt(q) - da.get(x, 0.0)) for x, q in ton[k].items() if not (giu and _la_lo_cho(x))]
+        co_b = dict(con).get(b, 0.0) if b else 0.0
+        if b and co_b + EPS >= can:
             da[b] = da.get(b, 0.0) + can
             continue
         khoa = _lo_khoa([x for x, _q in con])
         # sorted giữ thứ tự HSD gần trước của ERPNext cho các lô cùng hạng
-        phan = chia(can, sorted(con, key=lambda x: (not (giu and x[0] == b), x[0] in khoa, x[0] != b)))
+        thu_tu = sorted(con, key=lambda x: (not (giu and x[0] == b), x[0] in khoa, x[0] != b))
+        # D261: dòng được ghi lô chờ thì lô khoá (trừ lô người lập chọn) không lấp chỗ thiếu — thiếu vào lô chờ
+        ban_duoc = [x for x in thu_tu if x[0] == b or x[0] not in khoa] if cho(r) else thu_tu
+        phan = chia(can, ban_duoc)
+        if not b and phan:
+            continue                      # chưa chọn lô mà kho đủ hàng: như cũ (chặn chọn lô / ERPNext tự chọn)
+        nhap = None
         if not phan:
-            continue
+            if not cho(r):
+                continue
+            from sx.api.lo_cho import lo_cho_cua, nhap_tam
+
+            phan, thieu = chia_thieu(can, ban_duoc)
+            lo = lo_cho_cua(r.item_code)
+            nhap = nhap_tam(doc, r, thieu, lo)
+            phan[lo] = phan.get(lo, 0.0) + thieu
         r.serial_and_batch_bundle = _tao_goi(doc, r, can, phan)
         r.batch_no = None
         r.use_serial_batch_fields = 0
         for x, q in phan.items():
             da[x] = da.get(x, 0.0) + q
         da_chia.append(frappe._dict(idx=r.get("idx"), ten=r.get("item_name") or r.item_code, can=can, lo=b, con=co_b,
-                                    phan=phan))
+                                    phan=phan, nhap=nhap))
     if da_chia:
         doc.flags.sx_chia_lo = da_chia
+
+
+def _la_lo_cho(b):
+    from sx.api.lo_cho import la_lo_cho
+
+    return la_lo_cho(b)
+
+
+def _cho(doc):
+    """Hàm (dòng) → dòng này được ghi phần thiếu vào lô chờ không (D261): thành phẩm có lô, không tạm tắt lô (D198),
+    SX Settings đang bật."""
+    from sx.api.lo_cho import bat
+
+    if not bat():
+        return lambda r: False
+    from sx.utils import items_tp
+
+    tp = {i.name for i in items_tp(["name"])}
+    tam = set(getattr(doc.flags, "sx_tam_tat_lo", None) or [])
+    return lambda r: (r.item_code in tp and r.item_code not in tam
+                      and bool(cint(frappe.get_cached_value("Item", r.item_code, "has_batch_no"))))
 
 
 def bao_chia(doc, method=None):
@@ -101,18 +153,23 @@ def bao_chia(doc, method=None):
         "Batch", filters={"name": ("in", sorted({b for x in ds for b in x.phan}))}, fields=["name", "expiry_date"])}
 
     def lo(b, q):
+        if _la_lo_cho(b):
+            return _("LÔ CHỜ {0} {1} (thiếu hàng — trừ vào lô nhập kho sau)").format(b, so_vn(q))
         return f"{b} {so_vn(q)}" + (f" (HSD {getdate(hsd[b]).strftime('%d/%m/%Y')})" if hsd.get(b) else "")
 
     frappe.msgprint(
         _("Lô trên dòng không đủ số bán — đã lấy thêm lô khác (HSD gần trước):") + "<br>" + "<br>".join(
-            _("• Dòng {0} · {1}: bán {2}, lô {3} {4} → ghi {5}").format(
-                x.idx, x.ten, so_vn(x.can), x.lo,
+            _("• Dòng {0} · {1}: bán {2}, {3} {4} → ghi {5}").format(
+                x.idx, x.ten, so_vn(x.can), _("lô {0}").format(x.lo) if x.lo else _("chưa chọn lô —"),
                 _("chỉ còn {0}").format(so_vn(x.con)) if x.con > EPS else _("không còn hàng bán được"),
                 " + ".join(lo(b, q) for b, q in x.phan.items()))
             for x in ds)
         + "<br><br>" + _("Đối chiếu với lô trên thùng hàng đã giao. Sai lô: huỷ chứng từ, chọn lại lô cho dòng (nhiều "
-                         "lô thì chọn trong gói lô của dòng) rồi gửi lại."),
-        title=_("Đã chia lô"), indicator="orange")
+                         "lô thì chọn trong gói lô của dòng) rồi gửi lại.")
+        + ("<br><br>" + _("Phần thiếu đã ghi vào LÔ CHỜ (phiếu nhập tạm {0}): duyệt phiếu nhập kho thành phẩm của mã thì "
+                          "tự trừ vào lô mới nhập — xem thẻ \"Bán thiếu — lô chờ\" ở màn Quản lý.").format(
+            ", ".join(x.nhap for x in ds if x.get("nhap"))) if any(x.get("nhap") for x in ds) else ""),
+        title=_("Bán thiếu — lô chờ") if any(x.get("nhap") for x in ds) else _("Đã chia lô"), indicator="orange")
 
 
 def _con_lai(doc, item, kho):

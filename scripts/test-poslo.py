@@ -96,6 +96,22 @@ mod("erpnext.stock.utils", get_combine_datetime=lambda d, t: f"{d} {t}")
 mod("sx.api.thuhoi", lo_dang_thu_hoi=lambda ds: {b: _dict(name=b) for b in ds if b in THU_HOI})
 mod("sx.api.xuatxuong", lo_chua_duyet=lambda ds: {b: _dict(name=b) for b in ds if b in CHUA_DUYET})
 mod("sx.api.kiemke", so_vn=lambda x: ("%g" % x).replace(".", ","))
+# D261 — lô chờ: giả phần pos_lo gọi tới (bật / tắt, nhận ra lô chờ, lô chờ của mã, phiếu nhập tạm)
+BAT = [True]
+NHAP = []         # các phiếu nhập tạm đã lập: (chứng từ, dòng, số thiếu, lô chờ)
+TP = {"TP-SEN", "TP-BOT", "TP-LE"}
+KHONG_LO = {"TP-LE"}
+
+
+def nhap_tam(doc, r, so, lo):
+    NHAP.append((doc.name, r.name, round(so, 6), lo))
+    return f"MAT-STE-T{len(NHAP)}"
+
+
+mod("sx.api.lo_cho", bat=lambda: BAT[0], la_lo_cho=lambda b: bool(b) and str(b).endswith("-CHO"),
+    lo_cho_cua=lambda item: f"{item}-CHO", nhap_tam=nhap_tam)
+mod("sx.utils", items_tp=lambda fields=None: [_dict(name=i) for i in sorted(TP)])
+frappe.get_cached_value = lambda dt, name, f: 0 if (dt, f) == ("Item", "has_batch_no") and name in KHONG_LO else 1
 
 sp = importlib.util.spec_from_file_location("sx.api.pos_lo", "sx/api/pos_lo.py")
 PL = importlib.util.module_from_spec(sp)
@@ -128,6 +144,7 @@ def phieu(*rows, **k):
 def lam(*rows, **k):
     GOI.clear()
     GOI_TON.clear()
+    NHAP.clear()
     d = phieu(*rows, **k)
     PL.chia_lo(d)
     return d
@@ -155,6 +172,12 @@ kiem("lô đầu đủ thì chỉ lô đầu", PL.chia(2, [("A", 3), ("B", 5)]) 
 kiem("bỏ lô số còn ≤ 0", PL.chia(4, [("A", 0), ("X", -2), ("B", 5)]) == {"B": 4})
 kiem("cộng lại không đủ → None (không chia nửa vời)", PL.chia(9, [("A", 3), ("B", 5)]) is None)
 kiem("một lô xuất hiện hai lần thì cộng dồn", PL.chia(4, [("A", 1), ("A", 2), ("B", 5)]) == {"A": 3, "B": 1})
+
+kiem("D261 chia_thieu: lấy hết các lô theo thứ tự, trả phần còn thiếu",
+     PL.chia_thieu(10, [("A", 3), ("B", 4)]) == ({"A": 3, "B": 4}, 3))
+kiem("… đủ thì thiếu 0, lô sau chỉ lấy phần cần; bỏ lô ≤ 0",
+     PL.chia_thieu(5, [("A", 0), ("X", -1), ("B", 3), ("C", 9)]) == ({"B": 3, "C": 2}, 0))
+kiem("… không có lô nào: thiếu cả", PL.chia_thieu(2.5, []) == ({}, 2.5))
 
 print("\n-- phiếu POS: dòng bán quá số còn của lô đang gắn --")
 TON[("TP-SEN", "CH Ba")] = OrderedDict([("SEN-A", 3), ("SEN-B", 5)])
@@ -312,7 +335,9 @@ hd(r)
 kiem("hoá đơn: lô người lập chọn đang thu hồi vẫn lấy TRƯỚC — chốt thu hồi chặn đúng lý do, không lặng lẽ đổi lô của "
      "thùng hàng đã giao", list(GOI[0]["batches"].items()) == [("SEN-X", 10), ("SEN-A", 2)], GOI)
 r = dong("r1", lo="SEN-A", qty=12)
+BAT[0] = False                    # tắt lô chờ (D261): bật thì phần thiếu vào lô chờ, không lấy lô khoá — xem phần D261
 hd(r)
+BAT[0] = True
 kiem("… lô khác đang thu hồi vẫn xếp sau cùng: SEN-A 3 + SEN-B 5 + SEN-X 4",
      list(GOI[0]["batches"].items()) == [("SEN-A", 3), ("SEN-B", 5), ("SEN-X", 4)], GOI)
 r = dong("r1", lo="SEN-X", qty=12)
@@ -360,6 +385,147 @@ HOI_LO.clear()
 PL.bao_chia(phieu(doctype="Sales Invoice"))
 kiem("không dòng nào phải chia → không báo, không đọc gì", not MSG and not HOI_LO, MSG)
 
+print("\n-- D261: bán thiếu hàng → phần thiếu vào lô chờ (chỉ hoá đơn / phiếu giao) --")
+TON[("TP-SEN", "CH Ba")] = OrderedDict([("SEN-A", 3), ("SEN-B", 5)])
+r = dong("r1", lo="SEN-A", qty=12)
+d = hd(r)
+kiem("hoá đơn bán 12 mà các lô cộng lại chỉ 8 → lấy hết SEN-A 3 + SEN-B 5, THIẾU 4 vào lô chờ TP-SEN-CHO — MỘT gói lô",
+     len(GOI) == 1 and list(GOI[0]["batches"].items()) == [("SEN-A", 3), ("SEN-B", 5), ("TP-SEN-CHO", 4)]
+     and GOI[0]["qty"] == 12 and r.serial_and_batch_bundle == "SABB-1" and r.batch_no is None, GOI)
+kiem("… lập MỘT phiếu nhập tạm đúng phần thiếu (4) vào lô chờ, gắn đúng hoá đơn / dòng",
+     NHAP == [("ACC-SINV-1", "r1", 4, "TP-SEN-CHO")], NHAP)
+kiem("… nhớ phiếu nhập tạm để gửi xong báo lại", d.flags.sx_chia_lo and d.flags.sx_chia_lo[0].nhap == "MAT-STE-T1",
+     d.flags)
+kiem("… ERPNext on_submit không dựng thêm gói một lô", not erpnext_dung_o_lo(r))
+r = dong("r1", lo="SEN-A", qty=12)
+lam(r, doctype="Delivery Note", name="MAT-DN-1")
+kiem("phiếu giao cũng vậy", NHAP == [("MAT-DN-1", "r1", 4, "TP-SEN-CHO")]
+     and GOI[0]["batches"]["TP-SEN-CHO"] == 4, (NHAP, GOI))
+r = dong("r1", lo="SEN-A", qty=12)
+lam(r)
+kiem("phiếu POS: KHÔNG ghi lô chờ — để nguyên như cũ (thu ngân thấy hết hàng ngay)", not GOI and not NHAP
+     and r.batch_no == "SEN-A", (GOI, NHAP))
+r = dong("r1", lo="SEN-A", qty=8)
+hd(r)
+kiem("các lô cộng lại vừa đủ → chia như D222, không lập phiếu nhập tạm", not NHAP
+     and GOI[0]["batches"] == {"SEN-A": 3, "SEN-B": 5}, (NHAP, GOI))
+
+TON[("TP-SEN", "CH Ba")] = OrderedDict([("SEN-A", 3), ("SEN-X", 10), ("SEN-B", 5)])
+THU_HOI.add("SEN-X")
+r = dong("r1", lo="SEN-A", qty=12)
+hd(r)
+kiem("lô đang thu hồi KHÔNG lấp chỗ thiếu (dù cộng vào thì đủ): SEN-A 3 + SEN-B 5 + lô chờ 4 (SEN-X không đụng)",
+     list(GOI[0]["batches"].items()) == [("SEN-A", 3), ("SEN-B", 5), ("TP-SEN-CHO", 4)] and NHAP[0][2] == 4, GOI)
+r = dong("r1", lo="SEN-X", qty=20)
+hd(r)
+kiem("… nhưng lô người lập CHỌN (dù đang thu hồi) vẫn lấy trước — chốt thu hồi chặn đúng lý do: SEN-X 10 + SEN-A 3 + "
+     "SEN-B 5 + lô chờ 2", list(GOI[0]["batches"].items()) == [("SEN-X", 10), ("SEN-A", 3), ("SEN-B", 5),
+                                                            ("TP-SEN-CHO", 2)], GOI)
+r = dong("r1", lo="SEN-A", qty=15)
+hd(r)
+kiem("… các lô bán được + lô khoá đủ (18 ≥ 15) vẫn KHÔNG lấy lô khoá: SEN-A 3 + SEN-B 5 + lô chờ 7",
+     list(GOI[0]["batches"].items()) == [("SEN-A", 3), ("SEN-B", 5), ("TP-SEN-CHO", 7)] and NHAP[0][2] == 7, (GOI, NHAP))
+CHUA_DUYET.add("SEN-B")
+r = dong("r1", lo=None, qty=4)
+TON[("TP-SEN", "CH Ba")] = OrderedDict([("SEN-X", 10), ("SEN-B", 5)])
+hd(r)
+kiem("… dòng chưa chọn lô, kho chỉ còn lô thu hồi / chưa duyệt xuất xưởng → cả 4 vào lô chờ",
+     GOI and GOI[0]["batches"] == {"TP-SEN-CHO": 4} and NHAP[0][2] == 4, (GOI, NHAP))
+CHUA_DUYET.clear()
+BAT[0] = False
+TON[("TP-SEN", "CH Ba")] = OrderedDict([("SEN-A", 3), ("SEN-X", 10), ("SEN-B", 5)])
+r = dong("r1", lo="SEN-A", qty=15)
+hd(r)
+BAT[0] = True
+kiem("… tắt lô chờ: như D222 — lô khoá xếp cuối, vẫn lấy để chốt thu hồi báo đúng lý do",
+     list(GOI[0]["batches"].items()) == [("SEN-A", 3), ("SEN-B", 5), ("SEN-X", 7)] and not NHAP, (GOI, NHAP))
+THU_HOI.clear()
+
+TON[("TP-SEN", "CH Ba")] = OrderedDict([("TP-SEN-CHO", 5), ("SEN-A", 3)])
+r = dong("r1", lo="SEN-A", qty=5)
+hd(r)
+kiem("số còn sót trên lô chờ KHÔNG tính là hàng bán được: SEN-A 3 + phiếu nhập tạm 2",
+     NHAP == [("ACC-SINV-1", "r1", 2, "TP-SEN-CHO")] and GOI[0]["batches"] == {"SEN-A": 3, "TP-SEN-CHO": 2}, (NHAP, GOI))
+r = dong("r1", lo="TP-SEN-CHO", qty=2)
+hd(r)
+kiem("… dòng chọn tay lô chờ: lô chờ không tính là còn → lấy lô bán được SEN-A 2, không nhập tạm",
+     not NHAP and GOI and GOI[0]["batches"] == {"SEN-A": 2}, (NHAP, GOI))
+
+TON[("TP-SEN", "CH Ba")] = OrderedDict()
+r = dong("r1", lo=None, qty=6)
+d = hd(r)
+kiem("dòng chưa chọn lô, kho hết hàng → cả 6 vào lô chờ (gói lô một lô chờ + phiếu nhập tạm 6)",
+     GOI and GOI[0]["batches"] == {"TP-SEN-CHO": 6} and NHAP == [("ACC-SINV-1", "r1", 6, "TP-SEN-CHO")]
+     and r.serial_and_batch_bundle and r.batch_no is None, (GOI, NHAP))
+kiem("… nhớ để báo: lô đang chọn trống, còn 0", d.flags.sx_chia_lo[0].lo is None and d.flags.sx_chia_lo[0].con == 0,
+     d.flags)
+TON[("TP-SEN", "CH Ba")] = OrderedDict([("SEN-A", 3), ("SEN-B", 5)])
+r = dong("r1", lo=None, qty=6)
+hd(r)
+kiem("dòng chưa chọn lô mà kho đủ → để nguyên (chốt chọn lô / ERPNext tự chọn như cũ)", not GOI and not NHAP
+     and r.batch_no is None and not r.serial_and_batch_bundle, (GOI, NHAP))
+
+TON[("TP-SEN", "CH Ba")] = OrderedDict([("SEN-A", 3)])
+r1, r2 = dong("r1", lo="SEN-A", qty=5), dong("r2", lo=None, qty=4)
+hd(r1, r2)
+kiem("hai dòng cùng mã đều thiếu: dòng 1 SEN-A 3 + chờ 2, dòng 2 chờ 4 — mỗi dòng một phiếu nhập tạm",
+     [g["batches"] for g in GOI] == [{"SEN-A": 3, "TP-SEN-CHO": 2}, {"TP-SEN-CHO": 4}]
+     and [x[1:3] for x in NHAP] == [("r1", 2), ("r2", 4)], (GOI, NHAP))
+
+r = dong("r1", lo="SEN-A", qty=5)
+BAT[0] = False
+hd(r)
+BAT[0] = True
+kiem("SX Settings tắt \"Bán thiếu hàng: ghi vào lô chờ\" → như cũ: để nguyên, ERPNext báo lô âm", not GOI and not NHAP
+     and r.batch_no == "SEN-A", (GOI, NHAP))
+r = dong("r1", lo=None, qty=5)
+BAT[0] = False
+hd(r)
+BAT[0] = True
+kiem("… dòng chưa chọn lô cũng không đụng", not GOI and not NHAP and r.batch_no is None, (GOI, NHAP))
+TON[("NVL-DUONG", "CH Ba")] = OrderedDict([("DUONG-1", 1)])
+r = dong("r1", item="NVL-DUONG", lo="DUONG-1", qty=5)
+hd(r)
+kiem("mã không phải thành phẩm → không ghi lô chờ", not GOI and not NHAP and r.batch_no == "DUONG-1", (GOI, NHAP))
+TON[("TP-LE", "CH Ba")] = OrderedDict()
+r = dong("r1", item="TP-LE", lo=None, qty=5)
+hd(r)
+kiem("thành phẩm không quản lý lô → không đụng", not GOI and not NHAP, (GOI, NHAP))
+r = dong("r1", lo="SEN-A", qty=5)
+d = phieu(r, doctype="Sales Invoice", name="ACC-SINV-1", update_stock=1)
+d.flags.sx_tam_tat_lo = ["TP-SEN"]
+GOI.clear()
+NHAP.clear()
+PL.chia_lo(d)
+kiem("mã đang tạm tắt lô (D198 — lô cũ) → không ghi lô chờ", not GOI and not NHAP, (GOI, NHAP))
+r = dong("r1", lo="SEN-A", qty=5)
+hd(r, is_return=1)
+kiem("hoá đơn trả hàng → không xét", not GOI and not NHAP)
+
+TON[("TP-SEN", "CH Ba")] = OrderedDict([("SEN-A", 3)])
+r1 = dong("r1", lo="SEN-A", qty=5, item_name="Bánh đậu xanh sen")
+r2 = dong("r2", lo=None, qty=4, item_name="Bánh đậu xanh sen")
+d = hd(r1, r2)
+MSG.clear()
+HOI_LO.clear()
+PL.bao_chia(d)
+m = MSG[0].msg if MSG else ""
+kiem("báo lại: tiêu đề \"Bán thiếu — lô chờ\", màu cam", MSG and MSG[0].title == "Bán thiếu — lô chờ"
+     and MSG[0].indicator == "orange", MSG)
+kiem("… dòng 1: lô đang chọn chỉ còn 3 → SEN-A 3 + LÔ CHỜ 2 (thiếu hàng — trừ vào lô nhập kho sau)",
+     "• Dòng 1 · Bánh đậu xanh sen: bán 5, lô SEN-A chỉ còn 3 → ghi SEN-A 3 (HSD 01/03/2027) + LÔ CHỜ TP-SEN-CHO 2 "
+     "(thiếu hàng — trừ vào lô nhập kho sau)" in m, m)
+kiem("… dòng 2: chưa chọn lô — không còn hàng bán được",
+     "• Dòng 2 · Bánh đậu xanh sen: bán 4, chưa chọn lô — không còn hàng bán được → ghi LÔ CHỜ TP-SEN-CHO 4" in m, m)
+kiem("… liệt kê các phiếu nhập tạm + chỉ chỗ xem / tự trừ khi duyệt phiếu nhập kho",
+     "phiếu nhập tạm MAT-STE-T1, MAT-STE-T2" in m and "Bán thiếu — lô chờ" in m and "tự trừ vào lô mới nhập" in m, m)
+TON[("TP-SEN", "CH Ba")] = OrderedDict([("SEN-A", 3), ("SEN-B", 5)])
+d = hd(dong("r1", lo="SEN-A", qty=6))
+MSG.clear()
+PL.bao_chia(d)
+kiem("… chia đủ (không lô chờ) vẫn tiêu đề \"Đã chia lô\", không nhắc lô chờ", MSG and MSG[0].title == "Đã chia lô"
+     and "LÔ CHỜ" not in MSG[0].msg, MSG)
+
 print("\n-- dây nối --")
 ns = {}
 exec(open("sx/hooks.py", encoding="utf-8").read(), ns)
@@ -376,6 +542,8 @@ for dt in ("Sales Invoice", "Delivery Note"):
     kiem(f"… {dt} gửi xong báo lại: sau các chốt on_submit, trước bật lại lô (D198 đứng cuối)",
          ev["on_submit"] == ["sx.api.thuhoi.kiem_xuat", "sx.api.xuatxuong.kiem_ban", "sx.api.pos_lo.bao_chia",
                              "sx.api.lo_cu.bat_lai_lo"], ev["on_submit"])
+    kiem(f"… {dt} huỷ: huỷ phiếu trả nợ / nhập tạm lô chờ (D261) TRƯỚC bật lại lô (D198 đứng cuối)",
+         ev["on_cancel"] == ["sx.api.lo_cho.huy_theo", "sx.api.lo_cu.bat_lai_lo"], ev["on_cancel"])
 
 print()
 if hong:

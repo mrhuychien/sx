@@ -211,6 +211,14 @@ def nap(ten, p):
 
 R = nap("sx.config.roles", "sx/config/roles.py")
 M = nap("sx.api.mfg", "sx/api/mfg.py")
+# D261: lô chờ — phiếu nhập kho TP duyệt gọi trả nợ, huỷ gọi huỷ phiếu trả (ghi lại để kiểm)
+_lc = types.ModuleType("sx.api.lo_cho")
+_lc.TRA, _lc.HUY = [], []
+_lc.tra_sau_nhap = lambda p, ds: _lc.TRA.append((p.name, list(ds))) or []
+_lc.huy_tra_tu = lambda dt, ten: _lc.HUY.append((dt, ten)) and 0
+_lc.TRA_TU = {}
+_lc.so_tra_tu = lambda dt, ten: dict(_lc.TRA_TU)
+sys.modules["sx.api.lo_cho"] = _lc
 K = nap("sx.api.khotp", "sx/api/khotp.py")
 P = nap("sx.sx.doctype.sx_phieu_nhap_tp.sx_phieu_nhap_tp",
         "sx/sx/doctype/sx_phieu_nhap_tp/sx_phieu_nhap_tp.py")
@@ -286,7 +294,14 @@ M.dam_bao_quan_ly_lo = lambda item: True
 _tao_se = types.SimpleNamespace(name="SE-1")
 M.tao_wo = lambda *a, **k: types.SimpleNamespace(name="WO-1")
 M.tao_se_manufacture = lambda *a, **k: _tao_se
+for _r in p.dong:
+    _r.so_lap = float(_r.so_dem or 0) + 7         # số lập khác số đếm: trả nợ lô chờ phải theo SỐ ĐẾM
 P.SXPhieuNhapTP.on_submit(p)
+kiem("D261: duyệt xong gọi trả nợ lô chờ MỘT lần với đúng (mã, lô vừa nhập, số đếm) từng dòng",
+     len(_lc.TRA) == 1 and _lc.TRA[0][0] == p.name
+     and [(i, b) for i, b, _n in _lc.TRA[0][1]] == [(r.item, b) for r, b in zip(
+         [r for r in p.dong if float(r.so_dem or 0) > 0], ["TP-SEN-HSD040427", "TP-CU-HSD010327"])]
+     and [n for _i, _b, n in _lc.TRA[0][1]] == [float(r.so_dem) for r in p.dong if float(r.so_dem or 0) > 0], str(_lc.TRA))
 kiem("lô mới theo HSD (W05), expiry_date = HSD dòng",
      BATCH.get("TP-SEN-HSD040427", {}).get("expiry_date") == "2027-04-04", str(BATCH))
 kiem("NSX = HSD − hạn dùng (180 ngày) = 06/10/2026",

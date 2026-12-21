@@ -536,9 +536,12 @@ def _kiem_hang_con_trong_kho(doc):
         can_ma[item] = can_ma.get(item, 0) + qty
         if batch:
             can_lo[(item, batch)] = can_lo.get((item, batch), 0) + qty
+    # D261: phần lô đã xuất trả nợ lô chờ sẽ được huỷ TRƯỚC (on_cancel) — hàng về lại lô, không tính là đã ra khỏi kho
+    from sx.api.lo_cho import so_tra_tu
+    tra = so_tra_tu(doc.doctype, doc.name)
     thieu = []
     for (item, batch), can in sorted(can_lo.items()):
-        con = flt(get_batch_qty(batch_no=batch, warehouse=doc.kho_dich, item_code=item))
+        con = flt(get_batch_qty(batch_no=batch, warehouse=doc.kho_dich, item_code=item)) + flt(tra.get((item, batch)))
         if con + 1e-6 < can:
             thieu.append(_("• {0} lô {1}: phiếu nhập {2}, trong kho còn {3}").format(
                 item, batch, flt(can, 0), flt(con, 0)))

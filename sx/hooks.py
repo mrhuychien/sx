@@ -82,14 +82,16 @@ doc_events = {
                       "on_submit": ["sx.api.thuhoi.kiem_xuat", "sx.api.xuatxuong.kiem_ban", "sx.api.pos_lo.bao_chia",
                                     "sx.api.lo_cu.bat_lai_lo"],
                       "before_cancel": "sx.api.lo_cu.tam_tat_lo",
-                      "on_cancel": "sx.api.lo_cu.bat_lai_lo"},
+                      "on_cancel": ["sx.api.lo_cho.huy_theo", "sx.api.lo_cu.bat_lai_lo"]},
     "Delivery Note": {"validate": "sx.api.thuhoi.kho_tra_ve",
                       "before_submit": ["sx.api.lo_cu.tam_tat_lo", "sx.api.banhang.kiem_lo_ban", "sx.api.pos_lo.chia_lo",
                                         "sx.api.thuhoi.kiem_xuat", "sx.api.xuatxuong.kiem_ban"],
                       "on_submit": ["sx.api.thuhoi.kiem_xuat", "sx.api.xuatxuong.kiem_ban", "sx.api.pos_lo.bao_chia",
                                     "sx.api.lo_cu.bat_lai_lo"],
                       "before_cancel": "sx.api.lo_cu.tam_tat_lo",
-                      "on_cancel": "sx.api.lo_cu.bat_lai_lo"},
+                      "on_cancel": ["sx.api.lo_cho.huy_theo", "sx.api.lo_cu.bat_lai_lo"]},
+    # D261: bán thiếu hàng → phần thiếu vào lô chờ (pos_lo.chia_lo + sx.api.lo_cho). Huỷ chứng từ → huỷ phiếu xuất trả nợ
+    # (lô mới nhận lại) rồi phiếu nhập tạm của nó — đứng trước bat_lai_lo (D198: bật lại lô đứng CUỐI).
     # D221: dòng POS bán quá số còn của lô đang gắn → chia sang các lô khác (một gói lô nhiều lô) — đứng ĐẦU, để chốt
     # thu hồi / xuất xưởng xét đúng các lô sẽ ghi.
     "POS Invoice": {"before_submit": ["sx.api.pos_lo.chia_lo", "sx.api.thuhoi.kiem_xuat", "sx.api.xuatxuong.kiem_ban"],

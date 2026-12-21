@@ -193,6 +193,14 @@ def nap(ten, p):
 
 
 R = nap("sx.config.roles", "sx/config/roles.py")
+# D261: lô chờ — phiếu nhập kho TP duyệt gọi trả nợ, huỷ gọi huỷ phiếu trả (ghi lại để kiểm)
+_lc = types.ModuleType("sx.api.lo_cho")
+_lc.TRA, _lc.HUY = [], []
+_lc.tra_sau_nhap = lambda p, ds: _lc.TRA.append((p.name, list(ds))) or []
+_lc.huy_tra_tu = lambda dt, ten: (_lc.HUY.append((dt, ten)), HUY_CT.append("TRA-NO-LO-CHO"))[0] and 0
+_lc.TRA_TU = {}
+_lc.so_tra_tu = lambda dt, ten: dict(_lc.TRA_TU)
+sys.modules["sx.api.lo_cho"] = _lc
 K = nap("sx.api.khotp", "sx/api/khotp.py")
 P = nap("sx.sx.doctype.sx_phieu_nhap_tp.sx_phieu_nhap_tp",
         "sx/sx/doctype/sx_phieu_nhap_tp/sx_phieu_nhap_tp.py")
@@ -218,7 +226,7 @@ def lam_sach():
     PHIEU.clear(); SED.clear(); BIN.clear(); LO.clear(); HUY_CT.clear(); MSG.clear()
     VAI.clear(); VAI.add("SX Thu Kho")
     TON_AM[0] = False
-    p = PhieuDoc(name="PN-1", docstatus=1, ngay="2026-10-01", kho_dich="TP",
+    p = PhieuDoc(name="PN-1", doctype="SX Phieu Nhap TP", docstatus=1, ngay="2026-10-01", kho_dich="TP",
                  nguoi_lap="qc@x", ghi_chu="",
                  ds_se=json.dumps([{"dt": "Work Order", "name": "WO-1"},
                                    {"dt": "Stock Entry", "name": "SE-1"},
@@ -264,9 +272,34 @@ kiem("mã không lô: tồn mã trong kho không đủ → chặn", loi and "TP-
 TON_AM[0] = True
 _, loi = thu(lambda: K.huy_phieu("PN-1", "đếm sai"))
 kiem("site cho tồn âm → mã không lô không chặn", loi is None, loi or "")
-kiem("… thu hồi đúng chứng từ, SE trước WO",
-     HUY_CT == ["SE-2", "WO-2", "SE-1", "WO-1"], str(HUY_CT))
+kiem("… thu hồi đúng chứng từ, SE trước WO (trả nợ lô chờ D261 trước hết)",
+     HUY_CT == ["TRA-NO-LO-CHO", "SE-2", "WO-2", "SE-1", "WO-1"], str(HUY_CT))
 kiem("… lý do ghi vào phiếu", "[Lý do huỷ] đếm sai" in PHIEU["PN-1"].ghi_chu)
+
+print("\n-- D261: lô đã trừ nợ lô chờ --")
+lam_sach()
+TON_AM[0] = False
+LO[("SEN-011026", "TP")] = 40
+_lc.TRA_TU = {("TP-SEN", "SEN-011026"): 60}
+_lc.HUY.clear()
+_, loi = thu(lambda: K.huy_phieu("PN-1", "đếm sai"))
+_lc.TRA_TU = {}
+kiem("lô còn 40 + 60 đã xuất trả nợ lô chờ (sẽ huỷ trước, hàng về lại) = đủ 100 → huỷ được", loi is None, loi or "")
+kiem("… huỷ phiếu trả nợ lô chờ của phiếu này ĐẦU TIÊN, rồi mới SE / WO",
+     _lc.HUY == [("SX Phieu Nhap TP", "PN-1")] and HUY_CT[:1] == ["TRA-NO-LO-CHO"] and len(HUY_CT) == 5, str(HUY_CT))
+lam_sach()
+LO[("SEN-011026", "TP")] = 40
+_lc.TRA_TU = {("TP-SEN", "SEN-011026"): 50}
+_, loi = thu(lambda: K.huy_phieu("PN-1", "đếm sai"))
+_lc.TRA_TU = {}
+kiem("… 40 + 50 = 90 < 100 (10 đã bán thật) → vẫn chặn, nói còn 90",
+     loi and "còn 90" in loi and PHIEU["PN-1"].docstatus == 1, loi or "")
+lam_sach()
+LO[("SEN-011026", "TP")] = 40
+_lc.TRA_TU = {("TP-SEN", "LO-KHAC"): 60}
+_, loi = thu(lambda: K.huy_phieu("PN-1", "đếm sai"))
+_lc.TRA_TU = {}
+kiem("… trả nợ từ LÔ KHÁC không tính cho lô này → chặn", loi and "còn 40" in loi, loi or "")
 
 print("\n-- huỷ & lập lại --")
 lam_sach()

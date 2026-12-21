@@ -2264,3 +2264,9 @@ b.sx-tx-kl-loi { background: none; }
 .sx-bg-tom b { color: var(--sx-text, #0f172a); }
 .sx-bg-nut { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .6rem; }
 .sx-bg-nut .sx-btn { text-decoration: none; }
+
+/* ── D261: thẻ Bán thiếu — lô chờ: dòng nợ nhiều chứng từ → nút trừ xuống dưới, kín bề ngang (điện thoại) ── */
+.sx-vh-row.sx-lc-no { flex-direction: column; align-items: stretch; }
+.sx-lc-no .sx-lc-tra { width: 100%; }
+.sx-lc-da { margin-top: var(--sx-s3); }
+.sx-lc-da > summary { cursor: pointer; }

@@ -444,6 +444,14 @@ def la_lo_ton_cu(batch):
     return bool(re.search(r"-TONCU(-\d+)?$", str(batch or "")))
 
 
+def la_lo_cho(batch):
+    """Lô chờ `{prefix}-CHO` (D261, sx.api.lo_cho): phần bán khi kho thiếu hàng, trừ vào lô nhập sau; trùng mã của
+    mặt hàng khác thì -2, -3. CỐ Ý không có HSD, tồn luôn về 0 — không ghi HSD, không đếm như lô thường."""
+    import re
+
+    return bool(re.search(r"-CHO(-\d+)?$", str(batch or "")))
+
+
 def lo_chua_dung(ma, item_code):
     """Batch `ma` của `item_code` và không còn giao dịch kho nào còn hiệu lực."""
     if frappe.db.get_value("Batch", ma, "item") != item_code:

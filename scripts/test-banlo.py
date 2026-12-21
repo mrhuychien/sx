@@ -46,6 +46,19 @@ ut = types.ModuleType("sx.utils")
 ut.get_settings = lambda: D(SETTING)
 ut.items_tp = lambda fields=None, **k: [D(name="TP-SEN"), D(name="TP-CU")]
 sys.modules["sx.utils"] = ut
+# D261: lô chờ — bản giả: SX Settings bật/tắt; HET = các (mã, kho) không còn lô bán được.
+HET, HOI_HET = set(), []
+lc = types.ModuleType("sx.api.lo_cho")
+lc.bat = lambda: True if SETTING.get("cho_ban_thieu") is None else bool(SETTING["cho_ban_thieu"])
+
+
+def _het(doc, r):
+    HOI_HET.append((r.item_code, r.warehouse))
+    return (r.item_code, r.warehouse) in HET
+
+
+lc.het_hang_ban = _het
+sys.modules["sx.api.lo_cho"] = lc
 sp = importlib.util.spec_from_file_location("sx.api.banhang", "sx/api/banhang.py")
 B = importlib.util.module_from_spec(sp)
 sp.loader.exec_module(B)
@@ -62,8 +75,8 @@ def kiem(ten, dk, ct=""):
 
 def hd(*dong, dt="Sales Invoice", update_stock=1, is_return=0):
     return D(doctype=dt, update_stock=update_stock, is_return=is_return,
-             items=[D(idx=i, item_name=x[0], **dict(zip(("item_code", "qty", "batch_no",
-                                                          "serial_and_batch_bundle"), x)))
+             items=[D(idx=i, item_name=x[0], warehouse=x[4] if len(x) > 4 else "TP - HGC",
+                      **dict(zip(("item_code", "qty", "batch_no", "serial_and_batch_bundle"), x[:4])))
                     for i, x in enumerate(dong, 1)])
 
 
@@ -94,6 +107,25 @@ SETTING["chan_ban_thieu_lo"] = 0
 kiem("tắt trong SX Settings → không chặn", thu(hd(("TP-SEN", 10, None, None))) is None)
 SETTING.clear()
 kiem("site chưa migrate (chưa có ô) → mặc định BẬT", thu(hd(("TP-SEN", 10, None, None))) is not None)
+
+print("\n-- D261: kho hết hàng → để trống lô, phần thiếu vào lô chờ --")
+SETTING.clear()
+HET.add(("TP-SEN", "TP - HGC"))
+HOI_HET.clear()
+kiem("kho không còn lô bán được: dòng chưa chọn lô KHÔNG bị chặn", thu(hd(("TP-SEN", 10, None, None))) is None)
+kiem("… hỏi đúng mã + kho của dòng", HOI_HET == [("TP-SEN", "TP - HGC")], HOI_HET)
+loi = thu(hd(("TP-SEN", 10, None, None, "CH Ba")))
+kiem("kho KHÁC còn hàng: vẫn chặn chọn lô", loi is not None and "Dòng 1" in loi, loi)
+HOI_HET.clear()
+kiem("dòng đã chọn lô: không hỏi kho", thu(hd(("TP-SEN", 10, "SEN-HSD080727", None))) is None and HOI_HET == [])
+SETTING["cho_ban_thieu"] = 0
+kiem("tắt 'Bán thiếu hàng: ghi vào lô chờ' → kho hết hàng vẫn chặn như cũ",
+     thu(hd(("TP-SEN", 10, None, None))) is not None)
+SETTING.clear()
+HOI_HET.clear()
+kiem("dòng không có kho: chặn chọn lô, không hỏi kho", thu(hd(("TP-SEN", 10, None, None, None))) is not None
+     and HOI_HET == [])
+HET.clear()
 hk = open("sx/hooks.py", encoding="utf-8").read()
 import re  # noqa: E402
 

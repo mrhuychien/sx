@@ -318,6 +318,7 @@ class SXPhieuNhapTP(Document):
 
         settings = get_settings()
         chung_tu = []
+        vao_lo = []                       # D261: (mã, lô, số nhận) — trả nợ lô chờ sau khi nhập xong
         for r in self.dong:
             nhan = flt(r.so_dem)
             if nhan <= 0:
@@ -330,6 +331,7 @@ class SXPhieuNhapTP(Document):
             # HSD luôn có ở đây: kiem_hsd (before_submit) đã điền / chặn.
             batch = tao_batch(r.item, ma_lo_hsd(r.item, r.hsd),
                               nsx=nsx_tu_hsd(r.item, r.hsd) or self.ngay, hsd=r.hsd)
+            vao_lo.append((r.item, batch, nhan))
 
             if not bom:
                 gia = _gia_von_tam(r.item, self.kho_dich)
@@ -357,6 +359,11 @@ class SXPhieuNhapTP(Document):
 
         self.db_set("ds_se", json.dumps(chung_tu), update_modified=False)
 
+        # D261: hàng đã giao trước khi kho có (lô chờ) → trừ vào lô vừa nhập, nợ cũ trước. Lỗi thì chỉ báo, phiếu
+        # nhập vẫn duyệt (nợ còn mở — trừ tay ở thẻ "Bán thiếu — lô chờ").
+        from sx.api.lo_cho import tra_sau_nhap
+        tra_sau_nhap(self, vao_lo)
+
         # D101: kho nhận vượt số chấm → nợ vào hộp, cùng một lần duyệt.
         vuot = self.flags.get("vuot_cham")
         if vuot:
@@ -369,6 +376,12 @@ class SXPhieuNhapTP(Document):
         from sx.api.mfg import cancel_doc
 
         log = []
+        # D261: phiếu xuất trả nợ lô chờ lấy từ lô của phiếu này huỷ TRƯỚC (lô nhận lại hàng, nợ mở lại) — không thì
+        # huỷ phiếu nhập rút hàng lô đã xuất trả.
+        from sx.api.lo_cho import huy_tra_tu
+        n = huy_tra_tu(self.doctype, self.name)
+        if n:
+            log.append(f"Huỷ {n} phiếu trả nợ lô chờ")
         # D97: nợ BOM của phiếu này. Nợ đã HẠCH TOÁN BÙ thì huỷ luôn phiếu trừ
         # nguyên liệu bù — huỷ thành phẩm mà để nguyên liệu vẫn bị trừ là kho mất
         # bột oan. Mỗi dòng nợ có phiếu bù RIÊNG nên huỷ ở đây không đụng tới nợ

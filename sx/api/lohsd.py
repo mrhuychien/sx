@@ -21,6 +21,8 @@ trong một lần bấm (không giới hạn 500 dòng của danh sách), ghi r�
   · lô "tồn cũ" `…-TONCU` (D191) — CỐ Ý không có HSD: hàng chưa rõ HSD ở cửa hàng / xưởng, và lô còn được dùng lại
     để nhận hàng chưa rõ HSD về sau (lo_cu.py). Ghi một HSD lên lô đó thì tới ngày ấy ERPNext coi cả lô là hết hạn —
     cửa hàng không bán được. Vì thế lô tồn cũ cũng không nằm trong danh sách của thẻ và `dat_hsd` từ chối nó.
+  · lô chờ `…-CHO` (D261, lo_cho.py) — cũng CỐ Ý không HSD (phần bán khi kho thiếu, tồn luôn về 0): không nằm trong
+    danh sách, `don` bỏ qua, `dat_hsd` từ chối.
 "Hết hàng" tính theo SỔ KHO (ton_cac_lo — từng kho), không tin riêng ô batch_qty của lô: hai số lệch nhau thì coi
 như còn hàng, không đụng.
 """
@@ -32,7 +34,7 @@ from frappe import _
 from frappe.utils import cint, flt, getdate, nowdate
 
 from sx.config.roles import guard_card
-from sx.utils import hsd_tu_nsx, items_tp, la_lo_ton_cu, nap_cong_bo, ton_cac_lo
+from sx.utils import hsd_tu_nsx, items_tp, la_lo_cho, la_lo_ton_cu, nap_cong_bo, ton_cac_lo
 
 CARD = "lohsd"
 TOI_DA = 500
@@ -47,7 +49,7 @@ def _lo_trong(tp, ca_het_hang=False):
     if not ca_het_hang:
         loc["batch_qty"] = (">", 0)
     ds = frappe.get_all("Batch", filters=loc, fields=COT_LO, order_by="creation asc", limit=TOI_DA)
-    return [b for b in ds if not la_lo_ton_cu(b.name)]       # lô tồn cũ: xem docstring
+    return [b for b in ds if not la_lo_ton_cu(b.name) and not la_lo_cho(b.name)]   # tồn cũ / lô chờ: docstring
 
 
 def _nsx(b):
@@ -79,7 +81,8 @@ def danh_sach(ca_het_hang=0):
     return {
         "rows": rows,
         "con_ton": sum(1 for r in rows if r["ton"] > 0),
-        "het_hang": sum(1 for b in trong if flt(b.batch_qty) <= 0 and not la_lo_ton_cu(b.name)),
+        "het_hang": sum(1 for b in trong if flt(b.batch_qty) <= 0 and not la_lo_ton_cu(b.name)
+                        and not la_lo_cho(b.name)),
         "ton_cu": sum(1 for b in trong if flt(b.batch_qty) > 0 and la_lo_ton_cu(b.name)),
     }
 
@@ -107,6 +110,10 @@ def dat_hsd(rows):
         if la_lo_ton_cu(b):
             loi.append(_("{0}: {1} là lô tồn cũ (hàng chưa rõ HSD, nhiều HSD lẫn nhau) — không ghi một HSD cho "
                          "cả lô.").format(ten, b))
+            continue
+        if la_lo_cho(b):
+            loi.append(_("{0}: {1} là lô chờ (bán khi kho thiếu hàng, trừ vào lô nhập sau) — cố ý không có HSD.")
+                       .format(ten, b))
             continue
         if info.expiry_date:
             loi.append(_("{0}: lô đã có HSD {1} — không ghi đè.").format(
@@ -146,6 +153,8 @@ def _phan_loai():
         if abs(flt(so)) > EPS:
             theo_lo.setdefault(lo, []).append({"kho": kho, "so": flt(so, 3)})
     for b in ds:
+        if la_lo_cho(b.name):
+            continue                      # lô chờ (D261): cố ý không HSD, tồn luôn về 0 — không phải lô cũ
         kho = sorted(theo_lo.get(b.name, []), key=lambda x: x["kho"] or "")
         nsx = _nsx(b)
         dong = {"batch": b.name, "item": b.item, "ten": b.item_name or b.item, "dvt": b.stock_uom or "",

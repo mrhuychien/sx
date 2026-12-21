@@ -697,6 +697,28 @@ tx = open("sx/public/sx/cards/truyxuat.js", encoding="utf-8").read()
 kiem("thẻ: dòng xuất khác do kiểm kê ghi \"Kiểm kê …\"; lô TP có xuôi ghi \"chuyển sang lô theo HSD\"",
      "x.kiem_ke ? `Kiểm kê ${x.kiem_ke}" in tx and "lô theo HSD (kiểm kê)" in tx)
 
+print("\n-- D261: xuất trả nợ lô chờ tính là bán cho khách của chứng từ giao trước --")
+_lc = types.ModuleType("sx.api.lo_cho")
+_lc.HOI = []
+_lc.ban_cua_tra = lambda rm: (_lc.HOI.append(rm), ("Sales Invoice", "SI-THIEU"))[1]
+sys.modules["sx.api.lo_cho"] = _lc
+DOC[("Stock Entry", "SE-TRA")] = D(purpose="Material Issue", remarks="sx-lo-cho:tra|SE-NT|SX Phieu Nhap TP|PN-9\nTrả nợ")
+DOC[("Stock Entry", "SE-HUY2")] = D(purpose="Material Issue", remarks="Huỷ hàng vỡ")
+DOC[("Sales Invoice", "SI-THIEU")] = D(customer="KH-HA", customer_name="Đại lý Hà")
+sc = [{"loai": "Stock Entry", "chung_tu": "SE-NHAP", "ngay": "21/12/2026", "kho": "TP", "so": 100.0},
+      {"loai": "Stock Entry", "chung_tu": "SE-TRA", "ngay": "21/12/2026", "kho": "TP", "so": -30.0},
+      {"loai": "Stock Entry", "chung_tu": "SE-HUY2", "ngay": "21/12/2026", "kho": "TP", "so": -2.0}]
+b = T._ban(sc)
+x = tim(b["ban"], qua_lo_cho="SE-TRA")
+kiem("phiếu xuất trả nợ lô chờ → vào BÁN: đúng hoá đơn giao trước, đúng khách, số 30, không phải trả lại",
+     x and x["loai"] == "Sales Invoice" and x["chung_tu"] == "SI-THIEU" and x["khach"] == "KH-HA"
+     and x["ten_khach"] == "Đại lý Hà" and x["so"] == 30 and x["tra_lai"] is False, b["ban"])
+kiem("… không nằm ở xuất khác; phiếu xuất thường vẫn ở xuất khác",
+     [y["chung_tu"] for y in b["khac"]] == ["SE-HUY2"], b["khac"])
+kiem("… đã bán 30, tồn 68, nhập 100", b["da_ban"] == 30 and b["ton"] == [{"kho": "TP", "so": 68}] and b["nhap"] == 100, b)
+kiem("… chỉ hỏi lô chờ cho phiếu có dấu trả nợ (phiếu thường không đụng)", len(_lc.HOI) == 1, _lc.HOI)
+kiem("thẻ: dòng bán qua lô chờ ghi rõ", "x.qua_lo_cho" in tx and "lô chờ" in tx.split("x.qua_lo_cho", 1)[1][:200], "")
+
 print()
 if hong:
     print(f"TRUYXUAT-HỎNG ({hong})")

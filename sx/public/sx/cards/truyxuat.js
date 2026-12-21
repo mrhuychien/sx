@@ -503,7 +503,8 @@ function diDau(b, dvt) {
   const ban = b.ban.length
     ? b.ban.map((x) => `<div class="sx-vh-row"><div class="sx-vh-who">
         <div class="sx-vh-name">${esc(x.ten_khach || '?')}${x.tra_lai ? ' <i>(trả lại)</i>' : ''}</div>
-        <div class="sx-vh-meta">${esc(x.chung_tu)} · ${esc(ngayNgan(x.ngay))}</div></div>
+        <div class="sx-vh-meta">${esc(x.chung_tu)} · ${esc(ngayNgan(x.ngay))}${x.qua_lo_cho
+    ? ` · giao trước khi kho có hàng, trừ lô chờ (${esc(x.qua_lo_cho)})` : ''}</div></div>
         <span class="sx-nv-qty">${x.tra_lai ? '↩ ' : ''}${esc(so(Math.abs(x.so), dvt))}</span></div>`).join('')
     : '<div class="sx-muted">Chưa bán (chưa có phiếu giao / hoá đơn bán nào ghi lô này).</div>';
   const khac = b.khac.map((x) => `<div class="sx-vh-row"><div class="sx-vh-who">

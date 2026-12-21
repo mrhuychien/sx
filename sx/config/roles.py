@@ -199,7 +199,8 @@ VIEW_CARDS = {
     # lichchot (D117): chốt ngày bằng lịch tháng — bấm ngày, xem nhanh, chốt luôn.
     # Thay thẻ chotngay (vẫn giữ file: lịch dùng lại phần nút chốt của nó).
     # huylui (D260): huỷ hoá đơn bị phiếu kiểm kê khoá — gập sẵn, cột phải (tra cứu / việc thỉnh thoảng).
-    "quanly": ["qcnhac", "nobom", "nogia", "novaohop", "lohsd", "kiemke", "lichchot", "truyxuat",
+    # locho (D261): bán thiếu hàng — nợ lô chờ đang mở; gập sẵn, cột trái cạnh các sổ nợ (việc phải theo dõi).
+    "quanly": ["qcnhac", "nobom", "nogia", "novaohop", "locho", "lohsd", "kiemke", "lichchot", "truyxuat",
                "phieuluong", "banggia", "huylui", "luutrinhbtp", "nguoidung"],
 }
 
@@ -236,6 +237,8 @@ CARD_ROLES = {
     "kiemke": [THU_KHO, QUAN_LY],
     # D260: huỷ hoá đơn bị phiếu kiểm kê ghi sau khoá — huỷ / lập lại phiếu kiểm kê, phiếu nhập tạm: chỉ quản lý.
     "huylui": [QUAN_LY],
+    # D261: nợ lô chờ (bán khi kho thiếu hàng) — xem + trừ tay vào lô đang có: chỉ quản lý.
+    "locho": [QUAN_LY],
     # Sổ nợ đơn giá (D99): áp giá là SỬA LƯƠNG của người khác — chỉ quản lý.
     "nogia": [QUAN_LY],
     # Sổ nợ vào hộp (D101): QC vào hộp XEM (để chấm bù), quản lý thêm quyền BỎ QUA

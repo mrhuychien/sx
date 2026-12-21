@@ -207,6 +207,14 @@ U.items_tp = lambda fields=None, **k: [Doc(x) for x in ITEM.values() if x["name"
 U.get_bom_active = lambda i: "BOM-" + i
 M = nap("sx.api.mfg", "sx/api/mfg.py")
 M.dam_bao_quan_ly_lo = lambda item: True
+# D261: lô chờ — phiếu nhập kho TP duyệt gọi trả nợ, huỷ gọi huỷ phiếu trả (ghi lại để kiểm)
+_lc = types.ModuleType("sx.api.lo_cho")
+_lc.TRA, _lc.HUY = [], []
+_lc.tra_sau_nhap = lambda p, ds: _lc.TRA.append((p.name, list(ds))) or []
+_lc.huy_tra_tu = lambda dt, ten: _lc.HUY.append((dt, ten)) and 0
+_lc.TRA_TU = {}
+_lc.so_tra_tu = lambda dt, ten: dict(_lc.TRA_TU)
+sys.modules["sx.api.lo_cho"] = _lc
 K = nap("sx.api.khotp", "sx/api/khotp.py")
 P = nap("sx.sx.doctype.sx_phieu_nhap_tp.sx_phieu_nhap_tp",
         "sx/sx/doctype/sx_phieu_nhap_tp/sx_phieu_nhap_tp.py")
@@ -474,6 +482,8 @@ lo("SEN-TONCU", "TP-SEN", sl=30, tao="2026-10-14 15:00:00")            # lô t�
 lo("CU-TONCU-2", "TP-CU", sl=0, tao="2026-10-14 15:00:00")             # lô tồn cũ đã hết
 lo("SEN-HSD010727", "TP-SEN", sl=0, nsx="2026-10-01", hsd="2027-07-01")
 lo("KHAC-010626", "TP-KHAC")                                           # không phải thành phẩm (items_tp bỏ)
+lo("SEN-CHO", "TP-SEN", sl=0, tao="2026-10-15 09:00:00")              # D261 lô chờ (luôn về 0)
+lo("CU-CHO-2", "TP-CU", sl=0, tao="2026-10-15 09:00:00")               # D261 lô chờ, đuôi -2
 BATCH["BOT-1"] = {"name": "BOT-1", "item": "BOT", "expiry_date": None, "batch_qty": 0, "creation": "2026-06-01"}
 TON.update({("SEN-100726", "TP"): 0.0, ("SEN-200826", "TP"): 12.0, ("SEN-250826", "CH Tuệ Tĩnh"): 3.0,
             ("SEN-270826", "TP"): 4.0, ("SEN-270826", "Xưởng"): -4.0, ("SEN-TONCU", "CH Tuệ Tĩnh"): 30.0})
@@ -488,11 +498,20 @@ kiem("GHI HSD lên lô tồn cũ: từ chối, nói rõ vì sao — tới ngày 
      kq["xong"] == 0 and len(kq["loi"]) == 2 and "lô tồn cũ" in kq["loi"][0]
      and BATCH["SEN-TONCU"]["expiry_date"] is None and BATCH["CU-TONCU-2"]["expiry_date"] is None, kq)
 
+kiem("D261: lô chờ (…-CHO, …-CHO-2) nhận ra đúng; lô thường / tên chứa CHO ở giữa thì không",
+     [U.la_lo_cho(x) for x in ("SEN-CHO", "SEN-CHO-2", "SEN-CHOX", "CHO-010626", "SEN-HSD010727", None)]
+     == [True, True, False, False, False, False])
+kiem("… lô chờ KHÔNG nằm trong danh sách thẻ, không tính vào số lô đã hết hàng",
+     not [r for r in L.danh_sach(ca_het_hang=1)["rows"] if "CHO" in r["batch"]], "")
+kq = L.dat_hsd(json.dumps([{"batch": "SEN-CHO", "hsd": "2027-07-14"}]))
+kiem("… GHI HSD lên lô chờ: từ chối, nói rõ là lô chờ", kq["xong"] == 0 and "lô chờ" in kq["loi"][0]
+     and BATCH["SEN-CHO"]["expiry_date"] is None, kq)
+
 print("\n-- D258: dọn lô đã hết hàng — xem trước --")
 anh = json.dumps(BATCH, sort_keys=True, default=str)
 x = L.don_xem()
 ten = {k: [r["batch"] for r in v] for k, v in x.items()}
-kiem("chia đúng 5 nhóm; lô đã có HSD, lô không phải thành phẩm không nằm nhóm nào",
+kiem("chia đúng 5 nhóm; lô đã có HSD, lô không phải thành phẩm, lô chờ (D261) không nằm nhóm nào",
      ten == {"ghi": ["SEN-010626", "SEN-100726"], "tay": ["CU-010626"],
              "con": ["SEN-200826", "SEN-250826", "SEN-260826"], "am": ["SEN-270826"],
              "ton_cu": ["SEN-TONCU", "CU-TONCU-2"]}, ten)
@@ -534,7 +553,7 @@ kiem("… báo lại số lô còn nằm ở từng nhóm chưa dọn được",
 kiem("không đụng: lô còn hàng, lô âm, mã chưa khai hạn dùng, lô tồn cũ, lô đã có HSD, lô không phải thành phẩm",
      all(BATCH[b]["expiry_date"] is None and not BATCH[b].get("description") for b in (
          "SEN-200826", "SEN-250826", "SEN-260826", "SEN-270826", "CU-010626", "SEN-TONCU", "CU-TONCU-2",
-         "KHAC-010626", "BOT-1")) and BATCH["SEN-HSD010727"]["expiry_date"] == "2027-07-01")
+         "KHAC-010626", "BOT-1", "SEN-CHO", "CU-CHO-2")) and BATCH["SEN-HSD010727"]["expiry_date"] == "2027-07-01")
 del TON[("SEN-010626", "TP")]
 kq = L.don()
 kiem("hàng ra hết rồi dọn lại: lô đó được ghi, ghi chú nói tính từ NGÀY NHẬP (lô không có NSX)",

@@ -331,6 +331,71 @@ bớt thì không huỷ, báo rõ mã, lô, còn bao nhiêu — phải huỷ ch�
 trong ngày ra **đúng mã lô cũ** (lô của phiếu đã huỷ không còn hàng thì được dùng lại),
 không thành `…-2`.
 
+## Bán thiếu hàng → "lô chờ", trừ vào lô nhập kho sau (D261)
+
+- **Hỏi**: "Khi 1 mã hàng kho thiếu hàng thì cho phép xuất âm, số lượng sẽ trừ vào lô nhập sau này được ko" — chọn
+  **cách B**: không cần biết HSD của phần thiếu, phần đó trừ vào lô nhập sau.
+- **Vì sao không cho lô âm thật** (đọc mã ERPNext v16): huỷ BẤT KỲ chứng từ nào chạm một lô đang âm đều bị chặn —
+  `SerialBatchBundle.delink → validate_serial_and_batch_inventory → validate_batch_inventory` ném *"Batch No … has
+  negative stock"* bất kể cờ *Allow Negative Stock for Batch* (đúng câu lỗi của ca D259). Cờ *Allow Negative Stock* của
+  mã thì giá vốn chạy theo số âm. Nên ở đây **sổ kho không bao giờ âm**.
+- **Dùng**: không phải làm gì thêm. Lập hoá đơn bán trừ kho / phiếu giao như thường:
+  1. Dòng thành phẩm có lô mà các lô bán được cộng lại **không đủ** → lúc Submit máy lấy hết phần đang có (như D222), phần
+     **thiếu** ghi vào lô chờ `{prefix}-CHO` của mã: một phiếu **nhập tạm** (Material Receipt) đúng phần thiếu vào lô
+     chờ, ghi sổ sớm hơn chứng từ 1 giây; dòng bán mang một gói lô gồm các lô thật + lô chờ. Lô chờ luôn về 0.
+  2. Kho **hết sạch** lô bán được: dòng **để trống lô** cũng gửi được (chốt chọn lô W06 chỉ cho để trống lúc này) — cả
+     dòng vào lô chờ. Kho còn hàng thì vẫn phải chọn lô theo thùng như cũ.
+  3. Gửi xong báo cam **"Bán thiếu — lô chờ"**: dòng nào, lô nào, bao nhiêu vào lô chờ, số phiếu nhập tạm.
+  4. **Duyệt phiếu nhập kho thành phẩm** của mã → máy tự **trừ vào lô vừa nhập** cho các phần thiếu còn nợ ở cùng kho,
+     nợ cũ trước: mỗi phần một phiếu **xuất trả nợ** (Material Issue) từ lô mới, ghi sổ lúc duyệt, báo xanh. Lỗi khi trừ
+     thì chỉ báo cam — phiếu nhập vẫn duyệt, nợ còn mở.
+  5. Hàng về bằng đường khác (chuyển kho, nhập mua, trừ tự động bị lỗi): portal `/sx` → **Quản lý** → thẻ **"Bán thiếu
+     — lô chờ"** (cột trái, gập sẵn; dòng gập nhắc số mã nợ / số mã trừ được ngay / nợ cũ nhất) → **TRỪ VÀO LÔ ĐANG
+     CÓ** → xem trước (lô mới nhất trước) → xác nhận hai lần.
+- **Luật**:
+  - Chỉ hoá đơn bán **trừ kho** và phiếu giao; **không** phiếu POS (thu ngân thấy hết hàng ngay), không phiếu trả hàng,
+    không hoá đơn gộp từ POS. Chỉ mã thành phẩm có quản lý lô, không mã đang tạm tắt lô (D198).
+  - Lô đang **thu hồi / chưa duyệt xuất xưởng** không lấp chỗ thiếu — thiếu vào lô chờ (lô người lập CHỌN thì vẫn lấy
+    trước, chốt thu hồi chặn đúng lý do như D222). Số sót trên lô chờ không tính là hàng bán được.
+  - Huỷ hoá đơn / phiếu giao → huỷ các phiếu xuất trả nợ của nó (lô mới nhận lại hàng) rồi phiếu nhập tạm — hook
+    `on_cancel` đứng trước `lo_cu.bat_lai_lo`. Huỷ phiếu nhập kho TP → huỷ các phiếu xuất trả lấy từ nó **trước** (nợ
+    mở lại), và bước kiểm "hàng còn trong kho" (D104) cộng phần đó vào số còn.
+  - Liên kết nằm ở **dòng đầu ô Ghi chú** của Stock Entry: `sx-lo-cho:nhap|<loại>|<số>|<dòng>` và
+    `sx-lo-cho:tra|<phiếu nhập tạm>|<nguồn>|<số nguồn>` (trừ tay: `tay|<người bấm>`). Nợ = nhập tạm − đã xuất trả,
+    tính lại mỗi lần đọc — không thêm DocType / Custom Field.
+  - Truy xuất: phiếu xuất trả nợ tính là **bán cho khách của chứng từ giao trước** (thẻ ghi "giao trước khi kho có
+    hàng, trừ lô chờ"). Lô chờ cố ý **không HSD**: không nằm ở thẻ Lô cũ chưa có HSD, dọn lô bỏ qua, ghi HSD bị từ chối.
+  - Tắt: SX Settings → **"Bán thiếu hàng: ghi vào lô chờ, trừ vào lô nhập sau"** (mặc định bật) — tắt thì như cũ
+    (ERPNext báo lô âm); nợ cũ vẫn trừ được ở thẻ.
+  - Quyền: thẻ `locho` chỉ vai **Quản lý**; `danh_sach / xem_tra / tra` đều `guard_card("locho")` ở dòng đầu; `tra` chỉ
+    nhận POST, cả hoặc không (savepoint), máy chủ tính lại lúc bấm, bắt buộc có mã + kho.
+- **Không làm**: không cho lô âm thật; không tự đoán HSD cho phần đã giao; không trừ nợ từ kho khác kho đã bán (chuyển
+  hàng về đúng kho rồi trừ); phiếu POS không dùng lô chờ.
+- **Giới hạn**:
+  - **Phiếu nhập kho TP phải ghi ĐỦ số đã làm, gồm cả số hộp đã giao trước** — phần đã giao được trừ khỏi lô mới; ghi
+    thiếu phần đó thì kho bị trừ hai lần.
+  - Chỉ phiếu nhập kho TP tự trừ; nhập bằng đường khác thì bấm ở thẻ.
+  - Giá vốn: phần thiếu xuất theo giá vốn đang có lúc bán (chưa có thì 0); lúc trừ vào lô mới, chênh giá giữa hai lần
+    nằm ở tài khoản điều chỉnh kho của phiếu nhập tạm / xuất trả.
+  - **Trả hàng** của dòng đã bán từ lô chờ: hàng về lô chờ (ERPNext trả theo gói lô cũ) nhưng nợ vẫn còn — xử lý tay
+    (chuyển hàng trả sang lô đúng HSD, rồi trừ nợ) để không trừ hai lần.
+  - Truy xuất xuôi gần đúng: lô nào trả nợ cho khách nào là theo lúc trừ (lô mới nhất trước), không phải thùng thật.
+- **Mã**: `sx/api/lo_cho.py` (mới), `sx/api/pos_lo.py` (`chia_thieu`, `chia_lo`, `_cho`, `bao_chia`),
+  `sx/api/banhang.py` (`kiem_lo_ban`), `sx_phieu_nhap_tp.py` (`on_submit` / `on_cancel`), `sx/api/khotp.py`
+  (`_kiem_hang_con_trong_kho`), `sx/api/truyxuat.py` (`_ban`, `_se_cua`), `sx/api/lohsd.py`, `sx/utils.py`
+  (`la_lo_cho`), `sx/hooks.py`, `sx_settings.json` (`cho_ban_thieu`), `sx/config/roles.py` (`locho`),
+  `sx/public/sx/cards/locho.js`, `shell.js`, `views/quanly.js`, `cards/truyxuat.js`, `shell.css`. Build **sx-182**.
+- **Test**: `test-locho.py` (**64**, lo_cho.py thật trên kho giả — xuất quá lô / huỷ làm lô âm thì lỗi như ERPNext:
+  dấu Ghi chú, lô chờ không HSD + đuôi -2, nhập tạm sớm 1 giây, nợ FIFO, không trừ quá lô / quá nợ, kho khác không
+  đụng, lỗi giữa chừng quay lui cả phần trừ mà không chặn phiếu nhập, huỷ bán / huỷ phiếu nhập đúng phiếu (SI-1 không
+  đụng SI-12), 3 method web chặn người không có quyền khi CÓ nợ trừ được thật, xem trước không ghi, trừ tay tính lại
+  lúc bấm) + `test-locho.mjs` (**33**, Chromium 360px: xem trước không trừ, hai bước xác nhận, lỗi đã quay lui không báo "đã trừ", trừ xong vẽ lại, nút tắt khi kho chưa có lô, chữ HTML để nguyên) + thêm ở `test-poslo.py` (91), `test-banlo.py`, `test-hsd.py`,
+  `test-huyphieu.py`, `test-truyxuat.py`, `test-lohsd.py`, `test-kiemke.py`. **Thử phá: 114/114 kiểu phá đều làm test đỏ.**
+- **Chưa thử trên bench thật**: lọc `remarks like 'sx-lo-cho:…%'` trên Stock Entry; gói lô gồm lô chờ vừa nhập tạm
+  trong cùng lần Submit; ERPNext *Role Allowed to Create/Edit Back-dated Transactions* với phiếu nhập tạm ghi lùi 1 giây
+  (nếu đặt vai mà người bán không có → báo lỗi, không gửi được).
+- **Deploy**: `git pull` → `bench --site <site> migrate` (ô mới ở SX Settings) → `bench restart` → tải lại trang.
+
 ## Nút web cho việc huỷ hoá đơn bị kiểm kê khoá — thẻ trên màn Quản lý (D260)
 
 - **Hỏi**: "làm thành nút trên web cho dễ dùng" — lệnh bench hai bước của D259 làm thành nút bấm.

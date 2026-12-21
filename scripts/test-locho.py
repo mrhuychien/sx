@@ -1,0 +1,682 @@
+"""D261 — bán thiếu hàng → lô chờ, trừ vào lô nhập sau (sx/api/lo_cho.py THẬT).
+
+Phía ERPNext giả đúng phần module gọi tới: Stock Entry (insert / submit / cancel ghi và gỡ sổ kho theo lô; xuất quá số
+lô đang có → lỗi như ERPNext; huỷ phiếu nhập mà lô đã xuất mất → lỗi lô âm), get_available_batches (số còn từng lô, HSD
+gần trước), số tồn từng lô (ton_cac_lo), tạo lô (tao_batch — mã có hạn dùng thì ERPNext tự điền HSD), savepoint /
+rollback, quyền thẻ (guard_card).
+
+Chạy: python3 scripts/test-locho.py   (verify.sh gọi sẵn)
+"""
+
+import copy
+import importlib.util
+import json
+import os
+import sys
+import types
+from collections import OrderedDict
+from datetime import date, datetime, timedelta
+
+os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+hong = 0
+
+
+def kiem(ten, dk, ct=""):
+    global hong
+    if not dk:
+        hong += 1
+    print(f"  {'ok  ' if dk else 'HỎNG'} {ten}{(' — ' + str(ct)) if (ct and not dk) else ''}")
+
+
+class _dict(dict):
+    def __getattr__(self, k):
+        if k.startswith("__"):
+            raise AttributeError(k)
+        return self.get(k)
+
+    def __setattr__(self, k, v):
+        self[k] = v
+
+
+class Loi(Exception):
+    pass
+
+
+class PermissionError_(Exception):
+    pass
+
+
+def flt(v, p=None):
+    v = float(v or 0)
+    return round(v, p) if p is not None else v
+
+
+def get_datetime(x):
+    return x if isinstance(x, datetime) else datetime.fromisoformat(str(x))
+
+
+def getdate(x):
+    return x if isinstance(x, date) and not isinstance(x, datetime) else get_datetime(str(x)[:10]).date()
+
+
+# ═══════════════════════════════════════════════════════════════════ kho giả ══
+S = _dict()
+
+
+def lam_moi():
+    S.se = OrderedDict()          # tên → phiếu
+    S.so = []                     # sổ kho: {se, item, kho, lo, qty}
+    S.goc = {}                    # (item, kho, lo) → tồn sẵn có (không do phiếu nào ở đây)
+    S.lo = {}                     # lô → {item, expiry_date, description}
+    S.n = 0
+    S.tao = 0
+    S.diem = {}                   # savepoint → bản chụp
+    S.loi_submit = None           # hàm (phiếu) → True thì submit văng lỗi (thử quay lui)
+    S.gia = {"TP-SEN": 12000}
+    S.khoa = set()
+    S.msg = []
+    S.quyen = {"locho"}
+    S.guard = []
+    S.cai_dat = _dict(cho_ban_thieu=1)
+    S.khach = {("Sales Invoice", "SI-1"): "Đại lý Hà", ("Sales Invoice", "SI-2"): "Siêu thị B",
+               ("Delivery Note", "DN-1"): "Cửa hàng C"}
+    S.prefix = {"TP-SEN": "SEN", "TP-CU": "CU"}
+    S.hsd_tu_dong = {"TP-SEN": "2027-06-01"}       # mã có hạn dùng: ERPNext tự điền HSD khi tạo lô
+    S.nay = datetime(2026, 12, 21, 9, 30, 0)
+    S.hoi = {}
+
+
+def ton(item, kho, lo):
+    return flt(S.goc.get((item, kho, lo))) + sum(x["qty"] for x in S.so
+                                                 if (x["item"], x["kho"], x["lo"]) == (item, kho, lo))
+
+
+def chup():
+    return copy.deepcopy({k: S[k] for k in ("se", "so", "goc", "lo", "n", "tao")})
+
+
+class SE(_dict):
+    def append(self, k, v):
+        self.setdefault(k, []).append(_dict(v))
+
+    def insert(self):
+        S.n += 1
+        S.tao += 1
+        self.name = f"MAT-STE-{S.n:03d}"
+        self.docstatus = 0
+        self.creation = S.tao
+        if not self.get("set_posting_time"):
+            self.posting_date, self.posting_time = S.nay.date().isoformat(), S.nay.strftime("%H:%M:%S")
+        for r in self["items"]:
+            r.transfer_qty = flt(r.qty)
+            r.parent = self.name
+        S.se[self.name] = self
+        return self
+
+    def submit(self):
+        if S.loi_submit and S.loi_submit(self):
+            raise Loi("Valuation Rate for the Item is required")
+        for r in self["items"]:
+            if r.get("s_warehouse"):
+                if ton(r.item_code, r.s_warehouse, r.batch_no) + 1e-9 < flt(r.qty):
+                    raise Loi(f"Batch No {r.batch_no} has negative stock")
+                S.so.append({"se": self.name, "item": r.item_code, "kho": r.s_warehouse, "lo": r.batch_no,
+                             "qty": -flt(r.qty)})
+            if r.get("t_warehouse"):
+                S.so.append({"se": self.name, "item": r.item_code, "kho": r.t_warehouse, "lo": r.batch_no,
+                             "qty": flt(r.qty)})
+        self.docstatus = 1
+
+    def cancel(self):
+        assert self.docstatus == 1, (self.name, self.docstatus)
+        bo = [x for x in S.so if x["se"] == self.name]
+        S.so = [x for x in S.so if x["se"] != self.name]
+        for x in bo:
+            if ton(x["item"], x["kho"], x["lo"]) < -1e-9:
+                S.so.extend(bo)
+                raise Loi(f"Batch No {x['lo']} has negative stock")
+        self.docstatus = 2
+
+
+def _khop(h, f):
+    for k, v in (f or {}).items():
+        x = h.get(k)
+        if isinstance(v, tuple):
+            op, w = v
+            if op == "like":
+                if not str(x or "").startswith(w.rstrip("%")):
+                    return False
+            elif op == "in":
+                if x not in w:
+                    return False
+            else:
+                raise AssertionError(op)
+        elif x != v:
+            return False
+    return True
+
+
+def _sap(ds, order_by):
+    for phan in reversed([p.strip() for p in (order_by or "").split(",") if p.strip()]):
+        f, *tt = phan.split()
+        ds.sort(key=lambda h: str(h.get(f)) if f != "creation" else h.get(f), reverse=bool(tt and tt[0] == "desc"))
+    return ds
+
+
+def get_all(dt, filters=None, fields=None, order_by=None, limit=None, limit_page_length=None, pluck=None):
+    S.hoi[dt] = S.hoi.get(dt, 0) + 1
+    if dt == "Stock Entry":           # như Frappe: ô ngày trả về kiểu date
+        ds = [_dict(h, posting_date=getdate(h.posting_date)) for h in S.se.values() if _khop(h, filters)]
+    elif dt == "Stock Entry Detail":
+        ds = [r for h in S.se.values() for r in h["items"] if _khop(r, filters)]
+    elif dt == "Batch":
+        ds = [_dict(name=k, **v) for k, v in S.lo.items() if _khop(_dict(name=k, **v), filters)]
+    elif dt == "Item":
+        ds = [_dict(name=k, item_name=f"Bánh {k}", stock_uom="Hộp") for k in ("TP-SEN", "TP-CU")
+              if _khop({"name": k}, filters)]
+    else:
+        raise AssertionError(dt)
+    ds = _sap(list(ds), order_by)
+    if limit:
+        ds = ds[:limit]
+    return [_dict({f: h.get(f) for f in fields}) if fields else _dict(h) for h in ds]
+
+
+def get_value(dt, ten, f, as_dict=False):
+    if dt == "Stock Entry":
+        h = S.se.get(ten)
+        return h.get(f) if h else None
+    if dt == "Batch":
+        return (S.lo.get(ten) or {}).get(f)
+    if dt in ("Sales Invoice", "Delivery Note"):
+        assert f == "customer_name", f
+        return S.khach.get((dt, ten))
+    raise AssertionError((dt, f))
+
+
+def set_value(dt, ten, v, w=None, update_modified=True):
+    assert dt == "Batch"
+    S.lo[ten].update(v if isinstance(v, dict) else {v: w})
+
+
+def savepoint(ten):
+    S.diem[ten] = chup()
+
+
+def rollback(save_point=None):
+    assert save_point in S.diem, save_point
+    S.update(copy.deepcopy(S.diem[save_point]))
+
+
+def new_doc(dt):
+    assert dt == "Stock Entry"
+    return SE(items=[], flags=_dict())
+
+
+def get_doc(dt, ten):
+    assert dt == "Stock Entry"
+    return S.se[ten]
+
+
+def throw(msg, exc=None):
+    raise (exc or Loi)(msg)
+
+
+def whitelist(*a, **k):
+    if a and callable(a[0]):
+        a[0].whitelisted = True
+        return a[0]
+
+    def boc(f):
+        f.whitelisted = True
+        f.methods = k.get("methods")
+        return f
+    return boc
+
+
+frappe = types.ModuleType("frappe")
+frappe._dict = _dict
+frappe._ = lambda s: s
+frappe.get_all = get_all
+frappe.new_doc = new_doc
+frappe.get_doc = get_doc
+frappe.throw = throw
+frappe.whitelist = whitelist
+frappe.PermissionError = PermissionError_
+frappe.msgprint = lambda msg, title=None, indicator=None: S.msg.append(_dict(msg=msg, title=title, indicator=indicator))
+frappe.session = _dict(user="ql@x")
+frappe.db = types.SimpleNamespace(get_value=get_value, set_value=set_value, savepoint=savepoint, rollback=rollback,
+                                  exists=lambda dt, ten: dt == "Batch" and ten in S.lo)
+fu = types.ModuleType("frappe.utils")
+fu.flt, fu.getdate, fu.get_datetime = flt, getdate, get_datetime
+fu.cint = lambda v: int(float(v or 0))
+fu.nowdate = lambda: S.nay.date().isoformat()
+frappe.utils = fu
+sys.modules["frappe"] = frappe
+sys.modules["frappe.utils"] = fu
+
+
+def mod(ten, **k):
+    m = types.ModuleType(ten)
+    m.__dict__.update(k)
+    sys.modules[ten] = m
+    return m
+
+
+for g in ("erpnext", "erpnext.stock", "erpnext.stock.doctype", "erpnext.stock.doctype.batch", "sx", "sx.api",
+          "sx.config"):
+    m = types.ModuleType(g)
+    m.__path__ = []
+    sys.modules[g] = m
+
+
+def get_available_batches(kw):
+    item, kho = kw["item_code"], kw["warehouse"]
+    lo = {b for (i, k, b) in S.goc if (i, k) == (item, kho)} | {x["lo"] for x in S.so if (x["item"], x["kho"]) == (
+        item, kho)}
+    co = [(b, ton(item, kho, b)) for b in lo if ton(item, kho, b) > 1e-9]
+    co.sort(key=lambda x: (S.lo.get(x[0], {}).get("expiry_date") or "9999", x[0]))
+    return OrderedDict(co)
+
+
+def tao_batch(item, ma, nsx=None, hsd=None):
+    S.lo[ma] = {"item": item, "expiry_date": hsd or S.hsd_tu_dong.get(item), "description": None}
+    return ma
+
+
+def ton_cac_lo(ds):
+    ra = {}
+    for (i, k, b) in S.goc:
+        if b in ds:
+            ra[(b, k)] = ton(i, k, b)
+    for x in S.so:
+        if x["lo"] in ds:
+            ra[(x["lo"], x["kho"])] = ton(x["item"], x["kho"], x["lo"])
+    return ra
+
+
+def guard_card(card):
+    S.guard.append(card)
+    if card not in S.quyen:
+        raise PermissionError_(f"không có quyền thẻ {card}")
+
+
+mod("erpnext.stock.doctype.batch.batch", get_available_batches=get_available_batches)
+mod("erpnext.stock.utils", get_combine_datetime=lambda d, t: get_datetime(f"{d} {t}"))
+mod("sx.api.mfg", tao_batch=tao_batch, gia_von_hien=lambda item, kho=None: S.gia.get(item, 0),
+    loai_phieu_kho=lambda p: p)
+mod("sx.api.kiemke", so_vn=lambda x: ("%g" % x).replace(".", ","))
+mod("sx.config.roles", guard_card=guard_card)
+
+
+def la_lo_cho_that():
+    """Đúng hàm của sx/utils.py — nạp riêng (sx/utils.py cần cả Frappe thật)."""
+    import ast
+    src = open("sx/utils.py", encoding="utf-8").read()
+    fn = next(n for n in ast.parse(src).body if isinstance(n, ast.FunctionDef) and n.name == "la_lo_cho")
+    ns = {}
+    exec(compile(ast.Module(body=[fn], type_ignores=[]), "sx/utils.py", "exec"), ns)
+    return ns["la_lo_cho"]
+
+
+def _unique_suffix(goc, trung):
+    ma, dem = goc, 1
+    while trung(ma):
+        dem += 1
+        ma = f"{goc}-{dem}"
+    return ma
+
+
+mod("sx.utils", get_settings=lambda: S.cai_dat, prefix_lo=lambda item: S.prefix.get(item, item),
+    _unique_suffix=_unique_suffix, ton_cac_lo=ton_cac_lo, la_lo_cho=la_lo_cho_that())
+
+
+def _con_lai(doc, item, kho):
+    return get_available_batches({"item_code": item, "warehouse": kho})
+
+
+mod("sx.api.pos_lo", _con_lai=_con_lai, _lo_khoa=lambda ds: {b for b in ds if b in S.khoa})
+
+sp = importlib.util.spec_from_file_location("sx.api.lo_cho", "sx/api/lo_cho.py")
+LC = importlib.util.module_from_spec(sp)
+sys.modules["sx.api.lo_cho"] = LC
+sp.loader.exec_module(LC)
+
+
+def ban(dt="Sales Invoice", ten="SI-1", gio="2026-12-20 10:00:00", rows=()):
+    d = _dict(doctype=dt, name=ten, company="RVHG", posting_date=gio[:10], posting_time=gio[11:],
+              items=[_dict(r) for r in rows])
+    return d
+
+
+def dong(name="r1", item="TP-SEN", kho="TP", qty=5, idx=1):
+    return _dict(name=name, item_code=item, warehouse=kho, qty=qty, stock_qty=qty, idx=idx)
+
+
+def no_cua(item="TP-SEN", kho="TP"):
+    return round(sum(d.con for d in LC.so_no(item, kho)), 6)
+
+
+def phieu_nhap(ten="PN-1", kho="TP"):
+    return _dict(doctype="SX Phieu Nhap TP", name=ten, kho_dich=kho)
+
+
+def nhan(item, kho, lo, so, hsd="2027-06-15"):
+    """Phiếu nhập kho TP giả: lô mới có `so` trong kho (như sau Manufacture / Material Receipt)."""
+    S.lo.setdefault(lo, {"item": item, "expiry_date": hsd, "description": None})
+    S.goc[(item, kho, lo)] = flt(S.goc.get((item, kho, lo))) + so
+
+
+# ═══════════════════════════════════════════════════════════════════ kiểm ══
+print("-- dấu ghi chú / nhận ra lô chờ / bật tắt --")
+lam_moi()
+kiem("đọc dấu phiếu nhập tạm / xuất trả (chỉ dòng đầu Ghi chú)",
+     LC.doc_dau("sx-lo-cho:nhap|Sales Invoice|SI-1|r1\nNhập tạm…") == ["sx-lo-cho:nhap", "Sales Invoice", "SI-1", "r1"]
+     and LC.doc_dau("sx-lo-cho:tra|MAT-STE-001|SX Phieu Nhap TP|PN-1") == ["sx-lo-cho:tra", "MAT-STE-001",
+                                                                         "SX Phieu Nhap TP", "PN-1"])
+kiem("… phiếu khác / thiếu phần / dấu nằm dòng sau → None",
+     [LC.doc_dau(x) for x in (None, "", "Huỷ hàng vỡ", "sx-lo-cho:nhap|Sales Invoice|SI-1",
+                              "sx-lo-cho:nhap|a|b|c|d", "Ghi chú\nsx-lo-cho:nhap|Sales Invoice|SI-1|r1",
+                              "sx-lo-cho:khac|a|b|c")] == [None] * 7)
+kiem("lô chờ: …-CHO, …-CHO-2; lô thường / tên có CHO ở giữa thì không",
+     [LC.la_lo_cho(x) for x in ("SEN-CHO", "SEN-CHO-12", "SEN-HSD010727", "CHO-1", "SEN-CHOX", None)]
+     == [True, True, False, False, False, False])
+kiem("SX Settings: chưa migrate (None) → bật; 1 → bật; 0 → tắt",
+     [LC.bat(_dict(cho_ban_thieu=v)) for v in (None, 1, "1", 0, "0")] == [True, True, True, False, False]
+     and LC.bat() is True)
+
+print("\n-- lô chờ của mã --")
+lam_moi()
+lo = LC.lo_cho_cua("TP-SEN")
+kiem("tạo lần đầu: SEN-CHO, của đúng mã", lo == "SEN-CHO" and S.lo["SEN-CHO"]["item"] == "TP-SEN", S.lo)
+kiem("… CỐ Ý không HSD: ERPNext tự điền HSD theo hạn dùng thì xoá đi; ghi mô tả", S.lo["SEN-CHO"]["expiry_date"] is None
+     and "Lô chờ" in (S.lo["SEN-CHO"]["description"] or ""), S.lo["SEN-CHO"])
+S.lo["SEN-CHO"]["description"] = "giữ"
+kiem("lần sau: dùng lại, không tạo / sửa gì", LC.lo_cho_cua("TP-SEN") == "SEN-CHO"
+     and S.lo["SEN-CHO"]["description"] == "giữ")
+S.prefix["TP-CU"] = "SEN"
+kiem("mã khác trùng đầu mã lô → SEN-CHO-2 (không dùng chung lô chờ)", LC.lo_cho_cua("TP-CU") == "SEN-CHO-2"
+     and S.lo["SEN-CHO-2"]["item"] == "TP-CU" and LC.lo_cho_cua("TP-CU") == "SEN-CHO-2", S.lo)
+
+print("\n-- nhập tạm (lúc gửi chứng từ bán) --")
+lam_moi()
+d = ban(gio="2026-12-20 10:00:00.250000", rows=[dong(qty=5)])
+lo = LC.lo_cho_cua("TP-SEN")
+ten = LC.nhap_tam(d, d["items"][0], 3, lo)
+se = S.se[ten]
+kiem("một phiếu Material Receipt đã gửi, đúng công ty", se.purpose == "Material Receipt" and se.docstatus == 1
+     and se.company == "RVHG" and se.stock_entry_type == "Material Receipt", se)
+kiem("… ghi sổ SỚM HƠN chứng từ 1 giây (bỏ phần lẻ giây), đặt tay ngày giờ",
+     se.set_posting_time == 1 and (se.posting_date, se.posting_time) == ("2026-12-20", "09:59:59"), se)
+kiem("… dòng: đúng mã, kho, lô chờ, số thiếu, ghi theo ô lô; giá = giá vốn đang có",
+     [(r.item_code, r.t_warehouse, r.batch_no, r.qty, r.use_serial_batch_fields, r.basic_rate,
+       r.get("allow_zero_valuation_rate")) for r in se["items"]] == [("TP-SEN", "TP", "SEN-CHO", 3, 1, 12000, None)],
+     se["items"])
+kiem("… dòng đầu Ghi chú trỏ về chứng từ / dòng bán", LC.doc_dau(se.remarks) == ["sx-lo-cho:nhap", "Sales Invoice",
+                                                                                 "SI-1", "r1"], se.remarks)
+kiem("… lô chờ có đúng 3 (chứng từ bán sẽ xuất ngay)", ton("TP-SEN", "TP", "SEN-CHO") == 3)
+S.gia.pop("TP-SEN")
+se = S.se[LC.nhap_tam(d, d["items"][0], 2, lo)]
+kiem("mã chưa có giá vốn → cho giá 0 (không văng lỗi giá vốn giữa lúc bán)",
+     se["items"][0].get("allow_zero_valuation_rate") == 1 and not se["items"][0].get("basic_rate"), se["items"])
+
+print("\n-- sổ nợ --")
+lam_moi()
+lo = LC.lo_cho_cua("TP-SEN")
+for ten_ct, q, gio in (("SI-1", 4, "2026-12-18 08:00:00"), ("SI-2", 6, "2026-12-19 08:00:00")):
+    d = ban(ten=ten_ct, gio=gio, rows=[dong(qty=q)])
+    LC.nhap_tam(d, d["items"][0], q, lo)
+    S.so.append({"se": f"BAN-{ten_ct}", "item": "TP-SEN", "kho": "TP", "lo": lo, "qty": -q})   # chứng từ bán xuất
+d = ban(dt="Delivery Note", ten="DN-1", gio="2026-12-19 09:00:00", rows=[dong(kho="CH Ba", qty=2)])
+LC.nhap_tam(d, d["items"][0], 2, lo)
+S.so.append({"se": "BAN-DN-1", "item": "TP-SEN", "kho": "CH Ba", "lo": lo, "qty": -2})
+S.se["MAT-STE-900"] = SE(name="MAT-STE-900", docstatus=1, remarks="Huỷ hàng vỡ", posting_date="2026-12-19",
+                         posting_time="00:00:00", creation=0, items=[_dict(parent="MAT-STE-900", item_code="TP-SEN",
+                                                                         t_warehouse="TP", transfer_qty=50)])
+ds = LC.so_no()
+kiem("ba phiếu nhập tạm, cũ trước, đúng chứng từ / dòng / mã / kho / số",
+     [(x.loai, x.chung_tu, x.dong, x.item, x.kho, x.so, x.con) for x in ds]
+     == [("Sales Invoice", "SI-1", "r1", "TP-SEN", "TP", 4, 4), ("Sales Invoice", "SI-2", "r1", "TP-SEN", "TP", 6, 6),
+         ("Delivery Note", "DN-1", "r1", "TP-SEN", "CH Ba", 2, 2)], ds)
+kiem("… phiếu kho khác (không dấu) không tính", all(x.nhap != "MAT-STE-900" for x in ds))
+kiem("lọc theo mã / kho", no_cua("TP-SEN", "TP") == 10 and no_cua("TP-SEN", "CH Ba") == 2 and no_cua("TP-CU", "TP") == 0)
+S.se["MAT-STE-002"].docstatus = 2
+kiem("phiếu nhập tạm đã huỷ không còn là nợ", no_cua() == 4)
+S.se["MAT-STE-002"].docstatus = 1
+
+print("\n-- trừ nợ từ lô mới nhập --")
+nhan("TP-SEN", "TP", "SEN-HSD150627", 7)
+ra = LC.tra_no("TP-SEN", "TP", "SEN-HSD150627", 7, ("SX Phieu Nhap TP", "PN-1"))
+kiem("nhận 7: trả HẾT nợ SI-1 (4) rồi 3 của SI-2 — nợ cũ trước",
+     [(x.chung_tu, x.so, x.lo) for x in ra] == [("SI-1", 4, "SEN-HSD150627"), ("SI-2", 3, "SEN-HSD150627")], ra)
+se = S.se[ra[0].phieu]
+kiem("… mỗi phần một phiếu Material Issue từ lô mới, ghi sổ lúc này, trỏ về phiếu nhập tạm + nguồn",
+     se.purpose == "Material Issue" and se.docstatus == 1 and not se.get("set_posting_time")
+     and LC.doc_dau(se.remarks) == ["sx-lo-cho:tra", "MAT-STE-001", "SX Phieu Nhap TP", "PN-1"]
+     and [(r.item_code, r.s_warehouse, r.batch_no, r.qty) for r in se["items"]] == [("TP-SEN", "TP", "SEN-HSD150627", 4)],
+     se)
+kiem("… lô mới còn 0, nợ kho TP còn 3 (SI-2), kho CH Ba vẫn 2", ton("TP-SEN", "TP", "SEN-HSD150627") == 0
+     and no_cua() == 3 and no_cua("TP-SEN", "CH Ba") == 2 and [x.con for x in LC.so_no("TP-SEN", "TP")] == [0, 3])
+nhan("TP-SEN", "TP", "SEN-HSD200627", 2)
+ra = LC.tra_no("TP-SEN", "TP", "SEN-HSD200627", 10, ("tay", "ql@x"))
+kiem("không trừ quá số lô đang có (lô có 2, xin 10 → trả 2)", [x.so for x in ra] == [2] and no_cua() == 1, ra)
+nhan("TP-SEN", "TP", "SEN-HSD250627", 50)
+ra = LC.tra_no("TP-SEN", "TP", "SEN-HSD250627", 0.5, ("tay", "ql@x"))
+kiem("… không quá số xin (0,5)", [x.so for x in ra] == [0.5] and no_cua() == 0.5, ra)
+ra = LC.tra_no("TP-SEN", "TP", "SEN-HSD250627", 50, ("tay", "ql@x"))
+kiem("không trả quá nợ (còn 0,5 → 0,5, lô còn 49)", [x.so for x in ra] == [0.5] and no_cua() == 0
+     and ton("TP-SEN", "TP", "SEN-HSD250627") == 49, ra)
+kiem("hết nợ: trả nữa không lập phiếu nào", LC.tra_no("TP-SEN", "TP", "SEN-HSD250627", 50, ("tay", "x")) == [])
+kiem("phiếu trả cho đúng chứng từ bán (truy xuất)", LC.ban_cua_tra(S.se[ra[0].phieu].remarks) == ("Sales Invoice",
+                                                                                                    "SI-2")
+     and LC.ban_cua_tra("Huỷ hàng vỡ") is None and LC.ban_cua_tra(S.se["MAT-STE-001"].remarks) is None)
+
+print("\n-- duyệt phiếu nhập kho TP: tự trừ --")
+lam_moi()
+lo = LC.lo_cho_cua("TP-SEN")
+S.hoi.clear()
+kiem("chưa từng có nợ lô chờ → hỏi MỘT lần (có phiếu nhập tạm nào không), không lập / báo gì",
+     LC.tra_sau_nhap(phieu_nhap(), [("TP-SEN", "SEN-HSD1", 5), ("TP-SEN", "SEN-HSD2", 5)]) == [] and not S.msg
+     and not S.se and S.hoi == {"Stock Entry": 1}, S.hoi)
+d = ban(rows=[dong(qty=4)])
+LC.nhap_tam(d, d["items"][0], 4, lo)
+nhan("TP-SEN", "TP", "SEN-HSD150627", 10)
+nhan("TP-CU", "TP", "CU-HSD1", 5)
+ra = LC.tra_sau_nhap(phieu_nhap(), [("TP-SEN", lo, 3), ("TP-SEN", "SEN-HSD-0", 0), ("TP-SEN", "SEN-HSD150627", 10),
+                                    ("TP-CU", "CU-HSD1", 5)])
+kiem("trả 4 từ lô vừa nhập; lô chờ (dù đang còn 4) / số 0 / mã không nợ bỏ qua", [(x.chung_tu, x.so, x.lo) for x in ra]
+     == [("SI-1", 4, "SEN-HSD150627")] and no_cua() == 0 and ton("TP-SEN", "TP", "SEN-HSD150627") == 6, ra)
+kiem("… nguồn trả là phiếu nhập kho TP", LC.doc_dau(S.se[ra[0].phieu].remarks)[2:] == ["SX Phieu Nhap TP", "PN-1"])
+kiem("… báo xanh, nêu chứng từ + số + lô", len(S.msg) == 1 and S.msg[0].indicator == "blue"
+     and "Sales Invoice SI-1: 4 từ lô SEN-HSD150627" in S.msg[0].msg, S.msg)
+lam_moi()
+lo = LC.lo_cho_cua("TP-SEN")
+for t, q in (("SI-1", 3), ("SI-2", 4)):
+    d = ban(ten=t, rows=[dong(qty=q)])
+    LC.nhap_tam(d, d["items"][0], q, lo)
+d = ban(ten="DN-1", dt="Delivery Note", rows=[dong(kho="CH Ba", qty=2)])
+LC.nhap_tam(d, d["items"][0], 2, lo)
+nhan("TP-SEN", "TP", "SEN-HSD150627", 10)
+LC.tra_sau_nhap(phieu_nhap(kho="TP"), [("TP-SEN", "SEN-HSD150627", 10)])
+kiem("phiếu nhập vào kho TP: trả nợ kho TP (3 + 4), nợ cửa hàng CH Ba (2) để nguyên", no_cua() == 0
+     and no_cua("TP-SEN", "CH Ba") == 2)
+lam_moi()
+lo = LC.lo_cho_cua("TP-SEN")
+for t, q in (("SI-1", 3), ("SI-2", 4)):
+    d = ban(ten=t, rows=[dong(qty=q)])
+    LC.nhap_tam(d, d["items"][0], q, lo)
+nhan("TP-SEN", "TP", "SEN-HSD150627", 10)
+truoc = (len(S.se), list(S.so))
+S.loi_submit = lambda se: se.purpose == "Material Issue" and "SI-2" in se.remarks
+ra = LC.tra_sau_nhap(phieu_nhap(), [("TP-SEN", "SEN-HSD150627", 10)])
+S.loi_submit = None
+kiem("lỗi ở phần trả thứ hai → QUAY LUI cả phần trả nợ (phần trả SI-1 đã ghi cũng bỏ), KHÔNG văng lỗi",
+     ra == [] and (len(S.se), S.so) == truoc and no_cua() == 7, (len(S.se), S.so))
+kiem("… báo cam: chưa trừ được, nợ còn mở, chỉ chỗ trừ tay", S.msg and S.msg[-1].indicator == "orange"
+     and "Nợ còn mở" in S.msg[-1].msg and "Valuation Rate" in S.msg[-1].msg, S.msg)
+
+print("\n-- huỷ chứng từ bán / huỷ phiếu nhập kho TP --")
+lam_moi()
+lo = LC.lo_cho_cua("TP-SEN")
+d1 = ban(ten="SI-1", gio="2026-12-18 08:00:00", rows=[dong(qty=3)])
+n1 = LC.nhap_tam(d1, d1["items"][0], 3, lo)
+S.so.append({"se": "BAN-SI-1", "item": "TP-SEN", "kho": "TP", "lo": lo, "qty": -3})
+d2 = ban(ten="SI-2", gio="2026-12-19 08:00:00", rows=[dong(qty=4)])
+n2 = LC.nhap_tam(d2, d2["items"][0], 4, lo)
+S.so.append({"se": "BAN-SI-2", "item": "TP-SEN", "kho": "TP", "lo": lo, "qty": -4})
+d3 = ban(ten="SI-12", gio="2026-12-19 09:00:00", rows=[dong(qty=1)])
+n3 = LC.nhap_tam(d3, d3["items"][0], 1, lo)
+S.so.append({"se": "BAN-SI-12", "item": "TP-SEN", "kho": "TP", "lo": lo, "qty": -1})
+nhan("TP-SEN", "TP", "SEN-HSD150627", 5)
+r1 = LC.tra_sau_nhap(phieu_nhap("PN-1"), [("TP-SEN", "SEN-HSD150627", 5)])
+nhan("TP-SEN", "TP", "SEN-HSD200627", 5)
+r2 = LC.tra_sau_nhap(phieu_nhap("PN-2"), [("TP-SEN", "SEN-HSD200627", 5)])
+kiem("(dựng: SI-1 3 trả từ PN-1; SI-2 4 = 2 từ PN-1 + 2 từ PN-2; SI-12 1 từ PN-2)",
+     [(x.chung_tu, x.so) for x in r1 + r2] == [("SI-1", 3), ("SI-2", 2), ("SI-2", 2), ("SI-12", 1)], r1 + r2)
+kiem("phần đã trả từ một phiếu nhập (để huỷ phiếu nhập cộng lại)",
+     LC.so_tra_tu("SX Phieu Nhap TP", "PN-1") == {("TP-SEN", "SEN-HSD150627"): 5}
+     and LC.so_tra_tu("SX Phieu Nhap TP", "PN-2") == {("TP-SEN", "SEN-HSD200627"): 3}
+     and LC.so_tra_tu("SX Phieu Nhap TP", "PN-9") == {})
+# huỷ hoá đơn SI-2: ERPNext đảo bút xuất lô chờ của nó trước (on_cancel của chứng từ), rồi hook
+S.so = [x for x in S.so if x["se"] != "BAN-SI-2"]
+LC.huy_theo(d2)
+huy = [k for k, v in S.se.items() if v.docstatus == 2]
+kiem("huỷ SI-2: huỷ 2 phiếu trả của nó (lô PN-1, PN-2 nhận lại 2 + 2) rồi phiếu nhập tạm của nó",
+     sorted(huy) == sorted([x.phieu for x in r1 + r2 if x.chung_tu == "SI-2"] + [n2])
+     and ton("TP-SEN", "TP", "SEN-HSD150627") == 2 and ton("TP-SEN", "TP", "SEN-HSD200627") == 4, huy)
+kiem("… lô chờ về 0; chứng từ khác (SI-1, SI-12 — tên bắt đầu giống) không đụng",
+     ton("TP-SEN", "TP", lo) == 0 and S.se[n1].docstatus == 1 and S.se[n3].docstatus == 1 and no_cua() == 0)
+LC.huy_theo(ban(ten="SI-99"))
+kiem("huỷ chứng từ không bán thiếu: không làm gì", [k for k, v in S.se.items() if v.docstatus == 2] == huy)
+kiem("huỷ phiếu nhập PN-2: huỷ phiếu trả lấy từ nó (SI-12), trả về số phiếu; nợ SI-12 mở lại; PN-1 không đụng",
+     LC.huy_tra_tu("SX Phieu Nhap TP", "PN-2") == 1 and no_cua() == 1
+     and [x.chung_tu for x in LC.so_no() if x.con > 0] == ["SI-12"] and ton("TP-SEN", "TP", "SEN-HSD200627") == 5
+     and ton("TP-SEN", "TP", "SEN-HSD150627") == 2)
+kiem("… huỷ lần nữa: không còn gì", LC.huy_tra_tu("SX Phieu Nhap TP", "PN-2") == 0)
+S.so = [x for x in S.so if x["se"] != "BAN-SI-1"]
+LC.huy_theo(d1)
+kiem("huỷ SI-1: chỉ phiếu của SI-1 (trả từ PN-1 + nhập tạm) — SI-12 (tên bắt đầu bằng SI-1) KHÔNG đụng",
+     S.se[n1].docstatus == 2 and S.se[n3].docstatus == 1 and S.se[r1[0].phieu].docstatus == 2
+     and ton("TP-SEN", "TP", "SEN-HSD150627") == 5 and no_cua() == 1, [(k, v.docstatus) for k, v in S.se.items()])
+
+print("\n-- dòng chưa chọn lô: kho hết hàng bán được chưa --")
+lam_moi()
+nhan("TP-SEN", "TP", "SEN-A", 3)
+nhan("TP-SEN", "TP", "SEN-X", 10)
+S.goc[("TP-SEN", "TP", "SEN-CHO")] = 9
+S.lo["SEN-CHO"] = {"item": "TP-SEN", "expiry_date": None}
+S.khoa = {"SEN-X"}
+d = ban(rows=[dong("r2", qty=4)])
+kiem("còn lô bán được (SEN-A 3) → chưa hết (phải chọn lô)", LC.het_hang_ban(d, d["items"][0]) is False)
+d = ban(rows=[dong("r1", qty=3), dong("r2", qty=4)])
+kiem("… dòng khác cùng mã cùng kho đã cần 3 → hết; lô đang thu hồi + số sót lô chờ không tính",
+     LC.het_hang_ban(d, d["items"][1]) is True)
+d = ban(rows=[dong("r1", qty=3, kho="CH Ba"), dong("r2", qty=4)])
+kiem("… dòng ở kho khác không trừ", LC.het_hang_ban(d, d["items"][1]) is False)
+
+print("\n-- thẻ web: quyền --")
+lam_moi()
+lo = LC.lo_cho_cua("TP-SEN")
+d = ban(rows=[dong(qty=4)])
+LC.nhap_tam(d, d["items"][0], 4, lo)
+nhan("TP-SEN", "TP", "SEN-HSD150627", 10)
+S.quyen = set()
+loi = []
+for f, a in ((LC.danh_sach, {}), (LC.xem_tra, {"item": "TP-SEN", "kho": "TP"}), (LC.tra, {"item": "TP-SEN", "kho": "TP"})):
+    try:
+        f(**a)
+        loi.append(None)
+    except PermissionError_ as e:
+        loi.append(str(e))
+kiem("không có quyền thẻ locho: danh sách / xem / TRỪ đều bị chặn (đang CÓ nợ trừ được thật)",
+     all(loi) and S.guard == ["locho"] * 3, loi)
+kiem("… và không ghi gì", no_cua() == 4 and len(S.se) == 1)
+kiem("ba method web đều whitelist; TRỪ chỉ nhận POST", all(getattr(f, "whitelisted", False) for f in (
+    LC.danh_sach, LC.xem_tra, LC.tra)) and LC.tra.methods == ["POST"] and not getattr(LC.xem_tra, "methods", None))
+S.quyen = {"locho"}
+
+print("\n-- thẻ web: danh sách / xem / trừ tay --")
+lam_moi()
+lo = LC.lo_cho_cua("TP-SEN")
+for t, q, gio in (("SI-1", 4, "2026-12-15 08:00:00"), ("SI-2", 6, "2026-12-19 08:00:00")):
+    d = ban(ten=t, gio=gio, rows=[dong(qty=q)])
+    LC.nhap_tam(d, d["items"][0], q, lo)
+d = ban(dt="Delivery Note", ten="DN-1", gio="2026-12-17 08:00:00", rows=[dong(kho="CH Ba", qty=2)])
+LC.nhap_tam(d, d["items"][0], 2, lo)
+nhan("TP-SEN", "TP", "SEN-HSD010627", 3, hsd="2027-06-01")
+nhan("TP-SEN", "TP", "SEN-HSD010727", 5, hsd="2027-07-01")
+nhan("TP-SEN", "TP", "SEN-HSD010827", 4, hsd="2027-08-01")
+nhan("TP-SEN", "TP", "SEN-THUHOI", 9, hsd="2027-09-01")
+S.khoa = {"SEN-THUHOI"}
+x = LC.danh_sach()
+json.dumps(x)
+kiem("danh sách: gửi được JSON; bật", x["bat"] is True, x)
+g = {(n["item"], n["kho"]): n for n in x["no"]}
+kiem("nợ theo (mã, kho), cũ nhất trước: TP 10 (SI-1 4 + SI-2 6), CH Ba 2",
+     [(n["kho"], n["con"]) for n in x["no"]] == [("TP", 10), ("CH Ba", 2)], x["no"])
+kiem("… từng chứng từ: loại, số, khách, còn nợ",
+     [(c["loai"], c["ten"], c["khach"], c["con"]) for c in g[("TP-SEN", "TP")]["chung_tu"]]
+     == [("Sales Invoice", "SI-1", "Đại lý Hà", 4), ("Sales Invoice", "SI-2", "Siêu thị B", 6)], g)
+kiem("… tên hàng, ĐVT, tuổi nợ cũ nhất (15/12 → 21/12 = 6 ngày), kho đang có bán được (bỏ lô thu hồi, lô chờ)",
+     g[("TP-SEN", "TP")]["ten"] == "Bánh TP-SEN" and g[("TP-SEN", "TP")]["dvt"] == "Hộp"
+     and g[("TP-SEN", "TP")]["so_ngay"] == 6 and g[("TP-SEN", "TP")]["co"] == 12 and g[("TP-SEN", "CH Ba")]["co"] == 0,
+     g)
+v = LC.xem_tra(item="TP-SEN", kho="TP")
+kiem("xem trước: trừ LÔ MỚI NHẤT trước (HSD xa trước) — 4 lô 08/27, 5 lô 07/27, 1 lô 06/27; không lô thu hồi",
+     [(p["lo"], p["so"], p["hsd"]) for p in v["phan"]] == [("SEN-HSD010827", 4, "2027-08-01"),
+                                                         ("SEN-HSD010727", 5, "2027-07-01"),
+                                                         ("SEN-HSD010627", 1, "2027-06-01")]
+     and v["no"] == 10 and v["thieu"] == 0, v)
+kiem("… xem trước không ghi gì", no_cua() == 10 and len(S.se) == 3)
+v = LC.xem_tra(item="TP-SEN", kho="CH Ba")
+kiem("… kho chưa có lô: không phần nào, thiếu 2", v["phan"] == [] and v["thieu"] == 2, v)
+for a in ({"item": "TP-SEN"}, {"kho": "TP"}, {}):
+    for f in (LC.xem_tra, LC.tra):
+        try:
+            f(**a)
+            kiem(f"{f.__name__} thiếu mã / kho → chặn", False, a)
+        except Loi:
+            pass
+kiem("thiếu mã hoặc kho → chặn (không trừ nhầm nợ mọi mã), không ghi gì", no_cua() == 10 and len(S.se) == 3)
+S.loi_submit = lambda se: se.purpose == "Material Issue" and "SEN-HSD010727" in str(se["items"][0].batch_no)
+kq = LC.tra(item="TP-SEN", kho="TP")
+S.loi_submit = None
+kiem("trừ tay lỗi giữa chừng → cả hoặc không: không ghi gì, trả lỗi gọn", kq["xong"] == 0 and kq["phieu"] == []
+     and "Valuation Rate" in kq["loi"] and no_cua() == 10 and len(S.se) == 3, kq)
+S.goc[("TP-SEN", "TP", "SEN-HSD010827")] = 1          # giữa lúc xem và lúc bấm: lô mới bán bớt còn 1
+kq = LC.tra(item="TP-SEN", kho="TP")
+kiem("trừ tay tính lại lúc bấm: lô 08/27 còn 1 → 1 + 5 + 3 = 9, nợ còn 1", kq["xong"] == 9 and kq["loi"] is None
+     and len(kq["phieu"]) == 4 and no_cua() == 1, kq)
+kiem("… danh sách sau khi trừ: chứng từ đã trả hết (SI-1) không còn, SI-2 còn 1",
+     [(c["ten"], c["con"]) for n in LC.danh_sach()["no"] if n["kho"] == "TP" for c in n["chung_tu"]] == [("SI-2", 1)])
+kiem("… nguồn ghi là trừ tay + người bấm", all(LC.doc_dau(S.se[p].remarks)[2:] == ["tay", "ql@x"] for p in kq["phieu"]))
+x = LC.danh_sach()
+json.dumps(x)
+kiem("đã trừ gần đây: mới trước, lô + HSD, chứng từ bán, nguồn",
+     [(t["lo"], t["so"], t["chung_tu"], t["nguon"]) for t in x["da_tra"]][:1] == [("SEN-HSD010627", 3, "SI-2", "tay")]
+     and {t["chung_tu"] for t in x["da_tra"]} == {"SI-1", "SI-2"} and all(t["kho"] == "TP" for t in x["da_tra"])
+     and x["da_tra"][-1]["hsd"] == "2027-08-01", x["da_tra"])
+S.cai_dat.cho_ban_thieu = 0
+kiem("tắt ở SX Settings: thẻ vẫn mở (nợ cũ vẫn trừ được), báo đang tắt", LC.danh_sach()["bat"] is False)
+
+print("\n-- dây nối thẻ --")
+src = {f: open(f, encoding="utf-8").read() for f in ("sx/config/roles.py", "sx/public/sx/shell.js",
+                                                     "sx/public/sx/views/quanly.js")}
+kiem("thẻ locho: chỉ Quản lý (CARD_ROLES), có trên màn Quản lý (VIEW_CARDS) cạnh các sổ nợ",
+     '    "locho": [QUAN_LY],\n' in src["sx/config/roles.py"] and '"novaohop", "locho", "lohsd",' in src["sx/config/roles.py"])
+kiem("… shell biết đường dẫn thẻ; màn Quản lý đặt ở cột trái (việc phải theo dõi)",
+     "  locho: '/assets/sx/sx/cards/locho.js',\n" in src["sx/public/sx/shell.js"]
+     and "'novaohop', 'locho', 'lohsd'" in src["sx/public/sx/views/quanly.js"].split("const COT_TRAI", 1)[1].split("\n")[0])
+
+print("\n-- cài đặt --")
+cd = json.load(open("sx/sx/doctype/sx_settings/sx_settings.json", encoding="utf-8"))
+o = next((f for f in cd["fields"] if f["fieldname"] == "cho_ban_thieu"), {})
+kiem("SX Settings có ô Check \"cho_ban_thieu\", mặc định BẬT, nằm trong field_order ngay sau chặn thiếu lô",
+     o.get("fieldtype") == "Check" and o.get("default") == "1" and "lô chờ" in o.get("label", "")
+     and cd["field_order"][cd["field_order"].index("chan_ban_thieu_lo") + 1] == "cho_ban_thieu", o)
+
+print()
+if hong:
+    print(f"LOCHO-HỎNG ({hong})")
+    sys.exit(1)
+print("LOCHO-OK")

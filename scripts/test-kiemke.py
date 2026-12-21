@@ -1650,6 +1650,11 @@ frappe.local.__dict__.pop("sx_nho", None)
 
 print("\n-- D198: chứng từ lập trước lúc mã bật lô (đóng ca POS, sửa hoá đơn cũ); dọn tồn không lô --")
 L = F.nap("sx.api.lo_cu", "sx/api/lo_cu.py")
+# D261: kiem_lo_ban hỏi lô chờ khi dòng chưa chọn lô — ở đây kho luôn còn lô bán được (bài này về D198).
+_lc = types.ModuleType("sx.api.lo_cho")
+_lc.bat = lambda: True
+_lc.het_hang_ban = lambda doc, r: False
+sys.modules["sx.api.lo_cho"] = _lc
 BH = F.nap("sx.api.banhang", "sx/api/banhang.py")
 H = F.nap("sx.hooks", "sx/hooks.py")
 KKB = F.bang("SX Kiem Ke")
@@ -2140,7 +2145,7 @@ kiem("hook nối đúng thứ tự: tạm tắt lô ĐẦU before_submit (trư�
      all(H.doc_events[dt]["before_submit"][:2] == ["sx.api.lo_cu.tam_tat_lo", "sx.api.banhang.kiem_lo_ban"]
          and H.doc_events[dt]["on_submit"][-1] == "sx.api.lo_cu.bat_lai_lo"
          and H.doc_events[dt]["before_cancel"] == "sx.api.lo_cu.tam_tat_lo"
-         and H.doc_events[dt]["on_cancel"] == "sx.api.lo_cu.bat_lai_lo" for dt in ("Sales Invoice", "Delivery Note")))
+         and H.doc_events[dt]["on_cancel"][-1] == "sx.api.lo_cu.bat_lai_lo" for dt in ("Sales Invoice", "Delivery Note")))
 
 # Dọn tồn không lô còn lại: Kho TP (đã đếm) +1; CH Le lá cẩm −3, lá dứa +2; CH Ba lá cẩm −5 (lô chỉ còn 2); CH Khac (công
 # ty khác) −1.

@@ -306,6 +306,12 @@ python3 scripts/test-huylui.py > /tmp/sx-huylui.log 2>&1 \
   && tail -1 /tmp/sx-huylui.log \
   || { cat /tmp/sx-huylui.log; loi=1; }
 
+# D261: bán thiếu hàng → lô chờ (nhập tạm đúng phần thiếu, sổ không âm), trừ vào lô nhập kho sau, huỷ theo chứng từ /
+# phiếu nhập, trừ tay trên thẻ Quản lý — sx/api/lo_cho.py thật trên kho giả (xuất quá lô / huỷ làm lô âm thì lỗi).
+python3 scripts/test-locho.py > /tmp/sx-locho.log 2>&1 \
+  && tail -1 /tmp/sx-locho.log \
+  || { cat /tmp/sx-locho.log; loi=1; }
+
 # D221: phiếu POS bán một dòng mà phải gộp nhiều lô mới đủ — ERPNext gắn mỗi dòng MỘT lô rồi báo lô âm lúc thanh toán.
 # Chia sang các lô khác thành một gói lô (lô đang gắn trước, HSD gần trước, lô thu hồi / chưa duyệt xuất xưởng sau
 # cùng); dòng sau khi chia đúng là dòng ERPNext không dựng gói một lô nữa.
@@ -467,6 +473,9 @@ node scripts/test-donlo.mjs > /tmp/sx-donlo.log 2>&1 \
 node scripts/test-huylui.mjs > /tmp/sx-huylui-js.log 2>&1 \
   && tail -1 /tmp/sx-huylui-js.log \
   || { cat /tmp/sx-huylui-js.log; loi=1; }
+node scripts/test-locho.mjs > /tmp/sx-locho-js.log 2>&1 \
+  && tail -1 /tmp/sx-locho-js.log \
+  || { cat /tmp/sx-locho-js.log; loi=1; }
 
 # D132 (W06): bán trừ kho thành phẩm phải chọn đúng lô. ERPNext tự chọn lô khi bỏ
 # trống — hoá đơn vẫn qua, truy xuất xuôi gọi nhầm khách lúc thu hồi.

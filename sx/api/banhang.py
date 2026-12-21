@@ -14,6 +14,11 @@ mất truy xuất xuôi.
 
 Tắt được ở SX Settings → "Bắt chọn lô khi bán thành phẩm" (mặc định bật).
 Phiếu trả hàng (is_return) không xét: lô trả về lấy theo hoá đơn gốc.
+
+D261: dòng chưa chọn lô mà kho KHÔNG còn lô bán được nào cho nó (hết hàng, hoặc các dòng khác của chứng từ đã lấy hết)
+thì không chặn — không có lô nào để chọn; phần thiếu ghi vào lô chờ (pos_lo.chia_lo → sx.api.lo_cho), trừ vào lô nhập
+kho sau. Kho còn hàng thì vẫn phải chọn lô theo HSD trên thùng; lô đó không đủ thì chia_lo lấy thêm lô khác rồi mới tới
+lô chờ.
 """
 
 import frappe
@@ -39,6 +44,7 @@ def kiem_lo_ban(doc, method=None):
     # D198: mã tạm tắt lô vì chứng từ lập trước lúc mã được bật lô (sx.api.lo_cu) — ghi không lô, không chặn / nhắc.
     tam = set(getattr(doc.flags, "sx_tam_tat_lo", None) or [])
     thieu, khong_lo = [], []
+    cho = None
     for r in doc.get("items") or []:
         if r.item_code not in tp or flt(r.get("qty")) <= 0 or r.item_code in tam:
             continue
@@ -46,6 +52,13 @@ def kiem_lo_ban(doc, method=None):
             khong_lo.append(r)
             continue
         if not (r.get("batch_no") or r.get("serial_and_batch_bundle")):
+            if cho is None:
+                from sx.api.lo_cho import bat
+                cho = bat()
+            if cho and r.get("warehouse"):
+                from sx.api.lo_cho import het_hang_ban
+                if het_hang_ban(doc, r):
+                    continue
             thieu.append(r)
     if thieu:
         frappe.throw(

@@ -294,6 +294,14 @@ R = nap("sx.config.roles", "sx/config/roles.py")
 BVH = nap("sx.sx.doctype.sx_bang_vao_hop.sx_bang_vao_hop",
           "sx/sx/doctype/sx_bang_vao_hop/sx_bang_vao_hop.py")
 NG = nap("sx.api.nogia", "sx/api/nogia.py")
+# D261: lô chờ — phiếu nhập kho TP duyệt gọi trả nợ, huỷ gọi huỷ phiếu trả (ghi lại để kiểm)
+_lc = types.ModuleType("sx.api.lo_cho")
+_lc.TRA, _lc.HUY = [], []
+_lc.tra_sau_nhap = lambda p, ds: _lc.TRA.append((p.name, list(ds))) or []
+_lc.huy_tra_tu = lambda dt, ten: _lc.HUY.append((dt, ten)) and 0
+_lc.TRA_TU = {}
+_lc.so_tra_tu = lambda dt, ten: dict(_lc.TRA_TU)
+sys.modules["sx.api.lo_cho"] = _lc
 K = nap("sx.api.khotp", "sx/api/khotp.py")
 C = nap("sx.api.chot", "sx/api/chot.py")
 PT = nap("sx.api.portal", "sx/api/portal.py")
