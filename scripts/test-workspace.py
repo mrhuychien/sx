@@ -94,13 +94,19 @@ kiem("dòng đầu là Card Break (link trước card đầu tiên rơi vào car
 kiem("mọi dòng có type + label (bắt buộc)", all(r.get("type") and r.get("label") for r in W["links"] + W["shortcuts"]))
 
 print("\n-- toàn bộ chức năng --")
-link = [r for r in W["links"] if r["type"] == "Link"]
+bao_cao = [r for r in W["links"] if r["type"] == "Link" and r["link_type"] == "Report"]
+link = [r for r in W["links"] if r["type"] == "Link" and r["link_type"] != "Report"]
 toi = [r["link_to"] for r in link]
 kiem("link nào cũng là DocType của app (tên đúng), không trỏ bảng con",
      all(r["link_type"] == "DocType" and r["link_to"] in CHINH for r in link),
      [r["link_to"] for r in link if r["link_to"] not in CHINH])
 kiem(f"MỌI DocType của app ({len(CHINH)}, trừ bảng con) có link — DocType mới quên thêm là báo ở đây",
      set(toi) == CHINH, sorted(CHINH - set(toi)))
+BC = {d["name"]: d for d in (json.load(open(f, encoding="utf-8")) for f in glob.glob("sx/*/report/*/*.json"))}
+kiem("mỗi báo cáo của app có đúng một link, mở kiểu query report, đúng DocType gốc",
+     sorted(r["link_to"] for r in bao_cao) == sorted(BC)
+     and all(r["is_query_report"] == 1 and r["report_ref_doctype"] == BC[r["link_to"]]["ref_doctype"] for r in bao_cao),
+     [r["link_to"] for r in bao_cao])
 kiem("mỗi DocType đúng một link (không lặp giữa các card)", len(toi) == len(set(toi)),
      sorted({t for t in toi if toi.count(t) > 1}))
 kiem("nhãn link tiếng Việt, không để tên DocType trần (\"SX …\")", all(not r["label"].startswith("SX ") for r in link)

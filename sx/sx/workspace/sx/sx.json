@@ -68,7 +68,7 @@
    "hidden": 0,
    "is_query_report": 0,
    "label": "Kho thành phẩm",
-   "link_count": 4,
+   "link_count": 5,
    "onboard": 0,
    "type": "Card Break"
   },
@@ -81,6 +81,18 @@
    "link_to": "SX Phieu Nhap TP",
    "link_type": "DocType",
    "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Tồn kho thật",
+   "link_count": 0,
+   "link_to": "SX Ton Kho That",
+   "link_type": "Report",
+   "onboard": 0,
+   "report_ref_doctype": "Item",
    "type": "Link"
   },
   {
@@ -632,7 +644,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-11-10 12:00:00.000000",
+ "modified": "2026-12-24 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "SX",
  "name": "SX",

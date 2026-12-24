@@ -12,6 +12,7 @@ import copy
 import importlib.util
 import json
 import os
+import subprocess
 import sys
 import types
 from collections import OrderedDict
@@ -84,11 +85,18 @@ def lam_moi():
     S.hsd_tu_dong = {"TP-SEN": "2027-06-01"}       # mã có hạn dùng: ERPNext tự điền HSD khi tạo lô
     S.nay = datetime(2026, 12, 21, 9, 30, 0)
     S.hoi = {}
+    S.nhom = {"TP-SEN": "Bánh sen", "TP-CU": "Bột"}
+    S.con = {("Warehouse", "Kho TP"): ["TP"], ("Item Group", "Thành phẩm"): ["Bánh sen"]}
 
 
 def ton(item, kho, lo):
     return flt(S.goc.get((item, kho, lo))) + sum(x["qty"] for x in S.so
                                                  if (x["item"], x["kho"], x["lo"]) == (item, kho, lo))
+
+
+def lo_cua(item, kho):
+    return {b for i, k, b in S.goc if (i, k) == (item, kho)} | {x["lo"] for x in S.so
+                                                               if (x["item"], x["kho"]) == (item, kho)}
 
 
 def chup():
@@ -149,6 +157,9 @@ def _khop(h, f):
             elif op == "in":
                 if x not in w:
                     return False
+            elif op == "!=":
+                if x == w:
+                    return False
             else:
                 raise AssertionError(op)
         elif x != v:
@@ -172,8 +183,12 @@ def get_all(dt, filters=None, fields=None, order_by=None, limit=None, limit_page
     elif dt == "Batch":
         ds = [_dict(name=k, **v) for k, v in S.lo.items() if _khop(_dict(name=k, **v), filters)]
     elif dt == "Item":
-        ds = [_dict(name=k, item_name=f"Bánh {k}", stock_uom="Hộp") for k in ("TP-SEN", "TP-CU")
+        ds = [_dict(name=k, item_name=f"Bánh {k}", stock_uom="Hộp", item_group=S.nhom.get(k)) for k in ("TP-SEN", "TP-CU")
               if _khop({"name": k}, filters)]
+    elif dt == "Bin":                 # như ERPNext: tổng mọi lô của (mã, kho)
+        cap = {(i, k) for i, k, _b in S.goc} | {(x["item"], x["kho"]) for x in S.so}
+        ds = [_dict(item_code=i, warehouse=k, actual_qty=sum(ton(i, k, b) for b in lo_cua(i, k))) for i, k in sorted(cap)]
+        ds = [h for h in ds if _khop(h, filters)]
     else:
         raise AssertionError(dt)
     ds = _sap(list(ds), order_by)
@@ -667,6 +682,100 @@ kiem("thẻ locho: chỉ Quản lý (CARD_ROLES), có trên màn Quản lý (VIE
 kiem("… shell biết đường dẫn thẻ; màn Quản lý đặt ở cột trái (việc phải theo dõi)",
      "  locho: '/assets/sx/sx/cards/locho.js',\n" in src["sx/public/sx/shell.js"]
      and "'novaohop', 'locho', 'lohsd'" in src["sx/public/sx/views/quanly.js"].split("const COT_TRAI", 1)[1].split("\n")[0])
+
+print("\n-- D262: báo cáo Tồn kho thật (Desk) --")
+mod("frappe.utils.nestedset", get_descendants_of=lambda dt, ten: S.con.get((dt, ten), []))
+THU = "sx/sx/report/sx_ton_kho_that/"
+sp = importlib.util.spec_from_file_location("sx_ton_kho_that", THU + "sx_ton_kho_that.py")
+BC = importlib.util.module_from_spec(sp)
+sp.loader.exec_module(BC)
+
+
+def bao(**f):
+    return [(d["item_code"], d["warehouse"], d["ton_so"], d["no"], d["ton_that"]) for d in BC.execute(_dict(f))[1]]
+
+
+def ban_thieu(ten_ct, co, q, gio, item="TP-SEN", kho="TP", dt="Sales Invoice"):
+    """Bán q mà lô chờ gánh hết phần thiếu q − co."""
+    d = ban(dt=dt, ten=ten_ct, gio=gio, rows=[dong(item=item, kho=kho, qty=q)])
+    lo = LC.lo_cho_cua(item)
+    LC.nhap_tam(d, d["items"][0], q - co, lo)
+    S.so.append({"se": f"BAN-{ten_ct}", "item": item, "kho": kho, "lo": lo, "qty": -(q - co)})
+
+
+lam_moi()
+nhan("TP-CU", "TP", "CU-HSD010727", 100)
+ban_thieu("SI-2", 0, 1500.5, "2026-12-19 08:00:00")
+ban_thieu("SI-1", 0, 40, "2026-12-18 08:00:00")
+ban_thieu("DN-1", 0, 2, "2026-12-20 09:00:00", kho="CH Ba", dt="Delivery Note")
+truoc = chup()
+cot, dl, nhac, _bd, tong = BC.execute({})
+kiem("sổ ERPNext hiện 0, báo cáo hiện ÂM đúng phần bán thiếu; thiếu nhiều nhất lên đầu, mã không nợ xuống cuối",
+     bao() == [("TP-SEN", "TP", 0, 1540.5, -1540.5), ("TP-SEN", "CH Ba", 0, 2, -2), ("TP-CU", "TP", 100, 0, 100)], bao())
+kiem("… nợ từ ngày cũ nhất (không theo thứ tự lập), kể đủ chứng từ + số còn", dl[0]["no_tu"] == "2026-12-18"
+     and dl[0]["chung_tu"] == "SI-1 (40), SI-2 (1500,5)" and dl[2]["no_tu"] is None and dl[2]["chung_tu"] == "", dl)
+kiem("… tên hàng, ĐVT; mỗi ô của dòng đều có cột (ô thừa / thiếu là cột trống)", (dl[0]["item_name"], dl[0]["stock_uom"])
+     == ("Bánh TP-SEN", "Hộp") and [c["fieldname"] for c in cot] == list(dl[0]), list(dl[0]))
+kiem("… ô tổng: 2 dòng âm (đỏ), 2 dòng nợ; câu nhắc nói số âm là thiếu hàng",
+     [(t["value"], t["indicator"]) for t in tong] == [(2, "Red"), (2, "Orange")] and "ÂM" in nhac, tong)
+kiem("… CHỈ XEM: không ghi phiếu / sổ nào", chup() == truoc)
+kiem("lọc kho: kho lá, và kho NHÓM lấy cả kho con", bao(warehouse="CH Ba") == [("TP-SEN", "CH Ba", 0, 2, -2)]
+     and [x[:2] for x in bao(warehouse="Kho TP")] == [("TP-SEN", "TP"), ("TP-CU", "TP")], bao(warehouse="Kho TP"))
+kiem("lọc mã", bao(item_code="TP-CU") == [("TP-CU", "TP", 100, 0, 100)] and {x[0] for x in bao(item_code="TP-SEN")}
+     == {"TP-SEN"})
+kiem("lọc nhóm hàng cha lấy cả nhóm con", {x[0] for x in bao(item_group="Thành phẩm")} == {"TP-SEN"}
+     and {x[0] for x in bao(item_group="Bột")} == {"TP-CU"})
+kiem("chỉ mã đang nợ: bỏ mã không nợ; để trống / 0 thì hiện hết", {x[0] for x in bao(chi_no=1)} == {"TP-SEN"}
+     and len(bao(chi_no=0)) == 3 and len(bao(chi_no="0")) == 3)
+nhan("TP-SEN", "TP", "SEN-HSD010727", 2000)
+kiem("hàng về mà chưa trừ nợ: tồn sổ 2000, tồn thật 459,5; còn nợ đứng trước mã không nợ dù tên sau",
+     bao(warehouse="TP") == [("TP-SEN", "TP", 2000, 1540.5, 459.5), ("TP-CU", "TP", 100, 0, 100)], bao(warehouse="TP"))
+LC.tra_sau_nhap(phieu_nhap(), [("TP-SEN", "SEN-HSD010727", 2000)])
+kiem("trừ nợ xong: tồn sổ = tồn thật, hết nợ — tồn thật KHÔNG đổi vì trừ nợ",
+     sorted(bao(warehouse="TP")) == [("TP-CU", "TP", 100, 0, 100), ("TP-SEN", "TP", 459.5, 0, 459.5)], bao(warehouse="TP"))
+kiem("… dòng đã hết nợ không còn kể chứng từ / ngày nợ cũ", [(d["no_tu"], d["chung_tu"]) for d in
+     BC.execute(_dict(item_code="TP-SEN", warehouse="TP"))[1]] == [(None, "")])
+S.goc[("TP-CU", "TP", "CU-HSD010727")] = 1e-12
+kiem("sai số làm tròn của kho (1e-12) không thành dòng 0", [x[0] for x in bao(warehouse="TP")] == ["TP-SEN"])
+lam_moi()
+ban_thieu("SI-1", 0, 40, "2026-12-18 08:00:00")
+nhan("TP-SEN", "TP", "SEN-HSD010727", 40)
+r = BC.execute({})
+kiem("tồn sổ vừa đủ trả nợ: tồn thật 0, vẫn hiện dòng, KHÔNG đếm là âm", bao() == [("TP-SEN", "TP", 40, 40, 0)]
+     and [t["value"] for t in r[4]] == [0, 1], r)
+lam_moi()
+r = BC.execute(None)
+kiem("kho trống, không bộ lọc: bảng rỗng, ô tổng xanh, không lỗi", r[1] == [] and [t["indicator"] for t in r[4]]
+     == ["Green", "Green"])
+j = json.load(open(THU + "sx_ton_kho_that.json", encoding="utf-8"))
+kiem("tệp Report nạp được khi migrate: đúng thư mục, chuẩn, Script Report, module SX, đang bật, đủ __init__.py",
+     (j["doctype"], j["name"], j["report_name"], j["is_standard"], j["report_type"], j["module"], j["disabled"])
+     == ("Report", "SX Ton Kho That", "SX Ton Kho That", "Yes", "Script Report", "SX", 0)
+     and os.path.basename(THU[:-1]) == j["name"].replace(" ", "_").lower()
+     and os.path.exists("sx/sx/report/__init__.py") and os.path.exists(THU + "__init__.py"), j)
+kiem("… quyền: quản lý + kho; KHÔNG để trống (trống là ai cũng xem được); DocType gốc Item (người Desk nào cũng có "
+     "quyền báo cáo — Bin thì System Manager / SX Quan Ly không có)",
+     {x["role"] for x in j["roles"]} == {"SX Quan Ly", "System Manager", "Production Manager", "Stock User",
+                                         "Stock Manager"} and j["ref_doctype"] == "Item", j["roles"])
+kq = subprocess.run(["node", "-e", """
+const frappe = { query_reports: {} }, __ = (s) => s;
+eval(require('fs').readFileSync(process.argv[1], 'utf8'));
+const r = frappe.query_reports['SX Ton Kho That'];
+const f = (ten, d) => r.formatter(d[ten], [], { fieldname: ten }, d, (v) => `<div>${v}</div>`);
+let t; r.onload({ page: { set_title: (x) => { t = x; } } });
+console.log(JSON.stringify({ loc: r.filters.map((x) => [x.fieldname, x.options || x.fieldtype]), t,
+  am: f('ton_that', { ton_that: -40 }), duong: f('ton_that', { ton_that: 40 }), khac: f('no', { no: 40, ton_that: -40 }),
+  rong: r.formatter('', [], { fieldname: 'ton_that' }, undefined, (v) => 'x') }));
+""", THU + "sx_ton_kho_that.js"], capture_output=True, text=True)
+j = json.loads(kq.stdout) if kq.returncode == 0 else {}
+kiem("tệp .js: đăng ký đúng tên báo cáo, bộ lọc trùng tên máy chủ đọc, tiêu đề có dấu", j.get("t") == "Tồn kho thật"
+     and j.get("loc") == [["warehouse", "Warehouse"], ["item_code", "Item"], ["item_group", "Item Group"],
+                          ["chi_no", "Check"]], kq.stderr or j)
+kiem("… chỉ tồn thật ÂM tô đỏ, giữ định dạng số của Frappe; dòng không dữ liệu không văng lỗi",
+     "red" in j.get("am", "") and "<div>-40</div>" in j.get("am", "") and j.get("duong") == "<div>40</div>"
+     and j.get("khac") == "<div>40</div>" and j.get("rong") == "x", j)
+kiem("bản dịch vi: tìm \"Tồn kho thật\" trên thanh tìm Desk ra báo cáo",
+     open("sx/translations/vi.csv", encoding="utf-8").read() == "SX Ton Kho That,Tồn kho thật\n")
 
 print("\n-- cài đặt --")
 cd = json.load(open("sx/sx/doctype/sx_settings/sx_settings.json", encoding="utf-8"))

@@ -331,6 +331,30 @@ bớt thì không huỷ, báo rõ mã, lô, còn bao nhiêu — phải huỷ ch�
 trong ngày ra **đúng mã lô cũ** (lô của phiếu đã huỷ không còn hàng thì được dùng lại),
 không thành `…-2`.
 
+## Báo cáo "Tồn kho thật" trên Desk — thấy số âm khi bán thiếu (D262)
+
+- **Hỏi**: "khi xuất âm kho → xem tồn kho không thấy âm mà xem thấy tồn kho bằng 0" → "làm báo cáo tồn kho thật".
+- **Vì sao hiện 0**: D261 cố ý không cho sổ kho âm (nhập tạm vào lô chờ rồi xuất ngay) — mọi màn tồn kho của ERPNext đọc
+  sổ nên thấy 0. Phần thiếu nằm ở nợ lô chờ.
+- **Dùng**: Desk → trang **Sản xuất** → nhóm **Kho thành phẩm** → **Tồn kho thật** (hoặc gõ "Tồn kho thật" ở thanh tìm;
+  đường dẫn `/desk/query-report/SX Ton Kho That`). Mỗi dòng một mã × kho: **Tồn sổ** · **Nợ lô chờ** · **Tồn thật** (âm thì
+  đỏ) · nợ từ ngày · chứng từ đã bán thiếu (số còn nợ). Lọc theo kho (kho nhóm lấy cả kho con), mã, nhóm hàng, chỉ mã đang nợ.
+- **Luật**:
+  - Tồn thật = tồn sổ − nợ. Tồn sổ là `Bin.actual_qty` (đúng số ERPNext đang hiện); nợ lấy từ `lo_cho.so_no` — cùng nguồn
+    với thẻ "Bán thiếu — lô chờ". Trừ nợ vào lô mới thì tồn thật không đổi (sổ bớt bao nhiêu, nợ bớt bấy nhiêu).
+  - Thiếu nhiều nhất lên đầu, rồi mã còn nợ mà chưa âm, rồi phần còn lại theo tên. Dòng 0 / 0 không hiện.
+  - Quyền: vai *SX Quan Ly, System Manager, Production Manager, Stock User, Stock Manager* (sửa ở *Role Permission for Page
+    and Report*). User Permission theo kho / mã vẫn lọc dòng như báo cáo chuẩn (ô tổng phía trên thì đếm trước khi lọc).
+- **Không làm**: không sửa Stock Balance / các màn tồn chuẩn của ERPNext (vẫn hiện số sổ); không có dòng Tổng cuối bảng
+  (cộng lẫn Hộp với Kg).
+- **Giới hạn**: chỉ tồn HIỆN TẠI, không xem lùi ngày; theo mã × kho, không theo lô (phần thiếu chưa thuộc lô nào).
+- **Mã**: `sx/sx/report/sx_ton_kho_that/` (`.json`, `.py`, `.js`), `sx/translations/vi.csv`, link ở
+  `sx/sx/workspace/sx/sx.json`. Không đổi portal (build vẫn **sx-182**).
+- **Test**: thêm khối D262 trong `test-locho.py` (nay **84**; báo cáo thật trên `so_no` thật, kho giả) + `test-workspace.py`.
+  **Thử phá: 41/41 kiểu phá đều làm test đỏ.**
+- **Chưa thử trên bench thật**: nạp Report khi migrate, mở báo cáo trên Desk.
+- **Deploy**: `git pull` → `bench --site <site> migrate` (nạp báo cáo + link) → `bench restart` → tải lại trang.
+
 ## Bán thiếu hàng → "lô chờ", trừ vào lô nhập kho sau (D261)
 
 - **Hỏi**: "Khi 1 mã hàng kho thiếu hàng thì cho phép xuất âm, số lượng sẽ trừ vào lô nhập sau này được ko" — chọn
