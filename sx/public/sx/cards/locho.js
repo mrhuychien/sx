@@ -2,9 +2,9 @@
 //
 // Hoá đơn bán trừ kho / phiếu giao bán thành phẩm mà kho không đủ hàng: phần THIẾU ghi vào lô chờ `…-CHO` của mã
 // (máy chủ lập phiếu nhập tạm đúng phần thiếu ngay trước chứng từ — sổ kho không bao giờ âm). Duyệt phiếu nhập kho
-// thành phẩm của mã thì tự trừ vào lô mới nhập (phiếu xuất trả nợ). Thẻ này cho thấy:
+// thành phẩm / phiếu chuyển kho về kho đang nợ (D263) thì tự trừ vào lô mới tới (phiếu xuất trả nợ). Thẻ này cho thấy:
 //   · nợ đang mở theo mã / kho, các chứng từ đã giao trước (khách, ngày), kho đang có bao nhiêu để trừ;
-//   · nút TRỪ VÀO LÔ ĐANG CÓ — hàng về bằng đường khác (chuyển kho, nhập mua, trừ tự động bị lỗi): xem trước sẽ trừ
+//   · nút TRỪ VÀO LÔ ĐANG CÓ — hàng về bằng đường khác (nhập mua, trừ tự động bị lỗi): xem trước sẽ trừ
 //     lô nào (mới nhất trước), bấm hai lần mới ghi; máy chủ tính lại lúc bấm;
 //   · các lần trả gần đây (lô nào, cho chứng từ nào, do phiếu nhập kho nào / trừ tay).
 //
@@ -17,7 +17,8 @@ import { confirm2Step, openModal } from '/assets/sx/sx/components/modal.js';
 import { cuNhat, khungNo } from '/assets/sx/sx/components/gapno.js';
 
 const API = 'sx.api.lo_cho.';
-const LOAI = { 'Sales Invoice': 'Hoá đơn', 'Delivery Note': 'Phiếu giao', 'SX Phieu Nhap TP': 'Phiếu nhập kho TP' };
+const LOAI = { 'Sales Invoice': 'Hoá đơn', 'Delivery Note': 'Phiếu giao', 'SX Phieu Nhap TP': 'Phiếu nhập kho TP',
+  'Stock Entry': 'Phiếu chuyển kho' };
 const tenLoai = (loai) => LOAI[loai] || loai || '';
 const DESK = { 'Sales Invoice': 'sales-invoice', 'Delivery Note': 'delivery-note', 'Stock Entry': 'stock-entry' };
 const deskUrl = (loai, ten) => `/app/${DESK[loai] || 'stock-entry'}/${encodeURIComponent(ten)}`;
@@ -54,8 +55,8 @@ export async function render({ container, call }) {
     ], mo);
     than.innerHTML = `
       <div class="sx-muted">Bán thành phẩm khi kho thiếu: phần thiếu ghi vào <b>lô chờ</b> của mã (sổ kho không âm).
-        Duyệt phiếu nhập kho thành phẩm của mã thì máy tự trừ vào lô mới nhập. Hàng về bằng đường khác (chuyển kho,
-        nhập mua) thì bấm <b>TRỪ VÀO LÔ ĐANG CÓ</b>.</div>
+        Duyệt phiếu nhập kho thành phẩm, hoặc phiếu chuyển kho đưa mã đó về đúng kho đang nợ, thì máy tự trừ. Hàng về
+        bằng đường khác (nhập mua) thì bấm <b>TRỪ VÀO LÔ ĐANG CÓ</b>.</div>
       ${dl.bat ? '' : `<div class="sx-error-box" id="lc-tat">Đang TẮT ở SX Settings ("Bán thiếu hàng: ghi vào lô
         chờ") — bán thiếu thì ERPNext báo lô âm như cũ. Nợ cũ bên dưới vẫn trừ được.</div>`}
       ${no.length ? `<div class="sx-field-label">Đang nợ — ${no.length} mã</div>

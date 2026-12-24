@@ -331,6 +331,28 @@ bớt thì không huỷ, báo rõ mã, lô, còn bao nhiêu — phải huỷ ch�
 trong ngày ra **đúng mã lô cũ** (lô của phiếu đã huỷ không còn hàng thì được dùng lại),
 không thành `…-2`.
 
+## Tự trừ nợ lô chờ khi CHUYỂN KHO (D263)
+
+- **Hỏi**: "làm tự trừ nợ cả khi chuyển kho cho anh" — trước đó chỉ phiếu nhập kho TP tự trừ, hàng chuyển về phải bấm tay.
+- **Dùng**: không phải làm gì thêm. Submit phiếu **chuyển kho** (Stock Entry *Material Transfer*) đưa hàng về kho đang nợ →
+  máy trừ ngay vào đúng các lô vừa chuyển tới, nợ cũ trước, báo xanh "Đã trừ vào lô vừa chuyển tới…".
+- **Luật**:
+  - Chỉ trừ nợ của **đúng kho nhận** và đúng mã; tối đa bằng số vừa chuyển tới của từng lô (hàng có sẵn ở kho thì không
+    đụng) và không quá số lô đang có. Chuyển qua kho trung chuyển (*Add to Transit*) thì trừ ở phiếu nhận cuối.
+  - Lô **đang thu hồi / chưa duyệt xuất xưởng / hết hạn** không tự trừ — báo cam tên lô, nợ để mở.
+  - Lô đọc từ sổ cái của chính phiếu, nên dòng để trống lô (ERPNext tự chọn) hay một dòng nhiều lô đều đúng.
+  - Lỗi khi trừ → quay lui riêng phần trừ, báo cam; phiếu chuyển vẫn duyệt, trừ tay ở thẻ "Bán thiếu — lô chờ".
+  - **Huỷ phiếu chuyển** → huỷ các phiếu xuất trả lấy từ nó **trước** (`before_cancel`), nợ mở lại. Để tới `on_cancel` là
+    muộn: ERPNext đã rút hàng khỏi lô vừa xuất trả → lô âm → không huỷ được.
+  - Mã chưa từng bán thiếu (chuyển nguyên liệu hằng ngày) thì dừng ngay sau một truy vấn Batch, không đọc sổ nợ.
+- **Không làm**: phiếu nhập mua, Material Receipt / Manufacture lập thẳng trên ERPNext vẫn trừ tay ở thẻ; không trừ lùi cho
+  các phiếu chuyển **đã duyệt trước** bản này — bấm ở thẻ một lần.
+- **Mã**: `sx/api/lo_cho.py` (`tra_sau_chuyen`, `truoc_huy_chuyen`, `_lo_vao`, `_tu_tra`), `sx/hooks.py` (Stock Entry
+  `on_submit`, `before_cancel`), chữ ở `cards/locho.js`. Build **sx-183**.
+- **Test**: khối D263 trong `test-locho.py` (nay **103** cả D264). **Thử phá: 20/20 kiểu phá đều làm test đỏ.**
+- **Chưa thử trên bench thật**: gói lô phía nhận của phiếu chuyển trong cùng lần Submit; huỷ phiếu chuyển đã trừ nợ.
+- **Deploy**: `git pull` → `bench --site <site> migrate` → `bench restart` → tải lại trang.
+
 ## Báo cáo "Tồn kho thật" trên Desk — thấy số âm khi bán thiếu (D262)
 
 - **Hỏi**: "khi xuất âm kho → xem tồn kho không thấy âm mà xem thấy tồn kho bằng 0" → "làm báo cáo tồn kho thật".
@@ -373,7 +395,7 @@ không thành `…-2`.
   4. **Duyệt phiếu nhập kho thành phẩm** của mã → máy tự **trừ vào lô vừa nhập** cho các phần thiếu còn nợ ở cùng kho,
      nợ cũ trước: mỗi phần một phiếu **xuất trả nợ** (Material Issue) từ lô mới, ghi sổ lúc duyệt, báo xanh. Lỗi khi trừ
      thì chỉ báo cam — phiếu nhập vẫn duyệt, nợ còn mở.
-  5. Hàng về bằng đường khác (chuyển kho, nhập mua, trừ tự động bị lỗi): portal `/sx` → **Quản lý** → thẻ **"Bán thiếu
+  5. Phiếu chuyển kho về kho đang nợ cũng tự trừ (D263). Đường khác (nhập mua, trừ tự động bị lỗi): portal `/sx` → **Quản lý** → thẻ **"Bán thiếu
      — lô chờ"** (cột trái, gập sẵn; dòng gập nhắc số mã nợ / số mã trừ được ngay / nợ cũ nhất) → **TRỪ VÀO LÔ ĐANG
      CÓ** → xem trước (lô mới nhất trước) → xác nhận hai lần.
 - **Luật**:
@@ -398,7 +420,7 @@ không thành `…-2`.
 - **Giới hạn**:
   - **Phiếu nhập kho TP phải ghi ĐỦ số đã làm, gồm cả số hộp đã giao trước** — phần đã giao được trừ khỏi lô mới; ghi
     thiếu phần đó thì kho bị trừ hai lần.
-  - Chỉ phiếu nhập kho TP tự trừ; nhập bằng đường khác thì bấm ở thẻ.
+  - Chỉ phiếu nhập kho TP và phiếu chuyển kho (D263) tự trừ; nhập bằng đường khác thì bấm ở thẻ.
   - Giá vốn: phần thiếu xuất theo giá vốn đang có lúc bán (chưa có thì 0); lúc trừ vào lô mới, chênh giá giữa hai lần
     nằm ở tài khoản điều chỉnh kho của phiếu nhập tạm / xuất trả.
   - **Trả hàng** của dòng đã bán từ lô chờ: hàng về lô chờ (ERPNext trả theo gói lô cũ) nhưng nợ vẫn còn — xử lý tay

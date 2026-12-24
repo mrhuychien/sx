@@ -22,8 +22,11 @@ Liên kết giữa các phiếu nằm ở dòng đầu ô Ghi chú (remarks) c�
   `sx-lo-cho:nhap|<loại chứng từ bán>|<số chứng từ>|<tên dòng>`  và  `sx-lo-cho:tra|<phiếu nhập tạm>|<nguồn>|<số>`.
 Nợ = số nhập tạm − số đã xuất trả, tính lại mỗi lần đọc.
 
+D263: phiếu CHUYỂN KHO (Stock Entry Material Transfer) đưa hàng vào kho đang nợ cũng tự trừ như bước 2 (vào đúng các lô
+vừa chuyển tới); huỷ phiếu chuyển → huỷ phiếu xuất trả lấy từ nó trước.
+
 Thẻ "Bán thiếu — lô chờ" (màn Quản lý): nợ đang mở theo mã / kho, chứng từ đã giao trước, nút trừ tay vào lô đang có
-(hàng về bằng đường khác phiếu nhập kho TP: chuyển kho, nhập mua, nhập kho TP lúc trừ tự động bị lỗi).
+(hàng về bằng đường khác: nhập mua, phiếu nhập kho lập thẳng trên ERPNext, lúc trừ tự động bị lỗi).
 """
 
 import re
@@ -205,24 +208,90 @@ def tra_sau_nhap(phieu, ds):
     trả nợ, báo, KHÔNG chặn phiếu nhập (nợ còn mở — trừ tay ở thẻ)."""
     if not ds or not _phieu(DAU_NHAP, limit=1):
         return []
+    return _tu_tra(phieu, lambda: [(item, phieu.kho_dich, lo, so) for item, lo, so in ds if lo and not la_lo_cho(lo)],
+                   _("vừa nhập"))
+
+
+def _tu_tra(phieu, viec, nhan):
+    """Trả nợ tự động sau một phiếu đưa hàng vào kho: `viec()` → [(mã, kho, lô, tối đa)]. Cả hoặc không, trong savepoint
+    riêng — lỗi chỉ báo cam, phiếu hàng vẫn duyệt."""
     frappe.db.savepoint("sx_lo_cho_tra")
     try:
         ra = []
-        for item, lo, so in ds:
-            if lo and not la_lo_cho(lo):
-                ra += tra_no(item, phieu.kho_dich, lo, so, (phieu.doctype, phieu.name))
+        for item, kho, lo, so in viec():
+            ra += tra_no(item, kho, lo, so, (phieu.doctype, phieu.name))
     except Exception as e:  # noqa: BLE001 — phiếu nhập kho vẫn phải duyệt được
         frappe.db.rollback(save_point="sx_lo_cho_tra")
-        frappe.msgprint(_("Chưa trừ được nợ lô chờ vào lô vừa nhập: {0}. Nợ còn mở — trừ tay ở thẻ \"Bán thiếu — lô chờ\" "
-                          "(màn Quản lý).").format(_sach(e)), title=_("Lô chờ"), indicator="orange")
+        frappe.msgprint(_("Chưa trừ được nợ lô chờ vào lô {0}: {1}. Nợ còn mở — trừ tay ở thẻ \"Bán thiếu — lô chờ\" "
+                          "(màn Quản lý).").format(nhan, _sach(e)), title=_("Lô chờ"), indicator="orange")
         return []
     if ra:
         from sx.api.kiemke import so_vn
 
-        frappe.msgprint(_("Đã trừ vào lô vừa nhập phần đã giao trước khi kho có hàng (lô chờ):") + "<br>" + "<br>".join(
-            _("• {0} {1}: {2} từ lô {3}").format(x.loai, x.chung_tu, so_vn(x.so), x.lo) for x in ra),
-            title=_("Trả nợ lô chờ"), indicator="blue")
+        frappe.msgprint(_("Đã trừ vào lô {0} phần đã giao trước khi kho có hàng (lô chờ):").format(nhan) + "<br>"
+                        + "<br>".join(_("• {0} {1}: {2} từ lô {3}").format(x.loai, x.chung_tu, so_vn(x.so), x.lo)
+                                      for x in ra), title=_("Trả nợ lô chờ"), indicator="blue")
     return ra
+
+
+# ─────────────────────────────────────────── CHUYỂN KHO (D263) ──
+
+
+def _lo_vao(doc):
+    """{(mã, kho, lô): số} phiếu kho vừa đưa VÀO các kho — đọc sổ cái của chính phiếu (lô ERPNext tự chọn, hay một dòng
+    nhiều lô, chỉ có đủ ở gói lô của sổ cái; dòng phiếu trong bộ nhớ thì trống)."""
+    sle = frappe.get_all("Stock Ledger Entry", filters={"voucher_type": doc.doctype, "voucher_no": doc.name,
+                                                        "is_cancelled": 0, "actual_qty": (">", 0)},
+                         fields=["item_code", "warehouse", "actual_qty", "batch_no", "serial_and_batch_bundle"])
+    goi = {}
+    ds = [x.serial_and_batch_bundle for x in sle if x.serial_and_batch_bundle]
+    if ds:
+        for e in frappe.get_all("Serial and Batch Entry", filters={"parent": ("in", ds)},
+                                fields=["parent", "batch_no", "qty"]):
+            goi.setdefault(e.parent, []).append((e.batch_no, abs(flt(e.qty))))
+    ra = {}
+    for x in sle:
+        for lo, so in goi.get(x.serial_and_batch_bundle) or [(x.batch_no, flt(x.actual_qty))]:
+            if lo:
+                k = (x.item_code, x.warehouse, lo)
+                ra[k] = flt(ra.get(k, 0) + so, 6)
+    return ra
+
+
+def tra_sau_chuyen(doc, method=None):
+    """on_submit của Stock Entry: CHUYỂN KHO đưa hàng vào kho đang nợ → trừ vào đúng các lô vừa chuyển tới, nợ cũ trước.
+
+    Chỉ lô bán được (`_ung_vien` — như nút trừ tay): lô đang thu hồi / chưa duyệt xuất xưởng / hết hạn thì để nợ, báo."""
+    if doc.get("purpose") != "Material Transfer":
+        return []
+    ma = sorted({r.item_code for r in doc.get("items") or [] if r.get("t_warehouse")})
+    # Chuyển nguyên liệu ra xưởng chạy hằng ngày: mã chưa từng có lô chờ thì thôi ngay, khỏi đọc cả sổ nợ.
+    if not ma or not any(la_lo_cho(b.name) for b in frappe.get_all(
+            "Batch", filters={"item": ("in", ma), "name": ("like", "%-CHO%")}, fields=["name"])):
+        return []
+    khoa = []
+
+    def viec():
+        no = {(d.item, d.kho) for d in so_no() if d.con > EPS}
+        vao = {k: so for k, so in _lo_vao(doc).items() if k[:2] in no and not la_lo_cho(k[2])}
+        duoc = {(i, k): {b for b, _q in _ung_vien(i, k)} for i, k, _lo in vao}
+        khoa.extend(k for k in vao if k[2] not in duoc[k[:2]])
+        return [(*k, so) for k, so in vao.items() if k not in khoa]
+
+    ra = _tu_tra(doc, viec, _("vừa chuyển tới"))
+    if khoa:
+        frappe.msgprint(_("Kho đang nợ lô chờ nhưng lô vừa chuyển tới chưa bán được (đang thu hồi, chưa duyệt xuất xưởng "
+                          "hoặc hết hạn) nên CHƯA trừ:") + "<br>" + "<br>".join(
+            _("• {0}: lô {1} ở kho {2}").format(i, lo, k) for i, k, lo in khoa),
+            title=_("Lô chờ"), indicator="orange")
+    return ra
+
+
+def truoc_huy_chuyen(doc, method=None):
+    """before_cancel của Stock Entry chuyển kho: huỷ các phiếu xuất trả lấy từ nó TRƯỚC (nợ mở lại) — để sau thì ERPNext
+    rút hàng khỏi lô đã xuất trả → lô âm, không huỷ được."""
+    if doc.get("purpose") == "Material Transfer":
+        huy_tra_tu(doc.doctype, doc.name)
 
 
 def _huy(ten):

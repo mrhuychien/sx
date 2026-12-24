@@ -96,8 +96,11 @@ doc_events = {
     # thu hồi / xuất xưởng xét đúng các lô sẽ ghi.
     "POS Invoice": {"before_submit": ["sx.api.pos_lo.chia_lo", "sx.api.thuhoi.kiem_xuat", "sx.api.xuatxuong.kiem_ban"],
                     "on_submit": ["sx.api.thuhoi.kiem_xuat", "sx.api.xuatxuong.kiem_ban"]},
+    # D263: chuyển kho đưa hàng vào kho đang nợ lô chờ → tự trừ nợ (sau chốt thu hồi); huỷ phiếu chuyển → gỡ phần đã trừ
+    # TRƯỚC khi ERPNext rút hàng (before_cancel — on_cancel thì lô đã âm, không huỷ được).
     "Stock Entry": {"before_submit": "sx.api.thuhoi.kiem_xuat",
-                    "on_submit": "sx.api.thuhoi.kiem_xuat"},
+                    "on_submit": ["sx.api.thuhoi.kiem_xuat", "sx.api.lo_cho.tra_sau_chuyen"],
+                    "before_cancel": "sx.api.lo_cho.truoc_huy_chuyen"},
     "Batch": {"validate": "sx.api.thuhoi.kiem_sua_batch"},
     # D217: Stock Reconciliation chỉ đặt lại các LÔ — mã có lô mà kho còn phần không lô thì nhắc (không chặn).
     "Stock Reconciliation": {"validate": "sx.api.lo_cu.canh_bao_reco"},

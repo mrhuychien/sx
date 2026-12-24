@@ -12,6 +12,7 @@ import copy
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 import types
@@ -85,6 +86,8 @@ def lam_moi():
     S.hsd_tu_dong = {"TP-SEN": "2027-06-01"}       # mã có hạn dùng: ERPNext tự điền HSD khi tạo lô
     S.nay = datetime(2026, 12, 21, 9, 30, 0)
     S.hoi = {}
+    S.goi_lo = set()              # phiếu mà ERPNext tự chọn lô (chỉ có gói lô ở sổ cái)
+    S.tp = ["TP-SEN", "TP-CU"]
     S.nhom = {"TP-SEN": "Bánh sen", "TP-CU": "Bột"}
     S.con = {("Warehouse", "Kho TP"): ["TP"], ("Item Group", "Thành phẩm"): ["Bánh sen"]}
 
@@ -152,7 +155,10 @@ def _khop(h, f):
         if isinstance(v, tuple):
             op, w = v
             if op == "like":
-                if not str(x or "").startswith(w.rstrip("%")):
+                if not re.fullmatch(".*".join(re.escape(p) for p in w.split("%")), str(x or ""), re.S):
+                    return False
+            elif op == ">":
+                if not (x or 0) > w:
                     return False
             elif op == "in":
                 if x not in w:
@@ -185,6 +191,14 @@ def get_all(dt, filters=None, fields=None, order_by=None, limit=None, limit_page
     elif dt == "Item":
         ds = [_dict(name=k, item_name=f"Bánh {k}", stock_uom="Hộp", item_group=S.nhom.get(k)) for k in ("TP-SEN", "TP-CU")
               if _khop({"name": k}, filters)]
+    elif dt == "Stock Ledger Entry":  # lô chỉ nằm ở gói lô (batch_no trống) khi phiếu có trong S.goi_lo
+        ds = [_dict(voucher_type="Stock Entry", voucher_no=x["se"], is_cancelled=0, item_code=x["item"],
+                    warehouse=x["kho"], actual_qty=x["qty"], batch_no=None if x["se"] in S.goi_lo else x["lo"],
+                    serial_and_batch_bundle=f"GOI-{n}" if x["se"] in S.goi_lo else None) for n, x in enumerate(S.so)]
+        ds = [h for h in ds if _khop(h, filters)]
+    elif dt == "Serial and Batch Entry":
+        ds = [_dict(parent=f"GOI-{n}", batch_no=x["lo"], qty=x["qty"]) for n, x in enumerate(S.so)]
+        ds = [h for h in ds if _khop(h, filters)]
     elif dt == "Bin":                 # như ERPNext: tổng mọi lô của (mã, kho)
         cap = {(i, k) for i, k, _b in S.goc} | {(x["item"], x["kho"]) for x in S.so}
         ds = [_dict(item_code=i, warehouse=k, actual_qty=sum(ton(i, k, b) for b in lo_cua(i, k))) for i, k in sorted(cap)]
@@ -343,7 +357,7 @@ def _unique_suffix(goc, trung):
 
 
 mod("sx.utils", get_settings=lambda: S.cai_dat, prefix_lo=lambda item: S.prefix.get(item, item),
-    _unique_suffix=_unique_suffix, ton_cac_lo=ton_cac_lo, la_lo_cho=la_lo_cho_that())
+    _unique_suffix=_unique_suffix, items_tp=lambda f: [_dict(name=i) for i in S.tp], ton_cac_lo=ton_cac_lo, la_lo_cho=la_lo_cho_that())
 
 
 def _con_lai(doc, item, kho):
@@ -776,6 +790,117 @@ kiem("… chỉ tồn thật ÂM tô đỏ, giữ định dạng số của Frap
      and j.get("khac") == "<div>40</div>" and j.get("rong") == "x", j)
 kiem("bản dịch vi: tìm \"Tồn kho thật\" trên thanh tìm Desk ra báo cáo",
      open("sx/translations/vi.csv", encoding="utf-8").read() == "SX Ton Kho That,Tồn kho thật\n")
+
+print("\n-- D263: chuyển kho đưa hàng vào kho đang nợ → tự trừ --")
+
+
+def chuyen(dong_, purpose="Material Transfer", goi=False):
+    """Phiếu chuyển kho đã gửi: [(mã, kho đi, kho đến, lô, số)] → chạy hook on_submit."""
+    d = new_doc("Stock Entry")
+    d.doctype, d.purpose = "Stock Entry", purpose
+    for i, di, den, lo, so in dong_:
+        d.append("items", {"item_code": i, "s_warehouse": di, "t_warehouse": den, "batch_no": lo, "qty": so})
+    d.insert()
+    if goi:
+        S.goi_lo.add(d.name)
+    d.submit()
+    S.msg.clear()
+    return d, LC.tra_sau_chuyen(d)
+
+
+def no_ch():
+    lam_moi()
+    ban_thieu("SI-1", 0, 10, "2026-12-18 08:00:00", kho="CH Ba")
+    ban_thieu("DN-1", 0, 30, "2026-12-19 08:00:00", kho="CH Ba", dt="Delivery Note")
+    ban_thieu("SI-2", 0, 5, "2026-12-19 08:00:00", kho="CH Tư")
+    nhan("TP-SEN", "TP", "SEN-HSD010727", 100)
+    nhan("TP-SEN", "TP", "SEN-HSD010827", 100)
+
+
+no_ch()
+d, ra = chuyen([("TP-SEN", "TP", "CH Ba", "SEN-HSD010727", 60)])
+kiem("chuyển 60 về cửa hàng đang nợ 40: trả nợ cũ trước, lô ở cửa hàng còn 20, hết nợ kho đó",
+     [(x.chung_tu, x.so, x.lo) for x in ra] == [("SI-1", 10, "SEN-HSD010727"), ("DN-1", 30, "SEN-HSD010727")]
+     and ton("TP-SEN", "CH Ba", "SEN-HSD010727") == 20 and no_cua(kho="CH Ba") == 0, ra)
+kiem("… nợ kho KHÁC không đụng; kho đi chỉ bớt đúng số chuyển", no_cua(kho="CH Tư") == 5
+     and ton("TP-SEN", "TP", "SEN-HSD010727") == 40)
+kiem("… phiếu xuất trả trỏ về phiếu chuyển; báo xanh \"vừa chuyển tới\"",
+     all(LC.doc_dau(S.se[x.phieu].remarks)[2:] == ["Stock Entry", d.name] for x in ra)
+     and [m.indicator for m in S.msg] == ["blue"] and "vừa chuyển tới" in S.msg[0].msg and "SI-1: 10 từ lô" in S.msg[0].msg,
+     S.msg)
+try:
+    copy.deepcopy(d).cancel()
+    am = False
+except Loi:
+    am = True
+LC.truoc_huy_chuyen(d)
+d.cancel()
+kiem("huỷ phiếu chuyển: gỡ phần đã trừ TRƯỚC (không gỡ thì ERPNext báo lô âm) → nợ mở lại đủ 40, lô về kho cũ",
+     am and no_cua(kho="CH Ba") == 40 and ton("TP-SEN", "TP", "SEN-HSD010727") == 100
+     and ton("TP-SEN", "CH Ba", "SEN-HSD010727") == 0, (am, no_cua(kho="CH Ba")))
+
+no_ch()
+_d, ra = chuyen([("TP-SEN", "TP", "CH Ba", "SEN-HSD010727", 7), ("TP-SEN", "TP", "CH Ba", "SEN-HSD010827", 8),
+                 ("TP-SEN", "TP", "CH Ba", "SEN-HSD010727", 5)], goi=True)
+kiem("lô chỉ có ở gói lô của sổ cái (ERPNext tự chọn), nhiều dòng cùng lô: trừ đủ 20, còn nợ 20",
+     sum(x.so for x in ra) == 20 and no_cua(kho="CH Ba") == 20 and ton("TP-SEN", "CH Ba", "SEN-HSD010727") == 0
+     and ton("TP-SEN", "CH Ba", "SEN-HSD010827") == 0, ra)
+
+no_ch()
+nhan("TP-SEN", "CH Ba", "SEN-HSD010727", 50)
+_d, ra = chuyen([("TP-SEN", "TP", "CH Ba", "SEN-HSD010727", 6)])
+kiem("lô đó cửa hàng đã có sẵn 50: chỉ trừ tối đa số VỪA chuyển tới (6)", sum(x.so for x in ra) == 6
+     and ton("TP-SEN", "CH Ba", "SEN-HSD010727") == 50, ra)
+
+no_ch()
+S.khoa = {"SEN-HSD010727"}
+_d, ra = chuyen([("TP-SEN", "TP", "CH Ba", "SEN-HSD010727", 9), ("TP-SEN", "TP", "CH Ba", "SEN-HSD010827", 4)])
+kiem("lô đang thu hồi / chưa duyệt xuất xưởng: KHÔNG trừ, báo cam tên lô; lô khác cùng phiếu vẫn trừ",
+     [(x.lo, x.so) for x in ra] == [("SEN-HSD010827", 4)] and no_cua(kho="CH Ba") == 36
+     and [m.indicator for m in S.msg] == ["blue", "orange"] and "SEN-HSD010727 ở kho CH Ba" in S.msg[1].msg
+     and "010827" not in S.msg[1].msg, S.msg)
+
+no_ch()
+S.loi_submit = lambda se: se.purpose == "Material Issue" and "DN-1" in se.remarks
+_d, ra = chuyen([("TP-SEN", "TP", "CH Ba", "SEN-HSD010727", 60)])
+S.loi_submit = None
+kiem("lỗi giữa chừng: quay lui cả phần trừ, báo cam, phiếu chuyển vẫn còn hiệu lực", ra == [] and no_cua(kho="CH Ba") == 40
+     and ton("TP-SEN", "CH Ba", "SEN-HSD010727") == 60 and [m.indicator for m in S.msg] == ["orange"]
+     and "Chưa trừ được" in S.msg[0].msg, S.msg)
+
+no_ch()
+kq = [chuyen([("TP-SEN", None, "CH Ba", "SEN-HSD010727", 9)], purpose="Material Receipt")[1],
+      chuyen([("TP-SEN", "TP", "CH Năm", "SEN-HSD010727", 9)])[1]]
+kiem("phiếu kho loại khác (Material Receipt), hay chuyển tới kho không nợ: không trừ, không báo gì",
+     kq == [[], []] and no_cua(kho="CH Ba") == 40 and S.msg == [], (kq, S.msg))
+S.khoa = {"SEN-HSD010727"}
+_d, ra = chuyen([("TP-SEN", "TP", "CH Năm", "SEN-HSD010727", 9)])
+kiem("lô bị khoá chuyển tới kho KHÔNG nợ: không báo cam (không liên quan nợ)", ra == [] and S.msg == [], S.msg)
+S.khoa = set()
+no_ch()
+nhan("TP-SEN", "CH Tư", "SEN-HSD010727", 50)
+_d, ra = chuyen([("TP-SEN", "CH Tư", "CH Năm", "SEN-HSD010727", 9)], goi=True)
+kiem("kho ĐI đang nợ: chuyển hàng khỏi đó không làm trừ nợ của nó", ra == [] and no_cua(kho="CH Tư") == 5
+     and ton("TP-SEN", "CH Tư", "SEN-HSD010727") == 41, ra)
+nhan("TP-SEN", "CH Ba", "SEN-HSD010927", 12)
+ra = LC.tra_sau_nhap(_dict(doctype="SX Phieu Nhap TP", name="PN-CH", kho_dich="CH Ba"), [("TP-SEN", "SEN-HSD010927", 12)])
+kiem("phiếu nhập TP vào kho khác TP: trả đúng nợ kho đích", sum(x.so for x in ra) == 12 and no_cua(kho="CH Ba") == 28, ra)
+_d2, _ra = chuyen([("TP-SEN", "TP", "CH Ba", "SEN-HSD010827", 40)])
+no_truoc = no_cua(kho="CH Ba")
+LC.truoc_huy_chuyen(_dict(_d2, purpose="Material Issue"))
+kiem("huỷ phiếu kho loại khác: không gỡ gì", no_truoc == 0 and no_cua(kho="CH Ba") == 0)
+nhan("TP-CU", "TP", "CU-HSD010727", 100)
+S.hoi = {}
+chuyen([("TP-CU", "TP", "CH Ba", "CU-HSD010727", 1)])
+kiem("mã chưa từng bán thiếu (chuyển nguyên liệu hằng ngày): thôi ngay, không đọc sổ nợ", "Stock Entry" not in S.hoi
+     and "Stock Ledger Entry" not in S.hoi, S.hoi)
+hk = {}
+exec(compile(open("sx/hooks.py", encoding="utf-8").read(), "hooks", "exec"), hk)
+se_hk = hk["doc_events"]["Stock Entry"]
+kiem("hooks: trừ nợ sau chốt thu hồi; gỡ ở before_cancel (on_cancel là muộn)",
+     se_hk["on_submit"] == ["sx.api.thuhoi.kiem_xuat", "sx.api.lo_cho.tra_sau_chuyen"]
+     and se_hk["before_cancel"] == "sx.api.lo_cho.truoc_huy_chuyen" and se_hk["before_submit"]
+     == "sx.api.thuhoi.kiem_xuat", se_hk)
 
 print("\n-- cài đặt --")
 cd = json.load(open("sx/sx/doctype/sx_settings/sx_settings.json", encoding="utf-8"))
