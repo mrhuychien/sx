@@ -183,7 +183,8 @@ VIEW_CARDS = {
     # dưới phiếu nhập để thủ kho thấy phần mình vừa nhập tạm đang nằm đâu.
     # lohsd (D131): lô thành phẩm cũ chưa có HSD — tự ẩn khi không còn lô nào.
     # kiemke (D154/D155): kiểm kê kho TP theo HSD, kho BTP / xưởng cân theo lô — thủ kho / quản lý chốt.
-    "nhapkho": ["nhapkhotp", "kiemke", "nobom", "lohsd", "lichnhapkho"],
+    # tonkho (D264): tồn thật của thành phẩm — ĐẦU tab vì có cảnh báo đang âm kho; không âm thì chỉ là một dòng gập.
+    "nhapkho": ["tonkho", "nhapkhotp", "kiemke", "nobom", "lohsd", "lichnhapkho"],
     # D122: vào hộp Tết — một thẻ làm trọn: số + HSD -> phiếu nhập nháp + công nhật.
     "tet": ["vaohoptet"],
     # Màn QC là view standalone: nó tự dựng cả 5 màn con (#/qc, /round/:name,
@@ -239,6 +240,8 @@ CARD_ROLES = {
     "huylui": [QUAN_LY],
     # D261: nợ lô chờ (bán khi kho thiếu hàng) — xem + trừ tay vào lô đang có: chỉ quản lý.
     "locho": [QUAN_LY],
+    # D264: tồn kho thành phẩm + cảnh báo âm — chỉ đọc. Thủ kho + quản lý (như kiểm kê), QC vào hộp không thấy.
+    "tonkho": [THU_KHO, QUAN_LY],
     # Sổ nợ đơn giá (D99): áp giá là SỬA LƯƠNG của người khác — chỉ quản lý.
     "nogia": [QUAN_LY],
     # Sổ nợ vào hộp (D101): QC vào hộp XEM (để chấm bù), quản lý thêm quyền BỎ QUA

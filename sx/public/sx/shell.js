@@ -52,6 +52,7 @@ const CARD_PATHS = {
   banggia: '/assets/sx/sx/cards/banggia.js',
   huylui: '/assets/sx/sx/cards/huylui.js',
   locho: '/assets/sx/sx/cards/locho.js',
+  tonkho: '/assets/sx/sx/cards/tonkho.js',
   lichghiso: '/assets/sx/sx/cards/lichghiso.js',
   lichnhapkho: '/assets/sx/sx/cards/lichnhapkho.js',
   truyxuat: '/assets/sx/sx/cards/truyxuat.js',

@@ -700,6 +700,10 @@ kiem("… shell biết đường dẫn thẻ; màn Quản lý đặt ở cột t
 print("\n-- D262: báo cáo Tồn kho thật (Desk) --")
 mod("frappe.utils.nestedset", get_descendants_of=lambda dt, ten: S.con.get((dt, ten), []))
 THU = "sx/sx/report/sx_ton_kho_that/"
+sp = importlib.util.spec_from_file_location("sx.api.ton_kho", "sx/api/ton_kho.py")
+TK = importlib.util.module_from_spec(sp)
+sys.modules["sx.api.ton_kho"] = TK
+sp.loader.exec_module(TK)
 sp = importlib.util.spec_from_file_location("sx_ton_kho_that", THU + "sx_ton_kho_that.py")
 BC = importlib.util.module_from_spec(sp)
 sp.loader.exec_module(BC)
@@ -790,6 +794,34 @@ kiem("… chỉ tồn thật ÂM tô đỏ, giữ định dạng số của Frap
      and j.get("khac") == "<div>40</div>" and j.get("rong") == "x", j)
 kiem("bản dịch vi: tìm \"Tồn kho thật\" trên thanh tìm Desk ra báo cáo",
      open("sx/translations/vi.csv", encoding="utf-8").read() == "SX Ton Kho That,Tồn kho thật\n")
+
+print("\n-- D264: thẻ Tồn kho thành phẩm (tab Nhập kho) --")
+lam_moi()
+S.quyen = {"tonkho"}
+nhan("TP-CU", "TP", "CU-HSD010727", 100)
+ban_thieu("SI-1", 0, 40, "2026-12-18 08:00:00")
+S.tp = ["TP-CU"]
+x = TK.danh_sach()
+json.dumps(x)
+kiem("đủ ô cho thẻ, âm trước; mã còn nợ vẫn kể dù đã ngừng dùng (không còn trong danh sách thành phẩm)",
+     x == {"dong": [{"item": "TP-SEN", "ten": "Bánh TP-SEN", "kho": "TP", "dvt": "Hộp", "ton_so": 0, "no": 40,
+                     "ton_that": -40, "no_tu": "2026-12-18", "chung_tu": "SI-1 (40)"},
+                    {"item": "TP-CU", "ten": "Bánh TP-CU", "kho": "TP", "dvt": "Hộp", "ton_so": 100, "no": 0,
+                     "ton_that": 100, "no_tu": None, "chung_tu": ""}]}, x)
+S.tp = ["TP-SEN"]
+kiem("mã không phải thành phẩm (nguyên liệu, BTP) và không nợ: không có trên thẻ", [d["item"] for d in
+     TK.danh_sach()["dong"]] == ["TP-SEN"])
+S.quyen, S.hoi = set(), {}
+try:
+    TK.danh_sach()
+    chan = False
+except PermissionError_:
+    chan = True
+kiem("không có quyền thẻ tonkho: chặn ở dòng đầu, chưa đọc gì", chan and S.hoi == {} and TK.danh_sach.whitelisted, S.hoi)
+kiem("quyền: thủ kho + quản lý; thẻ ở ĐẦU tab Nhập kho (cảnh báo phải thấy ngay); shell biết đường dẫn",
+     '    "tonkho": [THU_KHO, QUAN_LY],\n' in src["sx/config/roles.py"]
+     and '"nhapkho": ["tonkho", "nhapkhotp",' in src["sx/config/roles.py"]
+     and "  tonkho: '/assets/sx/sx/cards/tonkho.js',\n" in src["sx/public/sx/shell.js"])
 
 print("\n-- D263: chuyển kho đưa hàng vào kho đang nợ → tự trừ --")
 

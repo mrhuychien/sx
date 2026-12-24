@@ -2856,7 +2856,7 @@ frappe.local.__dict__.pop("sx_nho", None)
 
 print("\n-- dây nối --")
 kiem("thẻ kiemke: thủ kho + quản lý; nằm ở màn Nhập kho (sau phiếu nhập) và Quản lý",
-     R.CARD_ROLES["kiemke"] == [R.THU_KHO, R.QUAN_LY] and R.VIEW_CARDS["nhapkho"][:2] == ["nhapkhotp", "kiemke"]
+     R.CARD_ROLES["kiemke"] == [R.THU_KHO, R.QUAN_LY] and R.VIEW_CARDS["nhapkho"][1:3] == ["nhapkhotp", "kiemke"]
      and "kiemke" in R.VIEW_CARDS["quanly"])
 sh = open("sx/public/sx/shell.js", encoding="utf-8").read()
 kiem("shell biết thẻ kiemke", "kiemke: '/assets/sx/sx/cards/kiemke.js'" in sh)

@@ -476,6 +476,9 @@ node scripts/test-huylui.mjs > /tmp/sx-huylui-js.log 2>&1 \
 node scripts/test-locho.mjs > /tmp/sx-locho-js.log 2>&1 \
   && tail -1 /tmp/sx-locho-js.log \
   || { cat /tmp/sx-locho-js.log; loi=1; }
+node scripts/test-tonkho.mjs > /tmp/sx-tonkho-js.log 2>&1 \
+  && tail -1 /tmp/sx-tonkho-js.log \
+  || { cat /tmp/sx-tonkho-js.log; loi=1; }
 
 # D132 (W06): bán trừ kho thành phẩm phải chọn đúng lô. ERPNext tự chọn lô khi bỏ
 # trống — hoá đơn vẫn qua, truy xuất xuôi gọi nhầm khách lúc thu hồi.

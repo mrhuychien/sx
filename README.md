@@ -331,6 +331,31 @@ bớt thì không huỷ, báo rõ mã, lô, còn bao nhiêu — phải huỷ ch�
 trong ngày ra **đúng mã lô cũ** (lô của phiếu đã huỷ không còn hàng thì được dùng lại),
 không thành `…-2`.
 
+## Thẻ "Tồn kho thành phẩm" ở tab Nhập kho — cảnh báo đang âm kho (D264)
+
+- **Hỏi**: "đưa báo cáo tồn kho vào tab Nhập kho trên app sản xuất kèm cảnh báo đang âm kho".
+- **Dùng**: portal `/sx` → **Nhập kho** → thẻ đầu tiên.
+  - Có mã đang âm → **ô đỏ "⚠ ĐANG ÂM KHO"** hiện ngay, không phải bấm: tên, số âm, kho, thiếu từ ngày nào (kể 5 dòng thiếu
+    nhiều nhất, còn lại ghi "… và n dòng nữa"). Không âm thì không có ô đỏ.
+  - Bên dưới là bảng tồn **gập sẵn**: mỗi mã × kho một dòng, tồn thật ở bên phải; dòng đang nợ ghi thêm *sổ − nợ lô chờ*,
+    từ ngày, chứng từ bán thiếu. Tìm theo tên / mã (không cần dấu), chọn kho, chỉ mã đang âm / nợ, **↻ NẠP LẠI** tại chỗ.
+- **Luật**:
+  - Tồn thật = tồn sổ − nợ lô chờ, cùng một hàm (`sx/api/ton_kho.py: tinh`) với báo cáo Desk D262 — hai nơi không lệch số.
+  - Chỉ **thành phẩm** (`items_tp`), mọi kho; mã còn nợ lô chờ thì luôn kể dù đã ngừng dùng.
+  - Sổ kho ERPNext âm sẵn (không phải do bán thiếu) cũng báo, ghi "sổ kho ERPNext đang âm" — loại này máy không tự trừ.
+  - Lỗi lúc mở thì nói "Không tải được tồn kho" + THỬ LẠI (ẩn đi thì tưởng không mã nào âm); nạp lại lỗi thì giữ số cũ.
+  - Quyền: card `tonkho` — **Thủ kho + Quản lý**; `danh_sach` gọi `guard_card` ở dòng đầu. Chỉ đọc. Không lọc theo User
+    Permission kho / mã của Frappe.
+- **Không làm**: không có nguyên liệu / bán thành phẩm (xem ở báo cáo Desk); không gửi thông báo khi vừa âm; không đổi số của
+  màn POS / tồn kho chuẩn ERPNext.
+- **Giới hạn**: tồn hiện tại, không theo lô, không xem lùi ngày.
+- **Mã**: `sx/api/ton_kho.py` (mới, chuyển phần tính từ báo cáo D262), `sx/config/roles.py`, `sx/public/sx/cards/tonkho.js`
+  (mới), `shell.js`, `shell.css`. Build **sx-183**.
+- **Test**: khối D264 trong `test-locho.py` + `test-tonkho.mjs` (**28**, Chromium 360px). **Thử phá: 51/51 kiểu phá đều làm
+  test đỏ.**
+- **Chưa thử trên bench thật.**
+- **Deploy**: `git pull` → `bench --site <site> migrate` → `bench restart` → tải lại trang (chung với D263).
+
 ## Tự trừ nợ lô chờ khi CHUYỂN KHO (D263)
 
 - **Hỏi**: "làm tự trừ nợ cả khi chuyển kho cho anh" — trước đó chỉ phiếu nhập kho TP tự trừ, hàng chuyển về phải bấm tay.

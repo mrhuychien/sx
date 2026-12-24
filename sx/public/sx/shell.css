@@ -2270,3 +2270,20 @@ b.sx-tx-kl-loi { background: none; }
 .sx-lc-no .sx-lc-tra { width: 100%; }
 .sx-lc-da { margin-top: var(--sx-s3); }
 .sx-lc-da > summary { cursor: pointer; }
+
+/* ── D264: thẻ Tồn kho thành phẩm (đầu tab Nhập kho) — ô đỏ đang âm luôn hiện, bảng tồn gập ── */
+#tk-am:empty { display: none; }
+.sx-tk-am { white-space: normal; font-weight: 500; }
+.sx-tk-am-dau { font-weight: 800; }
+.sx-tk-am ul { margin: var(--sx-s2) 0; padding-left: 1.2em; }
+.sx-tk-am li { margin: 2px 0; overflow-wrap: anywhere; }
+.sx-tk-am-nhac { font-size: var(--sx-f-xs); }
+.sx-tk-so { flex: none; white-space: nowrap; font-weight: 700; }
+.sx-tk-dong-am .sx-tk-so { color: var(--sx-danger-text); }
+.sx-tk .sx-vh-meta { overflow-wrap: anywhere; }
+.sx-tk-loc { display: grid; gap: var(--sx-s2); }
+@media (min-width: 600px) { .sx-tk-loc { grid-template-columns: 2fr 1fr; } }
+.sx-tk-loc2 { display: flex; align-items: center; justify-content: space-between; gap: var(--sx-s2); }
+.sx-tk-loc2 .sx-btn { flex: none; }
+.sx-tk-chi { display: flex; align-items: center; gap: var(--sx-s2); min-height: var(--sx-tap); font-size: var(--sx-f-sm); }
+.sx-tk-chi input { width: 20px; height: 20px; }
