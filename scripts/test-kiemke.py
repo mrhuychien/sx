@@ -1656,6 +1656,45 @@ _lc.bat = lambda: True
 _lc.het_hang_ban = lambda doc, r: False
 sys.modules["sx.api.lo_cho"] = _lc
 BH = F.nap("sx.api.banhang", "sx/api/banhang.py")
+# D265: dòng không lô của phiếu POS lập SAU lúc bật lô do pos_lo gán — nạp THẬT, giả phần chạm ERPNext: số còn của lô
+# (sổ giả tính tới giờ hoá đơn, trừ gói lô các dòng của chính hoá đơn — phiếu POS chưa gộp xong còn giữ chỗ), gói lô.
+PL = F.nap("sx.api.pos_lo", "sx/api/pos_lo.py")
+NHAP_TAM = []
+
+
+def _pl_con_lai(doc, item, kho):
+    het = {b for b, d in F.bang("Batch").items() if d.get("expiry_date") and str(d["expiry_date"]) < doc.posting_date}
+    nay = {x.b: x.q for x in C._so_lo(kho, [item])}
+    ra = {x.b: min(x.q, nay.get(x.b, 0)) for x in C._so_lo(kho, [item], L._luc(doc)) if x.b and x.b not in het}
+    for r in doc.items:
+        if r.get("serial_and_batch_bundle"):
+            for b, q in L._lo_cua_dong(r):
+                if b in ra:
+                    ra[b] -= q
+    return dict(sorted(((b, q) for b, q in ra.items() if q > 0),
+                       key=lambda x: str(F.bang("Batch")[x[0]].get("expiry_date") or "9999")))
+
+
+def _pl_tao_goi(doc, r, can, phan):
+    n = f"SABB-CA-{doc.name}-{r['idx']}"
+    F.bang("Serial and Batch Bundle")[n] = {"name": n, "docstatus": 0, "item_code": r["item_code"]}
+    for j, (b, q) in enumerate(phan.items()):
+        F.bang("Serial and Batch Entry")[f"{n}-{j}"] = {"name": f"{n}-{j}", "parent": n, "batch_no": b, "qty": -q}
+    return n
+
+
+def _pl_nhap_tam(doc, r, so, lo):
+    NHAP_TAM.append((doc.name, r["item_code"], r["warehouse"], so, lo))
+    k = (r["item_code"], lo)
+    SO_KHO[r["warehouse"]][k] = SO_KHO[r["warehouse"]].get(k, 0) + so
+    return f"STE-NT{len(NHAP_TAM)}"
+
+
+PL._con_lai, PL._tao_goi = _pl_con_lai, _pl_tao_goi
+PL._lo_khoa = lambda ds: {b for b in ds if F.bang("Batch")[b].get("custom_thu_hoi")}
+_lc.la_lo_cho = lambda b: str(b).endswith("-CHO")
+_lc.lo_cho_cua = lambda i: F.bang("Batch").setdefault(f"{i}-CHO", {"name": f"{i}-CHO", "item": i})["name"]
+_lc.nhap_tam = _pl_nhap_tam
 H = F.nap("sx.hooks", "sx/hooks.py")
 KKB = F.bang("SX Kiem Ke")
 cu_ = next(n for n, d in KKB.items() if '"TP-TUI"' in (d.get("ds_se") or ""))
@@ -1720,7 +1759,7 @@ def goi_hook(dt, su_kien, doc):
     ds = H.doc_events[dt].get(su_kien) or []
     for p in [ds] if isinstance(ds, str) else ds:
         mo, ham = p.rsplit(".", 1)
-        if mo in ("sx.api.lo_cu", "sx.api.banhang"):
+        if mo in ("sx.api.lo_cu", "sx.api.banhang", "sx.api.pos_lo"):
             getattr(sys.modules[mo], ham)(doc, su_kien)
 
 
@@ -1880,40 +1919,68 @@ kiem("ca lẫn: mã có dòng đã gắn lô / dòng lập sau lúc bật lô �
                                                     lc(1, "CH Le", pos_invoice="POS-3")], is_consolidated=1)) == set())
 sm.insert()
 sm.submit()
-gan = [(r["item_code"], r.get("batch_no"), r.get("use_serial_batch_fields"))
-       for r in F.bang("Sales Invoice")[sm.name]["items"]]
-kiem("… GÁN LÔ dòng không lô: lô tồn cũ trước (đủ cả dòng); không đủ → HSD sớm nhất (bỏ lô thu hồi, lô hết hạn ở ngày "
-     "ghi sổ); lô dòng có bundle đã lấy thì trừ ra (lá dứa HSD 01/01/27 còn 1 < 2 → HSD 01/03/27)",
-     gan == [("TP-LD", "LD-HSD010327", 1), ("TP-LD", None, None), ("TP-LC", "LCX-TONCU", 1),
-             ("TP-LC", "LC-HSD010327", 1), ("TP-LC", "LCX-TONCU", 1)], gan)
-kiem("… hoá đơn gộp qua chặn thiếu lô, ghi sổ đúng lô đã gán; cờ lô không đổi",
-     F.bang("Sales Invoice")[sm.name]["docstatus"] == 1 and SO_KHO["CH Le"][("TP-LC", "LCX-TONCU")] == 3
-     and SO_KHO["CH Le"][("TP-LC", "LC-HSD010327")] == 4 and SO_KHO["CH Le"][("TP-LD", "LD-HSD010327")] == 2
+
+
+def lo_dong(r):
+    """Lô của một dòng: ô lô (chuỗi) / gói lô {lô: số}."""
+    return r.get("batch_no") or dict(L._lo_cua_dong(r))
+
+
+gan = [(r["item_code"], lo_dong(r)) for r in F.bang("Sales Invoice")[sm.name]["items"]]
+kiem("… GÁN LÔ dòng không lô: phiếu trước lúc bật lô → một lô đủ số cả dòng, HSD sớm nhất, trừ phần dòng có bundle đã "
+     "lấy (lá dứa HSD 01/01/27 còn 1 < 2 → HSD 01/03/27); phiếu sau lúc bật lô (D265) → lô tồn cũ trước rồi HSD sớm nhất, "
+     "một dòng nhiều lô được, bỏ lô thu hồi, lô hết hạn",
+     gan == [("TP-LD", "LD-HSD010327"), ("TP-LD", {"LD-HSD010127": 1}), ("TP-LC", {"LCX-TONCU": 6}),
+             ("TP-LC", {"LCX-TONCU": 4, "LC-HSD010327": 1}), ("TP-LC", {"LC-HSD010327": 1})], gan)
+kiem("… hoá đơn gộp qua chặn thiếu lô, ghi sổ đúng lô đã gán; cờ lô không đổi; không nhập tạm",
+     F.bang("Sales Invoice")[sm.name]["docstatus"] == 1 and SO_KHO["CH Le"][("TP-LC", "LCX-TONCU")] == 0
+     and SO_KHO["CH Le"][("TP-LC", "LC-HSD010327")] == 7 and SO_KHO["CH Le"][("TP-LD", "LD-HSD010327")] == 2
      and SO_KHO["CH Le"][("TP-LD", "LD-HSD010127")] == 1 and SO_KHO["CH Le"][("TP-LC", None)] == -3
-     and co_lo("TP-LC") == 1 and co_lo("TP-LD") == 1, SO_KHO["CH Le"])
-x = hd("2026-10-08 18:00:00", [lc(3, "CH Le", pos_invoice="POS-3", batch_no="LCX-TONCU"),
-                               lc(2, "CH Le", pos_invoice="POS-3")], is_consolidated=1, docstatus=1)
-L.tam_tat_lo(x)
+     and co_lo("TP-LC") == 1 and co_lo("TP-LD") == 1 and not NHAP_TAM, SO_KHO["CH Le"])
+SO_KHO["CH Le"].update({("TP-LC", "LCX-TONCU"): 3, ("TP-LC", "LC-HSD010327"): 4})
+
+
+def dong_ca(*dong, luc="2026-10-08 18:00:00"):
+    x = hd(luc, list(dong), is_consolidated=1, docstatus=1)
+    x.name = "SI-THU"
+    for r in x.items:
+        r["name"] = f"d{r['idx']}"
+    for ham in H.doc_events["Sales Invoice"]["before_submit"]:
+        mo, ten = ham.rsplit(".", 1)
+        if mo in ("sx.api.lo_cu", "sx.api.banhang", "sx.api.pos_lo"):
+            getattr(sys.modules[mo], ten)(x)
+    return x
+
+
+x = dong_ca(lc(3, "CH Le", pos_invoice="POS-3", batch_no="LCX-TONCU"), lc(2, "CH Le", pos_invoice="POS-3"))
 kiem("… dòng đã chọn lô ở ô batch_no cũng trừ ra (lô tồn cũ còn 3, dòng kia lấy hết → HSD 01/03/27)",
-     [r.get("batch_no") for r in x.items] == ["LCX-TONCU", "LC-HSD010327"], [r.get("batch_no") for r in x.items])
-x = hd("2026-10-08 18:00:00", [lc(2, pos_invoice="POS-3")], is_consolidated=1, docstatus=1)
-L.tam_tat_lo(x)
+     [lo_dong(r) for r in x.items] == ["LCX-TONCU", {"LC-HSD010327": 2}], [lo_dong(r) for r in x.items])
+x = dong_ca(lc(2, pos_invoice="POS-3"))
 kiem("… phiếu POS lập SAU lúc bật lô ở chính kho đã kiểm kê: gán lô bình thường (số đếm chưa trừ phần này)",
-     x.items[0].get("batch_no") == "LC-HSD010327", x.items[0])
+     lo_dong(x.items[0]) == {"LC-HSD010327": 2} and not NHAP_TAM, x.items[0])
+n_se = len(F.bang("Stock Entry"))
+x = dong_ca(lc(2, "CH Le", pos_invoice="POS-1"), lc(5, "CH Le", pos_invoice="POS-3"))
+kiem("D265 — ca vắt qua lúc bật lô: phiếu lập trước → một lô (lô tồn cũ 2 / 3); phiếu lập SAU → chia nhiều lô (tồn cũ còn 1 + "
+     "HSD 4), không nhập bù / nhập tạm khi các lô cộng lại đủ",
+     [lo_dong(r) for r in x.items] == ["LCX-TONCU", {"LCX-TONCU": 1, "LC-HSD010327": 4}] and not NHAP_TAM
+     and len(F.bang("Stock Entry")) == n_se, ([lo_dong(r) for r in x.items], NHAP_TAM))
+F.bang("Serial and Batch Entry")["sbe9"] = {"name": "sbe9", "parent": "SABB-9", "batch_no": "LCX-TONCU", "qty": -9}
+x = dong_ca(lc(9, "CH Le", pos_invoice="POS-3", serial_and_batch_bundle="SABB-9"))
+kiem("… ca chỉ có phiếu lập sau lúc bật lô mà dòng đã chọn lô lấy quá tồn: KHÔNG nhập bù (bán âm lô là sai thật)",
+     len(F.bang("Stock Entry")) == n_se and not NHAP_TAM)
 SO_KHO["CH Le"][("TP-LC", "LC-HSD010327")] += 20                  # nhập 20 vào lô lúc 09/10 09:00 (sau giờ hoá đơn)
 for n, b, q in (("d198n", "LC-HSD010327", 20), ("d198x", "LCX-TONCU", -5)):    # … và đã bán 5 từ lô tồn cũ
     SLE[n] = {"name": n, "item_code": "TP-LC", "warehouse": "CH Le", "batch_no": b, "actual_qty": q,
               "voucher_type": "Stock Entry", "voucher_no": "SE-" + n, "posting_datetime": "2026-10-09 09:00:00",
               "creation": "2026-10-09 09:00:00", "is_cancelled": 0}
 C._so_lo = so_lo_gia
-loi = thu(lambda: hd("2026-10-08 18:00:00", [lc(10, "CH Le", pos_invoice="POS-3")], is_consolidated=1).insert().submit())
-kiem("tồn lô tính tới GIỜ GHI SỔ hoá đơn (nhập sau đó không tính) — không lô nào đủ → chặn, nói dòng, phiếu POS, kho, số",
-     "Dòng 1: Bánh lá cẩm (phiếu POS POS-3, kho CH Le) — không lô nào ở kho đủ 10 (lô bán được: LCX-TONCU 3, "
-     "LC-HSD010327 4)" in (loi or ""), loi)
-loi = thu(lambda: hd("2026-10-08 18:00:00", [lc(6, "CH Le", pos_invoice="POS-3")], is_consolidated=1).insert().submit())
-kiem("… và không quá tồn HIỆN TẠI (lô tồn cũ lúc đó 8 nhưng giờ còn 3 — đã bán sau đó)",
-     "không lô nào ở kho đủ 6 (lô bán được: LCX-TONCU 3, LC-HSD010327 4)" in (loi or "")
-     and "bán quá tồn lô" in loi, loi)
+x = dong_ca(lc(10, "CH Le", pos_invoice="POS-3"))
+kiem("D265 — bán quá tồn lô: KHÔNG kẹt đóng ca nữa — lấy hết lô bán được theo số nhỏ hơn giữa giờ ghi sổ (nhập sau đó "
+     "không tính) và hiện tại (đã bán sau đó thì trừ), thiếu 3 vào lô chờ",
+     lo_dong(x.items[0]) == {"LCX-TONCU": 3, "LC-HSD010327": 4, "TP-LC-CHO": 3}
+     and NHAP_TAM == [("SI-THU", "TP-LC", "CH Le", 3, "TP-LC-CHO")], (lo_dong(x.items[0]), NHAP_TAM))
+SO_KHO["CH Le"].pop(("TP-LC", "TP-LC-CHO"))
+NHAP_TAM.clear()
 C._so_lo = SO_LO_CU
 SO_KHO["CH Le"][("TP-LC", "LC-HSD010327")] -= 20
 SLE.pop("d198n")

@@ -316,6 +316,7 @@ python3 scripts/test-locho.py > /tmp/sx-locho.log 2>&1 \
 # Chia sang các lô khác thành một gói lô (lô đang gắn trước, HSD gần trước, lô thu hồi / chưa duyệt xuất xưởng sau
 # cùng); dòng sau khi chia đúng là dòng ERPNext không dựng gói một lô nữa.
 # D222: hoá đơn bán trừ kho / phiếu giao cũng chia — lô người lập chọn luôn trước, ghi lùi ngày, gửi xong báo lại.
+# D265: POS không cần lô — phiếu POS gửi không lô, đóng ca mới gán (tồn cũ, hạn gần; thiếu → lô chờ), trả hàng về lô gốc.
 python3 scripts/test-poslo.py > /tmp/sx-poslo.log 2>&1 \
   && tail -1 /tmp/sx-poslo.log \
   || { cat /tmp/sx-poslo.log; loi=1; }

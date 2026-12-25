@@ -18,9 +18,9 @@ stock". Lúc gửi: bỏ lô khỏi dòng (xoá gói lô nháp), rồi tạm t�
 
 Hoá đơn gộp từ POS (đóng ca) gộp MỌI phiếu POS của một khách trong ca — có thể lẫn phiếu lập sau lúc bật lô (đã có
 lô), hoặc phiếu lập sau lúc bật lô mà máy POS còn nhớ mã chưa có lô (không lô). Mã đó không tắt lô được (dòng có lô
-thành hỏng) → gán lô cho các dòng không lô: lô tồn cũ trước (D191 — hàng không lô ở kho đó lúc bật lô vào lô này), rồi
-HSD sớm nhất; một lô đủ số cả dòng, tính theo tồn lúc ghi sổ hoá đơn. Không ai chọn lô lúc đóng ca — để trống thì không
-đóng ca được. D200: hoá đơn vắt qua lúc bật lô mà lô không đủ (sổ cửa hàng thiếu hàng so với thực bán — lô không được
+thành hỏng) → gán lô cho các dòng không lô của phiếu lập TRƯỚC lúc bật lô: lô tồn cũ trước (D191 — hàng không lô ở kho đó
+lúc bật lô vào lô này), rồi HSD sớm nhất; một lô đủ số cả dòng, tính theo tồn lúc ghi sổ hoá đơn. Dòng không lô của phiếu
+lập SAU lúc bật lô: sx.api.pos_lo gán (D265 — POS không cần lô, mọi phiếu POS đều không lô). D200: hoá đơn vắt qua lúc bật lô mà lô không đủ (sổ cửa hàng thiếu hàng so với thực bán — lô không được
 âm) → nhập bù phần thiếu vào lô ngay trước giờ ghi sổ hoá đơn; phiếu POS trước lúc bật lô bán ở chính kho đã kiểm kê
 (số đếm đã trừ) → nhập bù đủ số rồi bán ra. Xem _gan_lo.
 
@@ -144,17 +144,17 @@ def _lo_cua_dong(r):
 
 
 def _gan_lo(doc, pl):
-    """Hoá đơn gộp từ POS: dòng KHÔNG lô của mã không tắt lô được → gán lô. Mỗi dòng một lô đủ số cả dòng: lô tồn cũ
-    trước, rồi HSD sớm nhất — bỏ lô đang thu hồi, lô hết hạn ở ngày ghi sổ; tồn của lô lấy số nhỏ hơn giữa lúc ghi sổ
-    hoá đơn và hiện tại, trừ phần các dòng đã chọn lô trong hoá đơn lấy.
+    """Hoá đơn gộp từ POS VẮT QUA lúc bật lô (D200) — mã không tắt lô được mà có phiếu POS lập TRƯỚC lúc bật lô: gán lô cho
+    các dòng không lô của phiếu đó. Hàng đã bán trong ca ra khỏi tồn cũ của cửa hàng, mà tồn cũ đó lúc bật lô vào lô tồn cũ
+    đúng theo SỔ (chưa trừ các phiếu POS chưa đóng ca). Mỗi dòng một lô đủ số cả dòng: lô tồn cũ trước, rồi HSD sớm nhất —
+    bỏ lô đang thu hồi, lô hết hạn ở ngày ghi sổ; tồn của lô lấy số nhỏ hơn giữa lúc ghi sổ hoá đơn và hiện tại, trừ phần
+    các dòng đã chọn lô trong hoá đơn lấy. Lô không đủ (dòng không lô, hoặc lô các dòng đã chọn bị lấy quá) nghĩa là sổ cửa
+    hàng thiếu hàng so với thực bán (bán âm từ trước — lô thì ERPNext không cho âm) → NHẬP BÙ phần thiếu vào lô ngay trước
+    giờ ghi sổ hoá đơn (_nhap_bu). Phiếu POS lập trước lúc bật lô bán ở chính kho đã kiểm kê: số đếm đã trừ phần đó → nhập
+    bù đủ số vào lô tồn cũ rồi bán ra (không trừ hai lần).
 
-    D200 — hoá đơn VẮT QUA lúc bật lô (có phiếu POS lập trước lúc bật lô): hàng đã bán trong ca ra khỏi tồn cũ của cửa
-    hàng, mà tồn cũ đó lúc bật lô vào lô tồn cũ đúng theo SỔ (chưa trừ các phiếu POS chưa đóng ca). Lô không đủ (dòng
-    không lô, hoặc lô các dòng đã chọn bị lấy quá) nghĩa là sổ cửa hàng thiếu hàng so với thực bán (bán âm từ trước —
-    lô thì ERPNext không cho âm) → NHẬP BÙ phần thiếu vào lô ngay trước giờ ghi sổ hoá đơn (_nhap_bu). Phiếu POS lập
-    trước lúc bật lô bán ở chính kho đã kiểm kê: số đếm đã trừ phần đó → nhập bù đủ số vào lô tồn cũ rồi bán ra (không
-    trừ hai lần). Hoá đơn chỉ có phiếu sau lúc bật lô thì không nhập bù (bán âm lô là sai thật — chặn, nói lý do)."""
-    from sx.api.kiemke import so_vn
+    D265: dòng không lô của phiếu POS lập SAU lúc bật lô không gán ở đây — sx.api.pos_lo._dong_ca (chia nhiều lô, thiếu
+    thì lô chờ)."""
     from sx.sx.doctype.sx_kiem_ke.sx_kiem_ke import _so_lo, ma_lo_ton_cu
 
     moc = moc_bat_lo()
@@ -162,12 +162,11 @@ def _gan_lo(doc, pl):
     loi, bu = [], []
     for i in sorted(pl):
         x, m = pl[i], moc[i]
-        dong = sorted(x["truoc"] + x["sau"], key=lambda r: cint(r.get("idx")))
-        co_lo = x["co"] + x["co_truoc"]
-        vat = bool(x["truoc"] or x["co_truoc"])
-        if not dong and not (vat and co_lo):
+        if not (x["truoc"] or x["co_truoc"]):
             continue
-        if vat and luc < m["luc"]:
+        dong = sorted(x["truoc"], key=lambda r: cint(r.get("idx")))
+        co_lo = x["co"] + x["co_truoc"]
+        if luc < m["luc"]:
             loi.append(_("{0}: hoá đơn ghi sổ lúc {1}, trước lúc kiểm kê {2} bật lô ({3}) mà có phiếu POS đã chọn lô "
                          "({4}) — lô lúc đó chưa có hàng (phiếu POS lập trong lúc kiểm kê bị huỷ chốt?). Huỷ lần đóng "
                          "ca, huỷ các phiếu POS đó rồi lập lại, đóng ca lại.").format(
@@ -175,7 +174,6 @@ def _gan_lo(doc, pl):
                 m["luc"].strftime("%d/%m %H:%M"), ", ".join(sorted({r.get("pos_invoice") or "—" for r in co_lo}))))
             continue
         lo_cu = m.get("lo_cu") or ma_lo_ton_cu(i)
-        truoc = {id(r) for r in x["truoc"]}
         con = {}
         for w in {r.get("warehouse") for r in dong + co_lo}:
             nay = {r.b: flt(r.q) for r in _so_lo(w, [i]) if r.b and r.item == i}
@@ -183,37 +181,27 @@ def _gan_lo(doc, pl):
         for r in co_lo:
             for b, q in _lo_cua_dong(r):
                 con[r.get("warehouse")][b] = con[r.get("warehouse")].get(b, 0.0) - q
-        if vat:
-            for w, lots in con.items():
-                for b, q in lots.items():
-                    if q < -EPS:
-                        bu.append((i, w, b, -q))
-                        lots[b] = 0.0
+        for w, lots in con.items():
+            for b, q in lots.items():
+                if q < -EPS:
+                    bu.append((i, w, b, -q))
+                    lots[b] = 0.0
         for r in dong:
             w, can = r.get("warehouse"), _so_ton(r)
             if can <= EPS:
                 continue
-            if id(r) in truoc and w == m["kho"]:
+            if w == m["kho"]:
                 bu.append((i, w, lo_cu, can))           # số đếm đã trừ: nhập bù đủ số rồi bán ra
                 r.batch_no, r.use_serial_batch_fields = lo_cu, 1
                 continue
             chon = _lay_lo(i, [(b, q) for b, q in con[w].items() if q >= can - EPS], can, lo_cu, ngay)
             if chon:
                 b = chon[0]["batch"]
-            elif vat:
+            else:
                 b = lo_cu
                 thieu = flt(can - max(con[w].get(b, 0.0), 0.0), 6)
                 bu.append((i, w, b, thieu))
                 con[w][b] = con[w].get(b, 0.0) + thieu
-            else:
-                con_lai = ", ".join(f"{b} {so_vn(q)}" for b, q in _lo_dung(
-                    [(b, q) for b, q in con[w].items() if q > EPS], lo_cu, ngay))
-                loi.append(_("Dòng {0}: {1} (phiếu POS {2}, kho {3}) — không lô nào ở kho đủ {4} (lô bán được: {5}). "
-                             "Phiếu POS lập sau lúc bật lô mà bán quá tồn lô — kiểm tra tồn lô ở kho đó (nhập / chuyển "
-                             "hàng vào) rồi đóng ca lại.").format(
-                    r.get("idx"), r.get("item_name") or i, r.get("pos_invoice") or "—", w, so_vn(can),
-                    con_lai or _("không còn lô nào")))
-                continue
             r.batch_no, r.use_serial_batch_fields = b, 1
             con[w][b] = con[w].get(b, 0.0) - can
     if loi:

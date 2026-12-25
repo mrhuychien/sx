@@ -73,8 +73,8 @@ def kiem(ten, dk, ct=""):
     print(f"  {'ok  ' if dk else 'HỎNG'} {ten}{(' — ' + str(ct)) if ct else ''}")
 
 
-def hd(*dong, dt="Sales Invoice", update_stock=1, is_return=0):
-    return D(doctype=dt, update_stock=update_stock, is_return=is_return,
+def hd(*dong, dt="Sales Invoice", update_stock=1, is_return=0, is_consolidated=0):
+    return D(doctype=dt, update_stock=update_stock, is_return=is_return, is_consolidated=is_consolidated,
              items=[D(idx=i, item_name=x[0], warehouse=x[4] if len(x) > 4 else "TP - HGC",
                       **dict(zip(("item_code", "qty", "batch_no", "serial_and_batch_bundle"), x[:4])))
                     for i, x in enumerate(dong, 1)])
@@ -126,6 +126,10 @@ HOI_HET.clear()
 kiem("dòng không có kho: chặn chọn lô, không hỏi kho", thu(hd(("TP-SEN", 10, None, None, None))) is not None
      and HOI_HET == [])
 HET.clear()
+HOI_HET.clear()
+kiem("D265: hoá đơn gộp từ POS lúc đóng ca — không đòi lô (máy gán ngay sau), không hỏi kho",
+     thu(hd(("TP-SEN", 10, None, None), is_consolidated=1)) is None and HOI_HET == [])
+kiem("… phiếu giao / hoá đơn thường vẫn đòi", thu(hd(("TP-SEN", 10, None, None), is_consolidated=0)) is not None)
 hk = open("sx/hooks.py", encoding="utf-8").read()
 import re  # noqa: E402
 

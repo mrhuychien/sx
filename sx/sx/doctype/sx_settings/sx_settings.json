@@ -14,6 +14,7 @@
   "nhom_tet",
   "chan_ban_thieu_lo",
   "cho_ban_thieu",
+  "pos_khong_lo",
   "chan_nhap_chua_xuat_xuong",
   "xuat_xuong_tu_ngay",
   "kho_xuong",
@@ -259,6 +260,13 @@
    "default": "1",
    "label": "Bán thiếu hàng: ghi vào lô chờ, trừ vào lô nhập sau",
    "description": "D261 — hoá đơn bán trừ kho / phiếu giao: thành phẩm mà kho không đủ hàng thì phần thiếu ghi vào lô chờ của mã (phiếu nhập tạm), duyệt phiếu nhập kho TP thì tự trừ vào lô mới nhập. Xem thẻ \"Bán thiếu — lô chờ\" ở màn Quản lý. Bỏ tích = như cũ (ERPNext báo lô âm, không gửi được)."
+  },
+  {
+   "fieldname": "pos_khong_lo",
+   "fieldtype": "Check",
+   "default": "1",
+   "label": "Bán POS không cần chọn lô",
+   "description": "D265 — màn POS không hỏi lô, không báo lô âm; lúc đóng ca máy tự gán lô (lô tồn cũ, rồi hạn gần trước; bỏ lô đang thu hồi, chưa duyệt xuất xưởng, hết hạn), không đủ thì phần thiếu ghi vào lô chờ. Quầy không còn chặn bán lô thu hồi — hàng thu hồi phải chuyển ra khỏi kho cửa hàng. Bỏ tích = chọn lô ở quầy như cũ. Đổi xong thì tải lại màn POS."
   },
   {
    "default": "1",

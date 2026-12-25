@@ -331,6 +331,51 @@ bớt thì không huỷ, báo rõ mã, lô, còn bao nhiêu — phải huỷ ch�
 trong ngày ra **đúng mã lô cũ** (lô của phiếu đã huỷ không còn hàng thì được dùng lại),
 không thành `…-2`.
 
+## Bán POS không cần lô — máy gán lô lúc đóng ca (D265)
+
+- **Hỏi**: "Có cách nào xử lý khi bán pos không cần lô nữa được không? phức tạp kinh" → "Làm POS không cần lô".
+- **Dùng**:
+  - **Lúc bán**: chọn hàng, gõ số lượng, thu tiền. Không ô lô, không bảng chọn lô, không báo lô âm. Bán quá **tổng** tồn
+    của cửa hàng thì POS vẫn báo hết hàng như cũ.
+  - **Đóng ca**: máy tự gán lô cho hoá đơn gộp. Không đủ lô thì ca vẫn đóng được, phần thiếu vào **lô chờ** (D261), báo
+    cam "Đóng ca — thiếu lô": mã, kho, số thiếu, phiếu nhập tạm. Nhập / chuyển hàng về kho đó thì tự trừ (D261, D263).
+- **Vì sao làm được**: phiếu POS không ghi sổ kho; hàng chỉ ra khỏi sổ lúc đóng ca (POS Invoice Merge Log → Sales Invoice
+  gộp). Mã hàng vẫn quản lý lô, chỉ quầy không phải chọn.
+- **Luật**:
+  - Thứ tự lô lúc đóng ca: lô **tồn cũ** `-TONCU` trước (hàng cũ chưa rõ hạn — D191), rồi **hạn gần trước**. Bỏ lô đang thu
+    hồi, chưa duyệt xuất xưởng, hết hạn, lô chờ. Một dòng lấy nhiều lô được. Số còn = số nhỏ hơn giữa giờ ghi sổ hoá đơn
+    và hiện tại.
+  - Thiếu lô thì vào lô chờ kể cả khi **tắt** "Bán thiếu hàng: ghi vào lô chờ" và kể cả mã không phải thành phẩm — khách đã
+    cầm hàng về. Mỗi (mã, kho) **một** phiếu nhập tạm. Huỷ lần đóng ca thì phiếu nhập tạm huỷ theo.
+  - **Khách trả hàng ở quầy**: phiếu trả cũng không lô; lúc đóng ca hàng về **đúng lô của hoá đơn gốc**. Dòng gốc bán lúc
+    chưa có lô / không tìm được → lô tồn cũ của mã. Phiếu gốc bán có lô (trước bản này) vẫn trả về lô đó.
+  - Màn POS mở từ trước lúc cập nhật còn gửi lô lên: máy bỏ lô. Dòng đã chọn nhiều lô (gói lô) thì giữ.
+  - Ca **vắt qua** lúc kiểm kê bật lô: phiếu lập trước lúc bật vẫn theo D198 / D200; phiếu lập sau thì theo đây — câu chặn
+    "Không gán được lô … không lô nào ở kho đủ" không còn.
+  - Hoá đơn bán, phiếu giao cho đại lý: **chọn lô như cũ**. Mã có số serial: không đụng.
+  - Tắt: SX Settings → **"Bán POS không cần chọn lô"** (mặc định bật), tải lại màn POS. Tắt giữa ca: phiếu không lô đã bán
+    vẫn đóng ca được.
+- **Mất gì**:
+  - Truy xuất khách lẻ chỉ **gần đúng**: lô ghi theo hạn gần, không phải hộp khách cầm thật.
+  - Quầy **không còn chặn bán lô thu hồi / chưa duyệt xuất xưởng** (không biết lô). Hàng thu hồi phải **chuyển ra khỏi kho
+    cửa hàng** (kho cách ly / trả về).
+- **Giới hạn**:
+  - Trong ca, hàng đã bán ở quầy chưa trừ khỏi lô nào: hoá đơn / phiếu giao xuất từ **chính kho cửa hàng** lúc đó thấy lô
+    còn nhiều hơn thật; lấy mất thì tới lúc đóng ca phần thiếu vào lô chờ.
+  - Bán lẻ mã **Product Bundle**: thành phần có lô vẫn do ERPNext tự chọn như trước, không qua phần này.
+  - ERPNext version-16 bản mới hơn 16.15.1: mở lại phiếu POS **nháp** rồi bấm vào dòng hàng thì màn POS tự đọc cờ lô của mã,
+    có thể hiện lại ô lô. Bản đang chạy (16.15.1) không có chuyện này.
+- **Mã**: `sx/va_erpnext.py` (bản vá 3: `get_item_details` trả lời phiếu POS "mã không lô"; bản vá 1 nhận thêm tham số của
+  ERPNext bản sau), `sx/api/pos_lo.py` (`bo_lo_pos`, `truoc_kiem_gop`, `_dong_ca`, `_lo_tra`, `_tra_pos`), `sx/api/lo_cu.py`
+  (`_gan_lo` chỉ còn phiếu lập trước lúc bật lô), `sx/api/banhang.py`, `sx/hooks.py` (`before_validate` của POS Invoice, Sales
+  Invoice), SX Settings `pos_khong_lo`. Portal không đổi, build vẫn **sx-183**.
+- **Test**: `test-poslo.py` (**129**), `test-vaerpnext.py` (**40**), `test-kiemke.py` (ca vắt qua lúc bật lô, chạy `pos_lo` thật),
+  `test-banlo.py`. Điều kiện của ERPNext 16.15.1 chép nguyên văn: đòi lô ở phiếu POS, dựng gói lô, tìm gói lô gốc khi trả
+  hàng. **Thử phá: 67/67 kiểu phá đều làm test đỏ.**
+- **Chưa thử trên bench thật**: bán một phiếu, trả một phiếu, đóng ca, huỷ đóng ca. Thử ở một quầy trước.
+- **Deploy**: `git pull` → `bench --site <site> migrate` → `bench restart` → **tải lại màn POS ở mọi quầy**. Ca đang mở không
+  phải đóng trước.
+
 ## Thẻ "Tồn kho thành phẩm" ở tab Nhập kho — cảnh báo đang âm kho (D264)
 
 - **Hỏi**: "đưa báo cáo tồn kho vào tab Nhập kho trên app sản xuất kèm cảnh báo đang âm kho".
@@ -424,8 +469,8 @@ không thành `…-2`.
      — lô chờ"** (cột trái, gập sẵn; dòng gập nhắc số mã nợ / số mã trừ được ngay / nợ cũ nhất) → **TRỪ VÀO LÔ ĐANG
      CÓ** → xem trước (lô mới nhất trước) → xác nhận hai lần.
 - **Luật**:
-  - Chỉ hoá đơn bán **trừ kho** và phiếu giao; **không** phiếu POS (thu ngân thấy hết hàng ngay), không phiếu trả hàng,
-    không hoá đơn gộp từ POS. Chỉ mã thành phẩm có quản lý lô, không mã đang tạm tắt lô (D198).
+  - Chỉ hoá đơn bán **trừ kho** và phiếu giao, không phiếu trả hàng. Phiếu POS: lúc bán không, lúc **đóng ca** thì hoá đơn
+    gộp thiếu lô cũng ghi vào lô chờ (D265 — mọi mã có lô, không theo ô tắt ở dưới). Còn lại chỉ mã thành phẩm có quản lý lô, không mã đang tạm tắt lô (D198).
   - Lô đang **thu hồi / chưa duyệt xuất xưởng** không lấp chỗ thiếu — thiếu vào lô chờ (lô người lập CHỌN thì vẫn lấy
     trước, chốt thu hồi chặn đúng lý do như D222). Số sót trên lô chờ không tính là hàng bán được.
   - Huỷ hoá đơn / phiếu giao → huỷ các phiếu xuất trả nợ của nó (lô mới nhận lại hàng) rồi phiếu nhập tạm — hook
@@ -441,7 +486,7 @@ không thành `…-2`.
   - Quyền: thẻ `locho` chỉ vai **Quản lý**; `danh_sach / xem_tra / tra` đều `guard_card("locho")` ở dòng đầu; `tra` chỉ
     nhận POST, cả hoặc không (savepoint), máy chủ tính lại lúc bấm, bắt buộc có mã + kho.
 - **Không làm**: không cho lô âm thật; không tự đoán HSD cho phần đã giao; không trừ nợ từ kho khác kho đã bán (chuyển
-  hàng về đúng kho rồi trừ); phiếu POS không dùng lô chờ.
+  hàng về đúng kho rồi trừ).
 - **Giới hạn**:
   - **Phiếu nhập kho TP phải ghi ĐỦ số đã làm, gồm cả số hộp đã giao trước** — phần đã giao được trừ khỏi lô mới; ghi
     thiếu phần đó thì kho bị trừ hai lần.
@@ -1740,14 +1785,15 @@ không thành `…-2`.
     kèm HSD — để đối chiếu với lô trên thùng hàng đã giao. Sai lô: huỷ chứng từ, chọn lại lô cho dòng rồi gửi lại.
   - Chứng từ **đặt tay ngày giờ ghi sổ** (ghi lùi): số còn từng lô lấy số nhỏ hơn giữa lúc ghi sổ và hiện tại — lô đã
     bán bớt sau lúc đó, lô nhập sau lúc đó không lấy (ERPNext kiểm cả phần sau ngày ghi sổ).
-- Không xét: hoá đơn không trừ kho, trả hàng, **hoá đơn gộp từ POS lúc đóng ca** (dòng đã mang gói lô từ phiếu POS /
-  D198 gán lô).
+- Không xét: hoá đơn không trừ kho, trả hàng. **Hoá đơn gộp từ POS lúc đóng ca** đi đường riêng — D265.
 - Test `test-poslo.py` thêm: hoá đơn / phiếu giao chia đúng, các loại không xét, lô người lập chọn bị khoá vẫn trước
   (phiếu POS thì xuống cuối), ghi lùi ngày, lời báo sau khi gửi, thứ tự hook (chia lô sau `tam_tat_lo` + W06, báo lại
   trước `bat_lai_lo` — D198 vẫn đứng cuối).
 - Đổi hooks, không đổi DocType: `git pull` → `bench --site site1.local migrate` (xoá cache hooks) → `bench restart`.
 
 ## POS: một dòng phải gộp nhiều lô mới đủ — báo lô âm dù các lô cộng lại thừa đủ (D221)
+
+> Từ D265 quầy không chọn lô nữa — phần này chỉ còn chạy khi **tắt** SX Settings → "Bán POS không cần chọn lô".
 
 - **Hỏi** (22/10/2026): mã còn tồn 2 lô, bán bằng POS một số lượng mà phải gộp 2 lô mới đủ → POS báo lô âm.
 - **Nguyên nhân — cách màn POS của ERPNext 16 gắn lô**: mỗi dòng giỏ hàng mang **một** lô (ô `batch_no`). Lô được chọn
@@ -2237,7 +2283,7 @@ bench --site site1.local execute sx.api.pos_huy.lap_lai --kwargs "{'ngay': '2026
     giờ từng phiếu POS) → lúc gửi / huỷ, mã **tạm tắt lô rồi bật lại ngay**, cùng giao dịch → ghi sổ không lô, đúng như
     lúc lập. Lúc bật lô của mã đọc từ phiếu kiểm kê đã chốt (lúc bấm chốt).
   - hoá đơn gộp từ POS **lẫn** phiếu lập sau lúc bật lô (đã có lô, hoặc máy POS còn nhớ mã chưa có lô) → không tắt lô
-    được; **gán lô** cho dòng không lô: lô tồn cũ trước, rồi HSD sớm nhất (bỏ lô thu hồi, lô hết hạn), một lô đủ số cả
+    được; **gán lô** cho dòng không lô (từ D265: chỉ dòng của phiếu lập **trước** lúc bật lô; phiếu lập sau xem D265): lô tồn cũ trước, rồi HSD sớm nhất (bỏ lô thu hồi, lô hết hạn), một lô đủ số cả
     dòng theo tồn lúc ghi sổ. Riêng phiếu POS lập trước lúc bật lô mà bán ở **chính kho đã kiểm kê**: số đếm đã trừ phần
     đó, gán lô là trừ hai lần → chặn, nói cách tách (huỷ lần đóng ca, huỷ các phiếu POS lập sau lúc bật lô, đóng ca lại,
     lập lại các phiếu đó).

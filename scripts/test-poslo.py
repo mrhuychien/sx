@@ -60,6 +60,15 @@ def get_available_batches(kwargs):
     return OrderedDict(TON.get(k, {}))
 
 
+POS_KHONG_LO = [0]     # SX Settings pos_khong_lo — phần D221 / D222 / D261 chạy với POS còn chọn lô (tắt); D265 bật
+SERIAL = set()
+DB = {}                # (doctype, tên) → {field: giá trị} cho frappe.db.get_value
+LO_CO = set()          # Batch đang có
+frappe.db = types.SimpleNamespace(
+    get_value=lambda dt, n, f: DB.get((dt, n), {}).get(f), exists=lambda dt, n: n in LO_CO,
+    set_value=lambda dt, n, v, update_modified=True: DB.setdefault((dt, n), {}).update(v))
+
+
 def get_all(dt, filters=None, fields=None):
     assert dt == "Batch" and fields == ["name", "expiry_date"], (dt, fields)
     HOI_LO.append(list(filters["name"][1]))
@@ -110,8 +119,22 @@ def nhap_tam(doc, r, so, lo):
 
 mod("sx.api.lo_cho", bat=lambda: BAT[0], la_lo_cho=lambda b: bool(b) and str(b).endswith("-CHO"),
     lo_cho_cua=lambda item: f"{item}-CHO", nhap_tam=nhap_tam)
-mod("sx.utils", items_tp=lambda fields=None: [_dict(name=i) for i in sorted(TP)])
-frappe.get_cached_value = lambda dt, name, f: 0 if (dt, f) == ("Item", "has_batch_no") and name in KHONG_LO else 1
+mod("sx.utils", items_tp=lambda fields=None: [_dict(name=i) for i in sorted(TP)],
+    get_settings=lambda: _dict(pos_khong_lo=POS_KHONG_LO[0]), la_lo_ton_cu=lambda b: str(b).endswith("-TONCU"))
+
+
+def get_cached_value(dt, name, f):
+    assert dt == "Item" and f in ("has_batch_no", "has_serial_no"), (dt, f)
+    return int(name not in KHONG_LO) if f == "has_batch_no" else int(name in SERIAL)
+
+
+frappe.get_cached_value = get_cached_value
+MOC = {}               # sx.api.lo_cu.moc_bat_lo
+mod("sx.api.lo_cu", moc_bat_lo=lambda: MOC)
+mod("sx.api.mfg", tao_batch=lambda item, lo: LO_CO.add(lo) or lo)
+for g in ("sx.sx", "sx.sx.doctype", "sx.sx.doctype.sx_kiem_ke"):
+    mod(g).__path__ = []
+mod("sx.sx.doctype.sx_kiem_ke.sx_kiem_ke", ma_lo_ton_cu=lambda item: f"{item}-TONCU")
 
 sp = importlib.util.spec_from_file_location("sx.api.pos_lo", "sx/api/pos_lo.py")
 PL = importlib.util.module_from_spec(sp)
@@ -319,7 +342,7 @@ kiem("hoá đơn không trừ kho: không xét (không hỏi số còn, không d
      and r.batch_no == "SEN-A")
 r = dong("r1", lo="SEN-A", qty=6)
 hd(r, is_consolidated=1)
-kiem("hoá đơn gộp từ POS lúc đóng ca: không xét (lô đã có từ phiếu POS / D198; phiếu POS đang gộp còn tính giữ chỗ)",
+kiem("hoá đơn gộp từ POS lúc đóng ca: dòng đã có lô không xét (phiếu POS đang gộp còn tính giữ chỗ)",
      not GOI and not GOI_TON and r.batch_no == "SEN-A")
 r = dong("r1", lo="SEN-A", qty=6)
 hd(r, is_return=1)
@@ -526,6 +549,213 @@ PL.bao_chia(d)
 kiem("… chia đủ (không lô chờ) vẫn tiêu đề \"Đã chia lô\", không nhắc lô chờ", MSG and MSG[0].title == "Đã chia lô"
      and "LÔ CHỜ" not in MSG[0].msg, MSG)
 
+print("\n-- D265: POS không cần lô — lúc bán --")
+POS_KHONG_LO[0] = 1
+
+
+def khong(name, **k):
+    return dong(name, lo=None, **k)
+
+
+def pos_gui(*rows, **k):
+    """Phiếu POS đi hết đường gửi: before_validate → (ERPNext validate) → before_submit."""
+    GOI.clear(), GOI_TON.clear(), NHAP.clear(), MSG.clear()
+    d = phieu(*rows, **k)
+    PL.bo_lo_pos(d)
+    d.loi_validate = [r.name for r in rows if pos_doi_lo(r)]
+    PL.chia_lo(d)
+    return d
+
+
+def pos_doi_lo(d):
+    """erpnext pos_invoice.py (16.15.1) validate_serialised_or_batched_item — "Please select Batch No." (chép nguyên)."""
+    return bool(d.get("has_batch_no") and ((not d.use_serial_batch_fields and not d.serial_and_batch_bundle)
+                                           or (d.use_serial_batch_fields and not d.batch_no)))
+
+
+def ban_moi_tu_chon(row):
+    """version-16 mới: make_bundle_using_old_serial_batch_fields tự chọn lô cho dòng trống lô khi cờ này còn 1."""
+    return not row.batch_no and bool(row.get("use_serial_batch_fields") and row.qty > 0)
+
+
+TON[("TP-SEN", "CH Ba")] = OrderedDict([("SEN-A", 3), ("SEN-B", 5)])
+r = khong("r1", qty=6)
+d = pos_gui(r)
+kiem("phiếu POS không lô: gửi được, không gói lô, không hỏi số còn, không lô chờ", not d.loi_validate and not GOI
+     and not GOI_TON and not NHAP and not r.batch_no and not r.serial_and_batch_bundle, (d, GOI))
+kiem("… ERPNext bản mới không tự chọn lô (use_serial_batch_fields = 0)", not ban_moi_tu_chon(r) and not erpnext_dung_o_lo(r))
+r = dong("r1", lo="SEN-A", qty=50, has_batch_no=1)
+d = pos_gui(r)
+kiem("màn POS mở từ trước lúc cập nhật còn gửi lô: bỏ lô (bán quá lô cũng không báo lô âm)", not d.loi_validate
+     and r.batch_no is None and not GOI and not erpnext_dung_o_lo(r), r)
+r = khong("r1", has_batch_no=1)
+kiem("… còn gửi cờ has_batch_no mà chưa chọn lô: bản gốc đòi lô, sau hook thì qua", pos_doi_lo(r)
+     and not pos_gui(r).loi_validate, r)
+r = khong("r1")
+r.serial_and_batch_bundle = "SABB-CU"
+pos_gui(r)
+kiem("… dòng đã chọn nhiều lô (gói lô) ở màn cũ: giữ nguyên dòng", r.serial_and_batch_bundle == "SABB-CU"
+     and r.use_serial_batch_fields == 1, r)
+r = dong("r1", lo="SEN-A", qty=6)
+lam(r)
+kiem("… lúc lưu có gì điền lại ô lô thì trước khi gửi vẫn bỏ", r.batch_no is None and not GOI, (r, GOI))
+SERIAL.add("MAY")
+r = dong("r1", item="MAY", lo="MAY-1", has_batch_no=1)
+r.serial_no = "S1"
+PL.bo_lo_pos(phieu(r))
+kiem("mã quản lý số serial: không đụng", r.batch_no == "MAY-1" and r.use_serial_batch_fields == 1 and r.has_batch_no == 1, r)
+r = dong("r1", item="TP-LE", lo=None)
+PL.bo_lo_pos(phieu(r))
+kiem("mã không quản lý lô: không đụng", r.use_serial_batch_fields == 1)
+POS_KHONG_LO[0] = 0
+r = dong("r1", lo="SEN-A", qty=6, has_batch_no=1)
+pos_gui(r)
+kiem("tắt trong SX Settings: chọn lô ở quầy và chia lô như cũ (D221)", GOI and GOI[0]["batches"] == {"SEN-A": 3, "SEN-B": 3}
+     and r.has_batch_no == 1, (r, GOI))
+POS_KHONG_LO[0] = None
+r = dong("r1", lo="SEN-A", qty=6)
+pos_gui(r)
+kiem("site chưa migrate (chưa có ô): coi như bật", not GOI and r.batch_no is None, r)
+POS_KHONG_LO[0] = 1
+
+print("\n-- D265: đóng ca — hoá đơn gộp gán lô --")
+
+
+def ca(*rows, **k):
+    for r in rows:
+        r.use_serial_batch_fields = 0
+    MSG.clear()
+    d = hd(*rows, **dict(dict(name="SI-CA", is_consolidated=1, set_posting_time=1), **k))
+    PL.bao_chia(d)
+    return d
+
+
+def goi():
+    return [(g["voucher_detail_no"], dict(g["batches"])) for g in GOI]
+
+
+TON[("TP-SEN", "CH Ba")] = OrderedDict([("SEN-A", 3), ("SEN-B", 5)])
+r1, r2, r3 = khong("r1", qty=2), khong("r2", qty=4), khong("r3", qty=2)
+d = ca(r1, r2, r3)
+kiem("lô hạn gần trừ trước, dòng sau lấy tiếp phần còn lại, một dòng nhiều lô được",
+     goi() == [("r1", {"SEN-A": 2}), ("r2", {"SEN-A": 1, "SEN-B": 3}), ("r3", {"SEN-B": 2})], GOI)
+kiem("… gói lô gắn hoá đơn gộp, đúng số dòng; dòng mang gói, không ô lô; ERPNext không dựng thêm",
+     all(g["voucher_type"] == "Sales Invoice" and g["voucher_no"] == "SI-CA" for g in GOI)
+     and [g["qty"] for g in GOI] == [2, 4, 2] and [r.serial_and_batch_bundle for r in (r1, r2, r3)]
+     == ["SABB-1", "SABB-2", "SABB-3"] and not any(erpnext_dung_o_lo(r) or ban_moi_tu_chon(r) for r in (r1, r2, r3)), GOI)
+kiem("… đủ lô thì không nhập tạm, không báo gì; số còn một (mã, kho) hỏi một lượt (giờ ghi sổ + hiện tại)", not NHAP and not MSG
+     and len(GOI_TON) == 2, (NHAP, MSG, GOI_TON))
+TON[("TP-SEN", "CH Ba")] = OrderedDict([("SEN-X", 9), ("SEN-A", 3), ("SEN-Y", 9), ("SEN-B", 5), ("TP-SEN-CHO", 7),
+                                        ("SEN-TONCU", 2)])
+THU_HOI.add("SEN-X")
+CHUA_DUYET.add("SEN-Y")
+ca(khong("r1", qty=8))
+kiem("lô tồn cũ (chưa rõ hạn) trước, rồi hạn gần; bỏ lô thu hồi, chưa duyệt xuất xưởng, lô chờ",
+     [list(g["batches"].items()) for g in GOI] == [[("SEN-TONCU", 2), ("SEN-A", 3), ("SEN-B", 3)]] and not NHAP, GOI)
+d = ca(khong("r1", qty=9, item_name="Bánh sen"), khong("r2", qty=4, item_name="Bánh sen"), khong("r3", qty=1))
+kiem("bán quá số lô bán được: lấy hết 10, thiếu 4 vào LÔ CHỜ — không đụng lô thu hồi, đóng ca không kẹt",
+     goi() == [("r1", {"SEN-TONCU": 2, "SEN-A": 3, "SEN-B": 4}), ("r2", {"SEN-B": 1, "TP-SEN-CHO": 3}),
+               ("r3", {"TP-SEN-CHO": 1})], GOI)
+kiem("… nhiều dòng thiếu cùng mã, kho: MỘT phiếu nhập tạm tổng số thiếu", NHAP == [("SI-CA", "r2", 4, "TP-SEN-CHO")], NHAP)
+kiem("… gửi xong báo một lần: mã, kho, số thiếu, phiếu nhập tạm", len(MSG) == 1 and MSG[0].title == "Đóng ca — thiếu lô"
+     and "• Bánh sen · CH Ba: thiếu 4 (phiếu nhập tạm MAT-STE-T1)" in MSG[0].msg, MSG)
+BAT[0] = False
+ca(khong("r1", qty=11))
+BAT[0] = True
+kiem("… tắt \"Bán thiếu hàng: ghi vào lô chờ\" thì đóng ca vẫn dùng lô chờ (khách đã cầm hàng về)",
+     NHAP and NHAP[0][2] == 1, NHAP)
+THU_HOI.clear(), CHUA_DUYET.clear()
+TON[("NVL-DUONG", "CH Ba")] = OrderedDict([("DUONG-1", 1)])
+ca(khong("r1", item="NVL-DUONG", qty=2.5))
+kiem("mã có lô KHÔNG phải thành phẩm cũng gán, thiếu cũng vào lô chờ (không kẹt ca)",
+     goi() == [("r1", {"DUONG-1": 1, "NVL-DUONG-CHO": 1.5})], GOI)
+TON[("TP-SEN", "CH Ba")] = OrderedDict([("SEN-A", 5), ("SEN-B", 5)])
+TON[("TP-SEN", "CH Le")] = OrderedDict([("SEN-B", 1)])
+ca(dong("r1", lo="SEN-A", qty=4), khong("r2", qty=2), khong("r3", qty=1, kho="CH Le"))
+kiem("dòng đã mang ô lô (lo_cu vừa gán) trừ ra trước, dù đứng sau hay trước; kho nào tính kho đó",
+     goi() == [("r2", {"SEN-A": 1, "SEN-B": 1}), ("r3", {"SEN-B": 1})], GOI)
+r = khong("r1", qty=2)
+r.serial_and_batch_bundle = "SABB-POS"
+ca(r, khong("r2", qty=1, stock_qty=6, cf=6))
+kiem("dòng đã có gói lô từ phiếu POS: giữ nguyên, không trừ lần hai (số còn đã trừ phiếu POS đó); thùng tính theo hộp",
+     r.serial_and_batch_bundle == "SABB-POS" and goi() == [("r2", {"SEN-A": 5, "SEN-B": 1})], GOI)
+TON_NAY[("TP-SEN", "CH Ba")] = OrderedDict([("SEN-A", 1), ("SEN-B", 9)])
+ca(khong("r1", qty=5))
+kiem("số còn = nhỏ hơn giữa giờ ghi sổ và hiện tại", goi() == [("r1", {"SEN-A": 1, "SEN-B": 4})], GOI)
+TON_NAY.clear()
+r1, r2 = khong("r1", item="TP-LE", qty=2), khong("r2", item="MAY", qty=1)
+ca(r1, r2)
+kiem("mã không lô / mã serial: không đụng", not GOI and not NHAP and not r1.serial_and_batch_bundle)
+d = phieu(khong("r1", qty=2), doctype="Sales Invoice", name="SI-CA", update_stock=1, is_consolidated=1)
+d.flags.sx_tam_tat_lo = ["TP-SEN"]
+GOI.clear()
+PL.chia_lo(d)
+kiem("mã đang tạm tắt lô (D198 — bán trước lúc bật lô): ghi không lô", not GOI)
+POS_KHONG_LO[0] = 0
+ca(khong("r1", qty=2))
+kiem("tắt cài đặt giữa ca: phiếu POS không lô đã bán vẫn đóng ca được", goi() == [("r1", {"SEN-A": 2})], GOI)
+POS_KHONG_LO[0] = 1
+ca(khong("r1", qty=2), update_stock=0)
+kiem("hoá đơn gộp không trừ kho: không gán", not GOI)
+r1, r2 = khong("r1", qty=2), dong("r2", lo="SEN-A")
+PL.truoc_kiem_gop(phieu(r1, r2, doctype="Sales Invoice", update_stock=1, is_consolidated=1))
+kiem("lúc lưu hoá đơn gộp: dòng không lô không để ERPNext tự điền ô lô; dòng có lô giữ nguyên",
+     r1.use_serial_batch_fields == 0 and r2.use_serial_batch_fields == 1 and r2.batch_no == "SEN-A")
+r1 = khong("r1", qty=2)
+PL.truoc_kiem_gop(phieu(r1, doctype="Sales Invoice", update_stock=1))
+kiem("… hoá đơn bán thường: không đụng (ERPNext vẫn tự điền lô như cũ)", r1.use_serial_batch_fields == 1)
+
+print("\n-- D265: khách trả hàng ở quầy --")
+
+
+def tra_tim_goi(row, field):
+    """erpnext stock_controller.py (16.15.1) get_reference_ids: dòng nào ERPNext đi tìm gói lô của dòng gốc (chép nguyên)."""
+    return bool(row.get(field) and not row.get("use_serial_batch_fields") and not row.get("serial_and_batch_bundle"))
+
+
+DB[("POS Invoice Item", "goc-co")] = {"serial_and_batch_bundle": "SABB-G"}
+DB[("POS Invoice Item", "goc-khong")] = {}
+r1, r2, r3 = (khong("r1", qty=-1, pos_invoice_item="goc-khong", has_batch_no=1),
+              khong("r2", qty=-1, pos_invoice_item="goc-co"), dong("r3", lo="SEN-A", qty=-1, pos_invoice_item="goc-khong"))
+for r in (r1, r2):
+    r.use_serial_batch_fields = 0
+d = phieu(r1, r2, r3, is_return=1)
+PL.bo_lo_pos(d)
+kiem("phiếu POS trả hàng: dòng không lô bỏ cờ đòi lô; dòng có lô giữ lô", not pos_doi_lo(r1) and r3.batch_no == "SEN-A", d)
+kiem("… để nguyên thì ERPNext đi tìm gói lô dòng gốc (không có → báo \"No Serial / Batches are available for return\")",
+     tra_tim_goi(r1, "pos_invoice_item"))
+PL.chia_lo(d)
+kiem("… sau hook: dòng gốc bán không lô → không đi tìm, gửi được, vẫn không lô", not tra_tim_goi(r1, "pos_invoice_item")
+     and not r1.batch_no and not ban_moi_tu_chon(r1) and not erpnext_dung_o_lo(r1), r1)
+kiem("… dòng gốc bán CÓ lô (trước lúc bật): vẫn trả về đúng lô gốc như cũ", tra_tim_goi(r2, "pos_invoice_item")
+     and r3.batch_no == "SEN-A", (r2, r3))
+
+DB[("Sales Invoice Item", "si-co")] = {"serial_and_batch_bundle": "SABB-1"}
+DB[("Sales Invoice Item", "si-khong")] = {}
+MOC["TP-BOT"] = {"lo_cu": "BOTX-TONCU"}
+LO_CO.add("BOTX-TONCU")
+r1, r2, r3, r4 = (khong("r1", qty=-1, sales_invoice_item="si-co"), khong("r2", qty=-1, sales_invoice_item="si-khong"),
+                  khong("r3", qty=-1, item="TP-BOT"), dong("r4", lo="SEN-A", qty=-1, sales_invoice_item="si-co"))
+d = hd(r1, r2, r3, r4, is_consolidated=1, is_return=1)
+kiem("hoá đơn trả gộp: dòng gốc có gói lô → ERPNext dựng từ gói lô gốc (về đúng lô đã bán)",
+     tra_tim_goi(r1, "sales_invoice_item") and not r1.batch_no, r1)
+kiem("… dòng gốc không gói lô / không tìm được dòng gốc → lô tồn cũ của mã (lô lúc bật lô nếu có), ERPNext dựng từ ô lô",
+     r2.batch_no == "TP-SEN-TONCU" and r3.batch_no == "BOTX-TONCU" and not tra_tim_goi(r2, "sales_invoice_item")
+     and erpnext_dung_o_lo(r2) and erpnext_dung_o_lo(r3), (r2, r3))
+kiem("… lô tồn cũ chưa có thì tạo: KHÔNG hạn (không bị chốt hết hạn / xuất xưởng), ghi rõ nguồn",
+     "TP-SEN-TONCU" in LO_CO and DB[("Batch", "TP-SEN-TONCU")]["expiry_date"] is None
+     and "D265" in DB[("Batch", "TP-SEN-TONCU")]["description"] and ("Batch", "BOTX-TONCU") not in DB, DB)
+kiem("… dòng đã có lô: giữ; không chia, không nhập tạm", r4.batch_no == "SEN-A" and not GOI and not NHAP)
+
+print("\n-- cài đặt D265 --")
+import json  # noqa: E402
+
+cd = json.load(open("sx/sx/doctype/sx_settings/sx_settings.json", encoding="utf-8"))
+o = next((f for f in cd["fields"] if f["fieldname"] == "pos_khong_lo"), {})
+kiem("SX Settings có ô \"Bán POS không cần chọn lô\", mặc định BẬT, ngay sau lô chờ; nói rõ chuyện lô thu hồi",
+     o.get("fieldtype") == "Check" and o.get("default") == "1" and "thu hồi" in o.get("description", "")
+     and cd["field_order"][cd["field_order"].index("cho_ban_thieu") + 1] == "pos_khong_lo", o)
+
 print("\n-- dây nối --")
 ns = {}
 exec(open("sx/hooks.py", encoding="utf-8").read(), ns)
@@ -533,6 +763,9 @@ de = ns["doc_events"]
 kiem("hook before_submit của POS Invoice: chia lô ĐỨNG ĐẦU, rồi mới chốt thu hồi / xuất xưởng (xét đúng các lô sẽ ghi)",
      de["POS Invoice"]["before_submit"] == ["sx.api.pos_lo.chia_lo", "sx.api.thuhoi.kiem_xuat",
                                            "sx.api.xuatxuong.kiem_ban"])
+kiem("D265: bỏ lô / cờ đòi lô TRƯỚC khi ERPNext kiểm phiếu POS; hoá đơn gộp cũng chuẩn bị trước lúc lưu",
+     de["POS Invoice"]["before_validate"] == "sx.api.pos_lo.bo_lo_pos"
+     and de["Sales Invoice"]["before_validate"] == "sx.api.pos_lo.truoc_kiem_gop")
 kiem("… phiếu POS gửi xong không báo (thu ngân đang bán)", "sx.api.pos_lo.bao_chia" not in de["POS Invoice"]["on_submit"])
 for dt in ("Sales Invoice", "Delivery Note"):
     ev = de[dt]

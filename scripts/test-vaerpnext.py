@@ -357,6 +357,80 @@ except Exception as e:
 bt.get_available_batches = goc_gb
 LOG.clear()
 
+print("\n-- D265: POS không cần lô --")
+SET = {"v": True}
+apis = types.ModuleType("sx.api")
+apis.__path__ = []
+plo = types.ModuleType("sx.api.pos_lo")
+plo.khong_lo = lambda: SET["v"] if SET["v"] != "hong" else 1 / 0
+sys.modules["sx.api"], sys.modules["sx.api.pos_lo"] = apis, plo
+CTX_VAO = []
+
+
+def gbd(ctx, item, overwrite_warehouse=True):
+    """get_basic_details của ERPNext — phần liên quan lô."""
+    CTX_VAO.append((ctx.get("batch_no"), overwrite_warehouse))
+    return _dict(item_code=item["name"], warehouse="CH Tuệ Tĩnh - HGC", stock_qty=1, uom="Hộp", batch_no=ctx.get("batch_no"),
+                 has_batch_no=item.get("has_batch_no"), has_serial_no=item.get("has_serial_no"))
+
+
+gid.get_basic_details = gbd
+V._va_pos_khong_lo()
+V._va_pos_khong_lo()
+kiem("get_basic_details bọc MỘT lớp", gid.get_basic_details.__wrapped__ is gbd)
+va_ = ["_va_update_stock", "_va_pos_khong_lo"]
+goc_ham = {n: getattr(V, n) for n in va_}
+CHAY = []
+for n in va_:
+    setattr(V, n, lambda n=n: CHAY.append(n))
+V._DA_VA = False
+V.va()
+for n in va_:
+    setattr(V, n, goc_ham[n])
+kiem("va() áp cả hai bản vá", CHAY == va_, CHAY)
+LOG.clear()
+TH = {"name": "TH170", "has_batch_no": 1}
+LO.clear()
+LO.update({"TH170-HSD100727": 50})
+
+
+def pos_lay(item=TH, **k):
+    """get_item_details thu gọn đúng thứ tự: get_basic_details rồi update_stock (Stock Settings tự tạo gói lô bật)."""
+    c = ctx_pos(**k)
+    o = gid.get_basic_details(c, item, False)
+    gid.update_stock(c, o, None)
+    return o
+
+
+GOI_LO.clear()
+o = pos_lay()
+kiem("màn POS hỏi mã có lô → has_batch_no 0, không lô, không tự chọn lô (không hỏi số lô)", o.has_batch_no == 0
+     and not o.batch_no and not GOI_LO, (o, GOI_LO))
+kiem("… tham số khác chuyển nguyên cho ERPNext", CTX_VAO[-1] == (None, False), CTX_VAO)
+o = pos_lay(batch_no="TH170-HSD100727")
+kiem("… giỏ cũ còn mang lô: bỏ, không tra giá theo lô", not o.batch_no and CTX_VAO[-1][0] is None, (o, CTX_VAO[-1]))
+o = pos_lay(item={"name": "MAY", "has_batch_no": 1, "has_serial_no": 1}, serial_no="S1")
+kiem("mã có số serial: không đụng", o.has_batch_no == 1)
+c = ctx_hd(batch_no="L1")
+o = gid.get_basic_details(c, {"name": "LS100", "has_batch_no": 1})
+kiem("hoá đơn bán / phiếu giao: vẫn quản lý lô như cũ", o.has_batch_no == 1 and o.batch_no == "L1" and CTX_VAO[-1][1] is True)
+SET["v"] = False
+o = pos_lay()
+kiem("tắt trong SX Settings: POS chọn lô như cũ", (o.has_batch_no, o.batch_no) == (1, "TH170-HSD100727"), o)
+SET["v"] = "hong"
+LOG.clear()
+o = pos_lay()
+kiem("đọc cài đặt lỗi: như tắt, ghi Error Log, vẫn thêm được hàng", o.has_batch_no == 1 and len(LOG) == 1
+     and "D265" in LOG[0]["title"], (o, LOG))
+LOG.clear()
+NHAN = []
+gid.update_stock = lambda ctx, out, doc=None, has_locked_rate=False: NHAN.append(has_locked_rate)
+V._va_update_stock()
+gid.update_stock(ctx_pos(), out_lo(), None, has_locked_rate=True)
+kiem("ERPNext bản sau gọi update_stock thêm tham số (has_locked_rate): không sập, chuyển nguyên", NHAN == [True], NHAN)
+gid.update_stock = GOC
+V._va_update_stock()
+
 print("\n-- an toàn của hook --")
 V.va()
 kiem("gọi lại nhiều lần: vẫn MỘT lớp bọc", gid.update_stock.__wrapped__ is GOC)

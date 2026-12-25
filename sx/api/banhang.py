@@ -17,7 +17,8 @@ Phiếu trả hàng (is_return) không xét: lô trả về lấy theo hoá đơ
 
 D261: dòng chưa chọn lô mà kho KHÔNG còn lô bán được nào cho nó (hết hàng, hoặc các dòng khác của chứng từ đã lấy hết)
 thì không chặn — không có lô nào để chọn; phần thiếu ghi vào lô chờ (pos_lo.chia_lo → sx.api.lo_cho), trừ vào lô nhập
-kho sau. Kho còn hàng thì vẫn phải chọn lô theo HSD trên thùng; lô đó không đủ thì chia_lo lấy thêm lô khác rồi mới tới
+kho sau. D265: hoá đơn gộp từ POS lúc đóng ca — thu ngân không chọn lô, máy gán lô ngay sau bước này (pos_lo._dong_ca)
+→ không chặn. Kho còn hàng thì vẫn phải chọn lô theo HSD trên thùng; lô đó không đủ thì chia_lo lấy thêm lô khác rồi mới tới
 lô chờ.
 """
 
@@ -45,13 +46,14 @@ def kiem_lo_ban(doc, method=None):
     tam = set(getattr(doc.flags, "sx_tam_tat_lo", None) or [])
     thieu, khong_lo = [], []
     cho = None
+    gop = doc.doctype == "Sales Invoice" and cint(doc.get("is_consolidated"))
     for r in doc.get("items") or []:
         if r.item_code not in tp or flt(r.get("qty")) <= 0 or r.item_code in tam:
             continue
         if not cint(frappe.get_cached_value("Item", r.item_code, "has_batch_no")):
             khong_lo.append(r)
             continue
-        if not (r.get("batch_no") or r.get("serial_and_batch_bundle")):
+        if not (r.get("batch_no") or r.get("serial_and_batch_bundle")) and not gop:
             if cho is None:
                 from sx.api.lo_cho import bat
                 cho = bat()

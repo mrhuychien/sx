@@ -75,7 +75,8 @@ doc_events = {
     # KHÔNG lô như lúc lập — tạm tắt lô đứng ĐẦU before_submit / before_cancel, bật lại đứng CUỐI on_submit / on_cancel.
     # D222: dòng bán quá số còn của lô đang chọn → chia sang các lô khác (như POS, D221) — sau chốt thiếu lô, trước chốt
     # thu hồi / xuất xưởng (xét đúng các lô sẽ ghi); gửi xong báo lại các dòng đã chia (on_submit, sau các chốt).
-    "Sales Invoice": {"validate": ["sx.api.thuhoi.kho_tra_ve", "sx.qc.kiem_xe.validate"],
+    "Sales Invoice": {"before_validate": "sx.api.pos_lo.truoc_kiem_gop",
+                      "validate": ["sx.api.thuhoi.kho_tra_ve", "sx.qc.kiem_xe.validate"],
                       "before_submit": ["sx.api.lo_cu.tam_tat_lo", "sx.api.banhang.kiem_lo_ban", "sx.api.pos_lo.chia_lo",
                                         "sx.api.thuhoi.kiem_xuat", "sx.api.xuatxuong.kiem_ban",
                                         "sx.qc.kiem_xe.before_submit"],
@@ -94,7 +95,8 @@ doc_events = {
     # (lô mới nhận lại) rồi phiếu nhập tạm của nó — đứng trước bat_lai_lo (D198: bật lại lô đứng CUỐI).
     # D221: dòng POS bán quá số còn của lô đang gắn → chia sang các lô khác (một gói lô nhiều lô) — đứng ĐẦU, để chốt
     # thu hồi / xuất xưởng xét đúng các lô sẽ ghi.
-    "POS Invoice": {"before_submit": ["sx.api.pos_lo.chia_lo", "sx.api.thuhoi.kiem_xuat", "sx.api.xuatxuong.kiem_ban"],
+    "POS Invoice": {"before_validate": "sx.api.pos_lo.bo_lo_pos",
+                    "before_submit": ["sx.api.pos_lo.chia_lo", "sx.api.thuhoi.kiem_xuat", "sx.api.xuatxuong.kiem_ban"],
                     "on_submit": ["sx.api.thuhoi.kiem_xuat", "sx.api.xuatxuong.kiem_ban"]},
     # D263: chuyển kho đưa hàng vào kho đang nợ lô chờ → tự trừ nợ (sau chốt thu hồi); huỷ phiếu chuyển → gỡ phần đã trừ
     # TRƯỚC khi ERPNext rút hàng (before_cancel — on_cancel thì lô đã âm, không huỷ được).

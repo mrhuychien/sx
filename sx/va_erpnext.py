@@ -21,6 +21,13 @@ trong cache, tiến trình mới không nhất thiết import lại app trước
    cũ vẫn nằm trên sổ dù kho đã xuất. Vá: dòng cần hơn một lô thì ô lô = lô HSD GẦN NHẤT còn hàng (trừ phần các dòng
    khác của phiếu đã lấy, như ERPNext); lúc gửi sx.api.pos_lo chia phần thiếu theo HSD (D221 / D222). Giá theo lô (nếu
    có) theo lô mới. Lô người lập chọn, dòng một lô đủ số: không đụng. Bản vá lỗi thì giữ lô ERPNext chọn, ghi Error Log.
+
+3. POS không cần lô (D265) — get_basic_details với phiếu POS
+   Không phải lỗi: màn POS hỏi lô khi get_item_details trả has_batch_no = 1 (mở bảng chọn lô, hiện ô lô, bỏ hàng khỏi
+   giỏ nếu chưa chọn lô), và ERPNext tự gắn một lô cho dòng ở update_stock cũng nhờ cờ đó. SX Settings bật "Bán POS không
+   cần chọn lô" → với POS Invoice trả has_batch_no = 0, không lô: màn POS coi như mã thường. Chỉ câu trả lời cho phiếu
+   POS — mã hàng vẫn quản lý lô, lô gán lúc đóng ca (sx.api.pos_lo). Mã có số serial: không đụng. Bọc get_basic_details vì
+   get_item_details luôn gọi nó (update_stock chỉ gọi khi Stock Settings bật tự tạo gói lô).
 """
 
 import frappe
@@ -36,10 +43,11 @@ def va(*args, **kwargs):
     if _DA_VA:
         return
     _DA_VA = True
-    try:
-        _va_update_stock()
-    except Exception:
-        frappe.log_error(title="sx: không áp được bản vá ERPNext (D205)", message=frappe.get_traceback())
+    for viec in (_va_update_stock, _va_pos_khong_lo):
+        try:
+            viec()
+        except Exception:
+            frappe.log_error(title="sx: không áp được bản vá ERPNext (D205)", message=frappe.get_traceback())
 
 
 def _va_update_stock():
@@ -51,10 +59,10 @@ def _va_update_stock():
     if goc is None or getattr(goc, "_sx_va", False):
         return
 
-    def update_stock(ctx, out, doc=None):
+    def update_stock(ctx, out, doc=None, *args, **kwargs):      # ERPNext bản sau thêm tham số (has_locked_rate)
         if doc is None:
             doc = frappe._dict(items=[], selling_price_list=ctx.get("price_list") or ctx.get("selling_price_list"))
-        ra = goc(ctx, out, doc)
+        ra = goc(ctx, out, doc, *args, **kwargs)
         try:
             _lo_hsd_gan(ctx, out, doc)
         except Exception:
@@ -64,6 +72,44 @@ def _va_update_stock():
     update_stock._sx_va = True
     update_stock.__wrapped__ = goc
     gid.update_stock = update_stock
+
+
+def _va_pos_khong_lo():
+    """Bản vá 3 (đầu module)."""
+    try:
+        from erpnext.stock import get_item_details as gid
+    except ImportError:
+        return
+    goc = getattr(gid, "get_basic_details", None)
+    if goc is None or getattr(goc, "_sx_va", False):
+        return
+
+    def get_basic_details(ctx, item, *args, **kwargs):
+        bo = _pos_bo_lo(ctx, item)
+        if bo:
+            ctx["batch_no"] = None          # giỏ cũ còn mang lô: không tra giá theo lô, không trả lô về
+        out = goc(ctx, item, *args, **kwargs)
+        if bo:
+            out.update({"has_batch_no": 0, "batch_no": None})
+        return out
+
+    get_basic_details._sx_va = True
+    get_basic_details.__wrapped__ = goc
+    gid.get_basic_details = get_basic_details
+
+
+def _pos_bo_lo(ctx, item):
+    """Phiếu POS của mã có lô (không serial), SX Settings đang bật POS không cần lô. Phiếu trả hàng cũng vậy. Đọc cài đặt
+    lỗi thì coi như tắt (chọn lô như cũ), ghi Error Log — không làm hỏng việc thêm hàng vào giỏ."""
+    if ctx.get("doctype") != "POS Invoice" or not item.get("has_batch_no") or item.get("has_serial_no"):
+        return False
+    try:
+        from sx.api.pos_lo import khong_lo
+
+        return khong_lo()
+    except Exception:
+        frappe.log_error(title="sx: không đọc được cài đặt POS không cần lô (D265)", message=frappe.get_traceback())
+        return False
 
 
 def _lo_hsd_gan(ctx, out, doc):
