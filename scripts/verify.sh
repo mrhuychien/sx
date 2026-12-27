@@ -324,9 +324,14 @@ python3 scripts/test-poslo.py > /tmp/sx-poslo.log 2>&1 \
 
 # D113: hai QC ghi vào hộp cùng ngày. Trước D113 lần lưu của người này XOÁ dòng của
 # người kia (ghi đè cả bảng) mà không ai biết.
+# D267: lịch sử sửa ghi hộp — mỗi số đổi một dòng (ai, từ bao nhiêu thành bao nhiêu), mốc copy gửi nhóm, xoá cả bảng vẫn còn
+# vết, QC chỉ thấy phần mình, lịch sử lỗi không chặn ghi hộp. Bài .mjs: nút Lịch sử sửa trong Chromium thật.
 python3 scripts/test-ghihop.py > /tmp/sx-ghihop.log 2>&1 \
   && tail -1 /tmp/sx-ghihop.log \
   || { cat /tmp/sx-ghihop.log; loi=1; }
+node scripts/test-lichsughop.mjs > /tmp/sx-lichsughop.log 2>&1 \
+  && tail -1 /tmp/sx-lichsughop.log \
+  || { cat /tmp/sx-lichsughop.log; loi=1; }
 
 # D235: công khoán ẩn khỏi bảng ghi hộp (tính lương kiểu khác) — một chỗ lọc cho màn Ghi hộp, mã quét, in thẻ QR;
 # lệnh ẩn theo TÊN không ẩn nhầm (trùng tên, thiếu dấu, gõ một đoạn) và báo dữ liệu tháng này của người sắp ẩn.

@@ -16,7 +16,7 @@
    "hidden": 0,
    "is_query_report": 0,
    "label": "Sản xuất hằng ngày",
-   "link_count": 4,
+   "link_count": 5,
    "onboard": 0,
    "type": "Card Break"
   },
@@ -60,6 +60,17 @@
    "label": "Bảng vào hộp",
    "link_count": 0,
    "link_to": "SX Bang Vao Hop",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Lịch sử sửa ghi hộp",
+   "link_count": 0,
+   "link_to": "SX Lich Su Ghi Hop",
    "link_type": "DocType",
    "onboard": 0,
    "type": "Link"
@@ -644,7 +655,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-12-24 09:00:00.000000",
+ "modified": "2026-12-27 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "SX",
  "name": "SX",

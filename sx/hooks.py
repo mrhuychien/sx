@@ -36,10 +36,11 @@ doc_events = {
     # D121: QC chấm (lưu / chốt bảng vào hộp) -> trừ nợ vào hộp ngay lúc đó, thay vì
     # mỗi lần mở thẻ sổ nợ.
     # D123: lưu / xoá bảng -> ngày đó cần đồng bộ lương (không còn chốt Vào hộp).
+    # D267: mỗi số đổi trên bảng -> một dòng lịch sử (mọi đường ghi: màn Ghi hộp, Tết, công khoán chung, Desk).
     "SX Bang Vao Hop": {"on_update": ["sx.api.khotp.doi_soat_sau_cham",
-                                      "sx.api.dongbo.sau_luu_bang"],
+                                      "sx.api.dongbo.sau_luu_bang", "sx.api.lichsughop.sau_luu"],
                         "on_submit": "sx.api.khotp.doi_soat_sau_cham",
-                        "on_trash": "sx.api.dongbo.sau_luu_bang"},
+                        "on_trash": ["sx.api.dongbo.sau_luu_bang", "sx.api.lichsughop.truoc_xoa"]},
     "SX Nhap Bot": {
         "on_submit": "sx.api.tang1.on_submit_nhap_bot",
         "on_cancel": "sx.api.tang1.on_cancel_nhap_bot",

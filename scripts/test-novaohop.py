@@ -538,7 +538,7 @@ kiem("… và nợ đã đóng trong sổ", all(x.trang_thai == "Đã chấm bù
 hk = open("sx/hooks.py", encoding="utf-8").read()
 kiem("hook gắn vào lưu bảng vào hộp (đối soát nợ + đồng bộ lương D123)",
      '"SX Bang Vao Hop": {"on_update": ["sx.api.khotp.doi_soat_sau_cham",' in hk
-     and '"sx.api.dongbo.sau_luu_bang"]' in hk)
+     and '"sx.api.dongbo.sau_luu_bang", "sx.api.lichsughop.sau_luu"]' in hk)
 
 print("\n-- huỷ phiếu nhập, bỏ qua --")
 lam_sach()

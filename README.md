@@ -331,6 +331,32 @@ bớt thì không huỷ, báo rõ mã, lô, còn bao nhiêu — phải huỷ ch�
 trong ngày ra **đúng mã lô cũ** (lô của phiếu đã huỷ không còn hàng thì được dùng lại),
 không thành `…-2`.
 
+## Ghi hộp: lịch sử sửa + mốc gửi nhóm (D267)
+
+- **Hỏi**: "em thêm cho a lịch sử chỉnh sửa vào phần ghi hộp để theo dõi lịch sử nhé. lịch sử nên theo dõi kiểu gì nhỉ. quy trình
+  là ghi hộp sau đó cuối ngày copy gửi vào nhóm, ai khiếu kiện gì thì sửa lại".
+- **Kiểu theo dõi đã chọn**: theo **từng số đổi**, chia bằng **mốc đã gửi nhóm**. Câu hỏi lúc khiếu nại là "lúc gửi số của tôi
+  bao nhiêu, ai đổi, đổi lúc nào" — nên mặc định chỉ bày phần sửa **sau khi gửi**, không bày cả trăm dòng ghi trong ngày.
+- **Dùng**: màn Ghi hộp → **Lịch sử sửa** (cạnh hai nút Copy; ngày đã chốt / ngày cũ cũng mở được):
+  - mỗi dòng: công nhân, mã hàng · cách làm (hoặc ăn ca / ăn đêm / làm theo giờ), giờ sửa · người sửa, ~~120~~ → 110;
+  - vạch xanh **✓ Copy gửi nhóm 18:05 · ai · cả ngày / phần thay đổi**;
+  - lọc **Sau khi gửi / Sửa, xoá / Tất cả** (chưa gửi thì mở ra ở Sửa, xoá); tìm tên không cần dấu.
+- **Luật**:
+  - Bấm *Copy sản lượng gửi nhóm* hoặc *Copy thay đổi* là ghi mốc (máy không biết có dán vào Zalo thật hay không). Copy lại khi
+    chưa đổi gì thì không thêm mốc. Ghi mốc lỗi (mất mạng) thì vẫn copy được và báo.
+  - Đường nào sửa bảng vào hộp cũng vào lịch sử: màn Ghi hộp, vào hộp Tết, ghi cho công khoán chung, sửa ở Desk.
+  - Cộng gộp theo người × mã × cách làm × QC ghi: hai dòng 50 + 70, sửa 50 thành 40 thì ghi 120 → 110.
+  - Quyền xem như màn Ghi hộp (D113): quản lý thấy hết; QC thấy phần **mình ghi** (kể cả khi quản lý sửa), việc mình làm, ăn
+    ca / giờ. Quản lý copy = gửi cả bảng; QC copy = gửi phần của mình — "sau khi gửi" tính theo đúng phần đó.
+  - Chỉ thêm, không ai sửa / xoá được dòng lịch sử (kể cả ở Desk). Xoá hết dòng, xoá cả bảng thì lịch sử vẫn còn.
+  - Lịch sử lỗi thì **không chặn** ghi hộp, chỉ ghi Error Log.
+- **Không làm**: không bắt ghi lý do khi sửa; không có nút trả về số cũ.
+- **Giới hạn**: chỉ có vết **từ lúc cập nhật bản này** — số ghi trước đó không có. Sửa lúc mất mạng thì giờ ghi là giờ máy chủ nhận.
+- **Mã**: `sx/api/lichsughop.py` (hook `sau_luu` / `truoc_xoa`, API `da_gui` / `danh_sach`), DocType **SX Lich Su Ghi Hop**,
+  `components/lichsughop.js`, `cards/vaohop.js`, `hooks.py`. Build **sx-185**.
+- **Test**: `test-ghihop.py` (hook + quyền), `test-lichsughop.mjs` (Chromium thật). Thử phá **51/51** kiểu phá đều làm test đỏ.
+- **Chưa thử trên bench thật.** Deploy: `git pull` → `bench --site <site> migrate` (có DocType mới) → `bench restart` → tải lại trang.
+
 ## Ghi hộp: xoá sản lượng phải xác nhận lại (D266)
 
 - **Hỏi**: "Khi xóa sản lượng thì cần 1 bước confirm xác nhận lại tránh trường hợp vô tình hóa đi mất".

@@ -107,6 +107,7 @@ export async function render({ container, boot, call, ensureNgay }) {
     <div class="sx-vh-actions">
       <button type="button" class="sx-btn" id="sx-vh-copy">Copy sản lượng gửi nhóm</button>
       <button type="button" class="sx-btn" id="sx-vh-copydoi">Copy thay đổi</button>
+      <button type="button" class="sx-btn" id="sx-vh-lichsu">Lịch sử sửa</button>
       <button type="button" class="sx-btn" id="sx-vh-inthe">In thẻ quét</button>
     </div>
     <div class="sx-muted sx-vh-copy-tt" id="sx-vh-copy-tt" hidden></div>
@@ -360,14 +361,20 @@ export async function render({ container, boot, call, ensureNgay }) {
   const tenHang = (code) => { const k = tenSPKhoan(code); return k && k !== code ? k : tenSP(code); };
   const tenNguoi = (ma) => tenNgan[ma] || ma;
   const khoiHienTai = () => khoiSanLuong(theoNguoi(), ngayTin, tenHang, anCa, tenNguoi);   // D231: kèm ăn
-  const nhoDaCopy = (k) => { ghiDaGui(khoaGui, anhChup(k)); veCopy(); };
+  const nhoDaCopy = (k, kieu) => {
+    ghiDaGui(khoaGui, anhChup(k));
+    veCopy();
+    // D267: mốc "đã gửi nhóm" nằm ở máy chủ — lịch sử biết sửa nào là SAU khi gửi, xem ở máy nào cũng thấy.
+    call('sx.api.lichsughop.da_gui', { ngay: ngayTin, kieu })
+      .catch((e) => toastErr(`Đã copy, nhưng chưa ghi được mốc gửi vào lịch sử: ${e.message}`));
+  };
 
   container.querySelector('#sx-vh-copy').addEventListener('click', () => {
     if (!coGiDeCopy(theoNguoi(), anCa)) {
       toastErr('Chưa có sản lượng hay suất ăn nào của công nhân để copy.'); return;
     }
     const k = khoiHienTai();
-    chepVaoClipboard(vanBanTuKhoi(k), () => nhoDaCopy(k));
+    chepVaoClipboard(vanBanTuKhoi(k), () => nhoDaCopy(k, 'ca_ngay'));
   });
 
   container.querySelector('#sx-vh-copydoi').addEventListener('click', () => {
@@ -378,7 +385,18 @@ export async function render({ container, boot, call, ensureNgay }) {
     const k = khoiHienTai();
     const vb = vanBanThayDoi(dg, k);
     if (!vb) { toast(`Chưa có gì thay đổi so với lần copy ${lucCopy(dg.luc)}.`); return; }
-    chepVaoClipboard(vb, () => nhoDaCopy(k), 'Đã copy phần thay đổi');
+    chepVaoClipboard(vb, () => nhoDaCopy(k, 'thay_doi'), 'Đã copy phần thay đổi');
+  });
+
+  // D267: lịch sử sửa của ngày đang xem — xem được cả ngày đã chốt.
+  container.querySelector('#sx-vh-lichsu').addEventListener('click', async (e) => {
+    const nut = e.currentTarget;
+    nut.disabled = true;
+    try {
+      const { moLichSu } = await import('/assets/sx/sx/components/lichsughop.js');
+      await moLichSu({ call, ngay: ngayTin, tenNguoi: (ma) => tenNgan[ma], tenHang });
+    } catch (err) { toastErr(err.message); }
+    nut.disabled = false;
   });
 
   // Dòng dưới hai nút copy: lần copy cuối trên máy này + ai đổi từ đó; nút "Copy thay đổi" kèm số người đổi.

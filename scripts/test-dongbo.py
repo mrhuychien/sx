@@ -574,7 +574,7 @@ kiem("D206: gỡ liên kết nợ đơn giá trỏ vào phiếu ngày (không th
 print("\n-- dây nối --")
 hk = open("sx/hooks.py", encoding="utf-8").read()
 kiem("lưu / xoá bảng vào hộp → đồng bộ lương", '"sx.api.dongbo.sau_luu_bang"' in hk
-     and '"on_trash": "sx.api.dongbo.sau_luu_bang"' in hk)
+     and '"on_trash": ["sx.api.dongbo.sau_luu_bang", "sx.api.lichsughop.truoc_xoa"]' in hk)
 kiem("job dự phòng 5 phút", '"*/5 * * * *": ["sx.api.dongbo.chay_tat_ca"]' in hk)
 kiem("không còn hook huỷ chốt cũ", "on_cancel_ngay" not in hk)
 c = open("sx/sx/doctype/sx_ngay_san_xuat/sx_ngay_san_xuat.py", encoding="utf-8").read()

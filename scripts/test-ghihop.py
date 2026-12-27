@@ -428,5 +428,218 @@ kiem("màn Ghi hộp: lối Làm theo giờ, bàn số giờ lẻ, gửi khoá g
 kiem("… mức trên màn khớp MUC_GIO của server", [(k, kg) for k, kg, _h in BVH.MUC_GIO]
      == [("so_gio", "don_gia_gio"), ("so_gio_2", "don_gia_gio_2")])
 
+print("\n-- D267: lịch sử sửa (hook thật, gắn đúng như hooks.py) --")
+HK = {}
+exec(open("sx/hooks.py", encoding="utf-8").read(), HK)
+LS = nap("sx.api.lichsughop", "sx/api/lichsughop.py")
+SU, LOG, HONG_LS = [], [], []
+frappe.log_error = lambda *a, **k: LOG.append(k)
+frappe.get_traceback = lambda: "vet"
+
+
+def chay_hook(viec, doc):
+    ds = HK["doc_events"]["SX Bang Vao Hop"].get(viec) or []
+    for h in [ds] if isinstance(ds, str) else ds:
+        if h.startswith("sx.api.lichsughop."):
+            getattr(LS, h.rsplit(".", 1)[1])(doc, viec)
+
+
+class SuDoc(Doc):
+    def insert(self, ignore_permissions=False):
+        if HONG_LS:
+            raise Loi("Table 'tabSX Lich Su Ghi Hop' doesn't exist")
+        assert ignore_permissions, "QC không có quyền tạo — phải ghi hộ"
+        SU.append(_dict({k: v for k, v in self.items() if k != "_flags"}, name=f"ls{len(SU)}",
+                        creation=f"2026-10-05 10:00:{len(SU):02d}.000001"))
+
+
+def bang_luu(self):
+    truoc = _nap_bang(self["name"]) if self["name"] in BANG else None
+    self["get_doc_before_save"] = lambda: truoc
+    LUU_GOC(self)
+    self["doctype"] = "SX Bang Vao Hop"
+    chay_hook("on_update", self)
+    return self
+
+
+def bang_xoa(self, **k):
+    d = _nap_bang(self["name"])             # như frappe.delete_doc: nạp lại từ DB rồi chạy on_trash
+    d["doctype"] = "SX Bang Vao Hop"
+    chay_hook("on_trash", d)
+    BANG.pop(self["name"], None)
+
+
+def ls_get_all(dt, filters=None, fields=None, order_by=None, limit=None, **k):
+    if dt == "User":
+        return [_dict(name=u, full_name={"qcA@x": "Lan", "qcB@x": "Hoa"}.get(u)) for u in filters["name"][1]]
+    ds = [r for r in SU if str(r.ngay) == str(filters["ngay"])]
+    ds = sorted(ds, key=lambda r: r.creation, reverse="desc" in (order_by or ""))[:limit or None]
+    return [_dict({f: r.get(f) for f in fields}) for r in ds]
+
+
+LUU_GOC = BangDoc.save
+BangDoc.save, BangDoc.delete = bang_luu, bang_xoa
+nd_cu = frappe.new_doc
+frappe.new_doc = lambda dt: SuDoc() if dt == LS.DT else nd_cu(dt)
+frappe.get_all = ls_get_all
+N = "2026-10-05"
+
+
+def moi(tu):
+    return [(r.viec, r.nhan_vien, r.muc, r.san_pham, r.truoc, r.sau, r.nguoi) for r in SU[tu:]]
+
+
+def ghi(rows, **k):
+    n = len(SU)
+    return luu(rows, **k), moi(n)
+
+
+BANG.clear()
+la("qcA@x")
+a, s = ghi([dong("NV1", "SEN", 120), dong("NV2", "SEN", 80), dong("CONG_NHAT", "TT", 40)], biet=[],
+           an_ca=[{"nhan_vien": "NV1", "an_ca": 1, "so_gio": 2.5}])
+kiem("ghi mới: mỗi số một dòng Thêm (hộp, ăn ca, giờ), công nhật mang mã giả", sorted(s) == sorted([
+    ("Thêm", "NV1", "hop", "SEN", 0, 120, "qcA@x"), ("Thêm", "NV2", "hop", "SEN", 0, 80, "qcA@x"),
+    ("Thêm", "CONG_NHAT", "hop", "TT", 0, 40, "qcA@x"), ("Thêm", "NV1", "an_ca", "", 0, 1, "qcA@x"),
+    ("Thêm", "NV1", "so_gio", "", 0, 2.5, "qcA@x")]), s)
+kiem("… dòng giờ kèm đơn giá lúc đó; ghi đúng NGÀY của phiếu", next(r for r in SU if r.muc == "so_gio").don_gia == 33000.0
+     and all(str(r.ngay) == N for r in SU), SU)
+
+
+def lai(**doi):
+    """Mọi dòng máy đang có; doi = {mã nhân viên: số mới | None = xoá}."""
+    bg = PT._bang_summary("NSX-1")["dong"]
+    return [dong(r["nhan_vien"], r["san_pham"], doi.get(r["nhan_vien"], r["so_hop"]), r["name"]) for r in bg
+            if doi.get(r["nhan_vien"], 1) is not None], [r["name"] for r in bg]
+
+
+r_, b_ = lai()
+_, s = ghi(r_, biet=b_)
+kiem("lưu lại không đổi số → không thêm dòng nào", s == [], s)
+la("qcB@x")
+_, s = ghi([dong("NV1", "SEN", 5)], biet=[])
+kiem("QC khác ghi cùng người cùng mã → là Thêm của phần QC đó, không phải Sửa số của QC đầu",
+     s == [("Thêm", "NV1", "hop", "SEN", 0, 5, "qcB@x")] and SU[-1].chu == "qcB@x", s)
+
+la("qcA@x")
+kiem("copy gửi nhóm → một mốc, của phần QC đó", LS.da_gui(N, "ca_ngay") == {"moi": True}
+     and (SU[-1].viec, SU[-1].chu, SU[-1].ghi_chu) == ("Gửi nhóm", "qcA@x", "Cả ngày"), SU[-1])
+n = len(SU)
+kiem("… copy lại khi chưa đổi gì → không thêm mốc", LS.da_gui(N, "ca_ngay") == {"moi": False} and len(SU) == n)
+r_, b_ = lai(NV1=110)
+_, s = ghi(r_, biet=b_)
+kiem("khiếu nại → sửa 120 thành 110: một dòng Sửa, đúng số trước / sau", s == [
+    ("Sửa", "NV1", "hop", "SEN", 120, 110, "qcA@x")], s)
+kiem("… copy lại sau khi sửa → thêm mốc", LS.da_gui(N, "thay_doi")["moi"] and SU[-1].ghi_chu == "Phần thay đổi")
+la("ql@x", "SX Quan Ly")
+bg = PT._bang_summary("NSX-1")["dong"]
+_, s = ghi([dong(r["nhan_vien"], r["san_pham"], r["so_hop"], r["name"]) for r in bg if r["nhan_vien"] != "NV2"],
+           biet=[r["name"] for r in bg])
+kiem("quản lý xoá dòng của QC A: Xoá 80, người làm = quản lý, vẫn thuộc phần của A", s == [
+    ("Xoá", "NV2", "hop", "SEN", 80, 0, "ql@x")] and SU[-1].chu == "qcA@x", s)
+bg = PT._bang_summary("NSX-1")["dong"]
+_, s = ghi([dong(r["nhan_vien"], r["san_pham"], r["so_hop"], r["name"]) for r in bg], biet=[r["name"] for r in bg],
+           an_ca=[{"nhan_vien": "NV1", "so_gio": 0}, {"nhan_vien": "NV3", "an_dem": 1}])
+kiem("bỏ giờ / chấm ăn đêm: chỉ hai mục đó, ăn ca của NV1 không bị ghi là đổi", sorted(s) == sorted([
+    ("Xoá", "NV1", "so_gio", "", 2.5, 0, "ql@x"), ("Thêm", "NV3", "an_dem", "", 0, 1, "ql@x")]), s)
+kiem("… giờ đã bỏ vẫn còn đơn giá trong lịch sử", next(r for r in SU if r.viec == "Xoá" and r.muc == "so_gio").don_gia
+     == 33000.0)
+
+ds = LS.danh_sach(N)
+kiem("quản lý xem: đủ mọi dòng, mới nhất trước, có tên người làm + giờ phút", ds["xem_het"]
+     and [d["name"] for d in ds["dong"]] == [r.name for r in SU[::-1]]
+     and ds["dong"][-1]["ten_nguoi"] == "Lan" and ds["dong"][-1]["luc"] == "2026-10-05 10:00"
+     and ds["dong"][0]["ten_nguoi"] == "ql@x", ds["dong"][:2])
+sg = {(d["viec"], d["nhan_vien"], d["muc"], d["sau"]): d["sau_gui"] for d in ds["dong"]}
+kiem("sau khi gửi: sửa / xoá phần của A sau mốc của A; ghi trước mốc thì không", sg[("Sửa", "NV1", "hop", 110)]
+     and sg[("Xoá", "NV2", "hop", 0)] and not sg[("Thêm", "NV1", "hop", 120)] and not sg[("Thêm", "NV1", "hop", 5)], sg)
+la("qcB@x")
+r_, b_ = lai(NV1=7)
+ghi(r_, biet=b_)
+ds = LS.danh_sach(N)["dong"]
+kiem("QC B xem: chỉ phần của mình + ăn ca / giờ; không thấy số hộp, không thấy mốc gửi của QC A (D113)",
+     {(d["viec"], d["nhan_vien"], d["sau"]) for d in ds if d["muc"] == "hop"} == {("Thêm", "NV1", 5), ("Sửa", "NV1", 7)}
+     and not any(d["viec"] == "Gửi nhóm" for d in ds) and any(d["muc"] == "an_ca" for d in ds)
+     and not any("chu" in d for d in ds), ds)
+kiem("… B chưa gửi nên sửa của B không phải sau khi gửi, dù A đã gửi",
+     not any(d["sau_gui"] for d in ds if d["muc"] == "hop"), ds)
+la("ql@x", "SX Quan Ly")
+kiem("… quản lý xem cũng vậy: mốc của A không tính cho số của B", not LS.danh_sach(N)["dong"][0]["sau_gui"]
+     and LS.danh_sach(N)["dong"][0]["sau"] == 7, LS.danh_sach(N)["dong"][0])
+la("qcA@x")
+kiem("QC A thấy việc quản lý làm trên dòng của mình", any(d["viec"] == "Xoá" and d["nhan_vien"] == "NV2"
+     and d["nguoi"] == "ql@x" for d in LS.danh_sach(N)["dong"]))
+la("ql@x", "SX Quan Ly")
+LS.da_gui(N)
+kiem("quản lý gửi = gửi cả bảng", SU[-1].chu == "")
+la("qcB@x")
+r_, b_ = lai(NV1=9)
+ghi(r_, biet=b_)
+ds = LS.danh_sach(N)["dong"]
+kiem("… sửa của QC B sau đó là sau khi gửi; B thấy mốc của quản lý", ds[0]["sau_gui"] and ds[0]["sau"] == 9
+     and ds[1]["viec"] == "Gửi nhóm", ds[:2])
+
+print("\n-- D267: hàng chờ, dòng cũ, xoá cả bảng, lỗi --")
+BANG["BVH-1"]["dong"][0]["nguoi_ghi"] = None
+nv0 = BANG["BVH-1"]["dong"][0]["nhan_vien"]
+la("ql@x", "SX Quan Ly")
+bg = PT._bang_summary("NSX-1")["dong"]
+_, s = ghi([dong(r["nhan_vien"], r["san_pham"], r["so_hop"], r["name"]) for r in bg], biet=[r["name"] for r in bg])
+kiem("dòng cũ chưa có người ghi được gán lúc lưu → không ghi là đổi", s == []
+     and BANG["BVH-1"]["dong"][0]["nguoi_ghi"] == "ql@x", s)
+bg = PT._bang_summary("NSX-1")["dong"]
+con = sum(r["so_hop"] for r in bg)
+an = [{"nhan_vien": r["nhan_vien"], "an_ca": 0, "an_dem": 0, "so_gio": 0, "so_gio_2": 0} for r in BANG["BVH-1"]["an_ca"]]
+_, s = ghi([], biet=[r["name"] for r in bg], an_ca=an)
+kiem("xoá hết → bảng mất (D106) nhưng lịch sử còn, đủ mọi số đã xoá", "BVH-1" not in BANG and con
+     and sum(x[4] for x in s if x[2] == "hop") == con and all(x[0] == "Xoá" and x[5] == 0 for x in s)
+     and {x[2] for x in s} >= {"hop", "an_ca", "an_dem"}, s)
+kiem("… xem lại ngày đó vẫn được", len(LS.danh_sach(N)["dong"]) == len(SU))
+n = len(SU)
+kiem("xoá bảng đã huỷ → không ghi Xoá lần nữa", LS.truoc_xoa(_dict(docstatus=2, doctype="SX Bang Vao Hop", name="X")) is None
+     and len(SU) == n and not LOG)
+BANG["BVH-CU"] = {"name": "BVH-CU", "dong": [{"name": "c1", "nhan_vien": "NV1", "san_pham": "SEN", "so_hop": 50,
+                                               "nguoi_ghi": "qcA@x"}], "an_ca": []}
+sd = _nap_bang("BVH-CU")
+sd["dong"][0].update({"name": "m1", "so_hop": 45})
+sd.update({"amended_from": "BVH-CU", "doctype": "SX Bang Vao Hop", "get_doc_before_save": lambda: None, "ngay_sx": "NSX-1"})
+LS.sau_luu(sd)
+kiem("bản sửa đổi (amend) so với bản bị huỷ: Sửa 50 → 45, không phải Thêm 45", moi(n) == [
+    ("Sửa", "NV1", "hop", "SEN", 50, 45, "ql@x")], moi(n))
+BANG.clear()
+la("qcA@x")
+a, s = ghi([dong("NV1", "SEN", 50), dong("NV1", "SEN", 70)], biet=[])
+kiem("hai dòng cùng người cùng mã → cộng gộp 120", s == [("Thêm", "NV1", "hop", "SEN", 0, 120, "qcA@x")], s)
+d1, d2 = a["dong"]
+_, s = ghi([dong("NV1", "SEN", 40, d1["name"]), dong("NV1", "SEN", 70, d2["name"])], biet=[d1["name"], d2["name"]])
+kiem("… sửa một dòng 50 → 40: tổng 120 → 110", s == [("Sửa", "NV1", "hop", "SEN", 120, 110, "qcA@x")], s)
+BANG.clear()
+HONG_LS.append(1)
+la("qcA@x")
+a = luu([dong("NV1", "SEN", 10)], biet=[])
+kiem("chưa migrate / ghi lịch sử lỗi → vẫn lưu được số hộp, có Error Log", a and a["tong_hop"] == 10 and LOG
+     and "D267" in LOG[-1]["title"], LOG)
+HONG_LS.clear()
+for ten, f in (("danh_sach", lambda: LS.danh_sach(N)), ("da_gui", lambda: LS.da_gui(N))):
+    la("tk@x", "SX Thu Kho")
+    try:
+        f(); loi = None
+    except frappe.PermissionError as e:
+        loi = e
+    kiem(f"thủ kho (không có quyền ghi hộp) gọi {ten} → chặn", loi is not None)
+la("qcA@x")
+try:
+    LS.da_gui(N, "lạ"); loi = None
+except Loi as e:
+    loi = e
+kiem("kiểu gửi lạ → báo lỗi, không ghi mốc", loi is not None and SU[-1].viec != "Gửi nhóm")
+JD = json.load(open("sx/sx/doctype/sx_lich_su_ghi_hop/sx_lich_su_ghi_hop.json", encoding="utf-8"))
+kiem("DocType: đủ ô đang ghi; không vai nào sửa / tạo / xoá tay được; không ô Link (chặn xoá phiếu ngày, tài khoản)",
+     {k for r in SU for k in r} - {"name", "creation"} <= {f["fieldname"] for f in JD["fields"]}
+     and not any(p.get(k) for p in JD["permissions"] for k in ("write", "create", "delete"))
+     and not any(f["fieldtype"] == "Link" for f in JD["fields"])
+     and {r.muc for r in SU if r.muc} <= set(next(f for f in JD["fields"] if f["fieldname"] == "muc")["options"].split("\n"))
+     and {r.viec for r in SU} <= set(next(f for f in JD["fields"] if f["fieldname"] == "viec")["options"].split("\n")))
+
 print("GHIHOP-OK" if not hong else f"GHIHOP: {hong} HỎNG")
 sys.exit(1 if hong else 0)
