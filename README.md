@@ -331,6 +331,21 @@ bớt thì không huỷ, báo rõ mã, lô, còn bao nhiêu — phải huỷ ch�
 trong ngày ra **đúng mã lô cũ** (lô của phiếu đã huỷ không còn hàng thì được dùng lại),
 không thành `…-2`.
 
+## Ghi hộp: xoá sản lượng phải xác nhận lại (D266)
+
+- **Hỏi**: "Khi xóa sản lượng thì cần 1 bước confirm xác nhận lại tránh trường hợp vô tình hóa đi mất".
+- **Dùng**: màn Ghi hộp → *Bản ghi hôm nay* → bấm **✕** → hộp hỏi lại: tên người, mã hàng / cách làm, số lượng → **XOÁ … sp**
+  mới xoá; **Không xoá**, ✕ hoặc chạm ra ngoài thì giữ nguyên.
+- **Luật**:
+  - Mọi dòng có ✕ ở bảng ghi đều hỏi: hộp của công nhân, ★ Công nhật, ★ Công khoán chung, dòng **làm theo giờ** (ghi rõ mức
+    đơn giá đang xoá — người có hai mức là hai dòng).
+  - Nút XOÁ khoá **nửa giây** lúc vừa hiện: chạm đúp vào ✕ không lọt qua bước hỏi.
+  - Đang hỏi mà bảng vừa được nạp lại: máy tìm lại đúng dòng đã hỏi; dòng không còn thì báo, không xoá dòng khác.
+- **Không làm**: không có nút khôi phục dòng đã xoá; sửa số lượng không hỏi lại. Vào hộp Tết đã có hỏi lại từ trước.
+- **Mã**: `cards/vaohop.js` (`hoiXoa`, `xoaDong`, `boGio`). Máy chủ không đổi. Build **sx-184**.
+- **Test**: `test-khoanchung.mjs`, `test-giocong.mjs` (Chromium thật). Thử phá 12/12 kiểu phá đều làm test đỏ.
+- **Chưa thử trên bench thật.** Deploy: `git pull` → `bench restart` → tải lại trang (không đổi DocType, không cần migrate).
+
 ## Bán POS không cần lô — máy gán lô lúc đóng ca (D265)
 
 - **Hỏi**: "Có cách nào xử lý khi bán pos không cần lô nữa được không? phức tạp kinh" → "Làm POS không cần lô".

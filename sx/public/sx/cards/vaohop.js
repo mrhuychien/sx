@@ -256,7 +256,7 @@ export async function render({ container, boot, call, ensureNgay }) {
 
     if (!daChot) {
       tbody.querySelectorAll('.sx-vh-del[data-i]').forEach((btn) => {
-        btn.addEventListener('click', async () => { rows.splice(Number(btn.dataset.i), 1); await save(); });
+        btn.addEventListener('click', () => xoaDong(rows[Number(btn.dataset.i)]));
       });
       tbody.querySelectorAll('.sx-vh-sl[data-i]').forEach((btn) => {
         btn.addEventListener('click', () => suaSoLuong(Number(btn.dataset.i)));
@@ -268,10 +268,7 @@ export async function render({ container, boot, call, ensureNgay }) {
           () => nhapGio(nv, tenNgan[nv.name] || nv.name, anCa, save, boot, null, btn.dataset.muc));
       });
       tbody.querySelectorAll('.sx-vh-gio-del').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-          if (anCa[btn.dataset.gio]) anCa[btn.dataset.gio][btn.dataset.muc] = 0;
-          await save();
-        });
+        btn.addEventListener('click', () => boGio(btn.dataset.gio, btn.dataset.muc));
       });
       tbody.querySelectorAll('.sx-vh-them').forEach((btn) => {
         const nv = btn.dataset.nv === CONG_NHAT ? NV_CONG_NHAT
@@ -280,6 +277,39 @@ export async function render({ container, boot, call, ensureNgay }) {
           () => themDong(nv, danhMuc, spGanDay, rows, save, tenNgan, anCa, boot));
       });
     }
+  }
+
+  // D266: ✕ không xoá ngay — hỏi lại một bước, nói rõ của AI, mã gì, bao nhiêu.
+  function xoaDong(r) {
+    if (!r) return;
+    hoiXoa({
+      ten: tenNV(r),
+      dong: `${tenSPKhoan(r.san_pham) || '—'}${r.cach_lam ? ` · ${r.cach_lam}` : ''}`,
+      so: `${formatNumber(r.so_hop)} sp`,
+      onXoa: async () => {
+        // Tìm lại dòng lúc bấm XOÁ: một lần lưu chạy dở vừa về là bảng đã thay hết, số thứ tự cũ trỏ sang dòng khác.
+        const i = rows.findIndex((x) => x === r || (r.name && x.name === r.name));
+        if (i < 0) { toastErr('Bảng vừa thay đổi — xem lại rồi bấm ✕ lần nữa.'); return; }
+        rows.splice(i, 1);
+        await save();
+      },
+    });
+  }
+
+  function boGio(ma, muc) {
+    const v = anCa[ma];
+    const m = MUC_GIO.find((x) => x.k === muc);
+    if (!v || !m) return;
+    const gia = giaGio(v, m);
+    hoiXoa({
+      ten: tenNgan[ma] || ma,
+      dong: `Làm theo giờ${gia ? ` · ${formatNumber(gia)} đ/giờ` : ''}`,
+      so: `${formatNumber(v[muc], 2)} giờ`,
+      onXoa: async () => {
+        if (anCa[ma]) anCa[ma][muc] = 0;
+        await save();
+      },
+    });
   }
 
   // Sửa số lượng tại chỗ — chỉ khi chưa chốt (chốt rồi phải huỷ chốt mới sửa được)
@@ -550,6 +580,25 @@ export async function render({ container, boot, call, ensureNgay }) {
   }
 
   paint();
+}
+
+/** Hỏi lại trước khi xoá một dòng đã ghi (D266). Nút ✕ nằm sát nút + và số, chạm nhầm là mất sản lượng của người ta.
+ *  Nút XOÁ khoá nửa giây đầu: chạm đúp vào ✕ thì cú thứ hai có thể rơi đúng vào nút vừa hiện ra. */
+function hoiXoa({ ten, dong, so, onXoa }) {
+  const m = openModal({ kicker: 'Xoá bản ghi', title: ten });
+  m.body.innerHTML = `
+    <div class="sx-modal-msg">Xoá dòng này khỏi bảng ghi? Xoá rồi không lấy lại được, phải ghi lại từ đầu.</div>
+    <div class="sx-vh-row">
+      <div class="sx-vh-who"><div class="sx-vh-name">${esc(dong)}</div></div>
+      <b>${esc(so)}</b>
+    </div>
+    <button type="button" class="sx-btn sx-btn-ghost sx-btn-big" id="sx-xoa-khong">Không xoá</button>
+    <button type="button" class="sx-btn sx-btn-danger sx-btn-big" id="sx-xoa-co" disabled>${esc(`XOÁ ${so}`)}</button>
+  `;
+  const co = m.body.querySelector('#sx-xoa-co');
+  setTimeout(() => { co.disabled = false; }, 500);
+  m.body.querySelector('#sx-xoa-khong').addEventListener('click', m.close);
+  co.addEventListener('click', () => { m.close(); onXoa(); });
 }
 
 /** Hai nút bật/tắt ăn ca · ăn đêm gắn cạnh TÊN trong bàn số (D41).

@@ -177,7 +177,17 @@ try {
     JSON.stringify(g.at(-1)) === JSON.stringify([{ nhan_vien: 'NV1', an_ca: 1 }]), JSON.stringify(g.at(-1)));
   await p.click('.sx-modal .sx-modal-close');
   kiem('… ăn đêm An vẫn còn ở server (không bị đè)', (await p.evaluate(() => window.AN.NV1.an_dem)) === 1);
+  const nGoi = (await goi()).length;
   await p.click('#vh .sx-vh-gio-del[data-gio="NV2"]');
+  let hoi = (await p.textContent('.sx-modal')).replace(/\s+/g, ' ');
+  kiem('D266: ✕ ở dòng giờ → hỏi lại, nói rõ của ai / mấy giờ / đơn giá', hoi.includes('Bình')
+    && hoi.includes('Làm theo giờ · 33.000 đ/giờ') && hoi.includes('XOÁ 4 giờ'), hoi);
+  await p.click('.sx-modal #sx-xoa-khong');
+  await doi();
+  kiem('… bấm Không xoá → không gọi lưu, dòng giờ còn', (await goi()).length === nGoi && !!(await dongGio('NV2'))
+    && !(await p.$('.sx-modal')));
+  await p.click('#vh .sx-vh-gio-del[data-gio="NV2"]');
+  await p.click('.sx-modal #sx-xoa-co');
   await doi();
   g = await goi();
   kiem('✕ ở dòng giờ của Bình → lưu so_gio 0, dòng mất', JSON.stringify(g.at(-1))
@@ -237,6 +247,9 @@ try {
     clipTron.includes('An · ăn ca + ăn đêm\n    - Bánh đậu xanh sen: 100\n    - Làm theo giờ: 6 giờ\n') && clipTron.includes('Tổng: 100')
     && !/33\.000|30\.000|đ\/giờ|mức/.test(clipTron), JSON.stringify(clip));
   await p.click('#vh .sx-vh-gio-del[data-gio="NV1"][data-muc="so_gio_2"]');
+  hoi = (await p.textContent('.sx-modal')).replace(/\s+/g, ' ');
+  kiem('D266: người có hai mức giờ → hỏi đúng mức đang xoá', hoi.includes('30.000 đ/giờ') && !hoi.includes('33.000'), hoi);
+  await p.click('.sx-modal #sx-xoa-co');
   await doi();
   g = await goi();
   kiem('✕ ở dòng giờ mức 30.000 → chỉ gửi so_gio_2 0; dòng mức 33.000 còn',

@@ -262,6 +262,7 @@ node scripts/test-copydoi.mjs > /tmp/sx-copydoi.log 2>&1 \
 
 # D203: dòng ★ Công khoán chung (tiền khoán không gắn người) ở màn Ghi hộp + nút "Ghi cho công khoán"
 # ở thẻ Sổ nợ vào hộp — bấm thật trong Chromium, đọc lại lời gọi API (số, cách làm, ngày, mã giả).
+# D266: ✕ ở Bản ghi hôm nay hỏi lại một bước — thoát ra không lưu gì, xoá đúng dòng đã hỏi (dòng giờ: test-giocong.mjs).
 node scripts/test-khoanchung.mjs > /tmp/sx-kc.log 2>&1 \
   && tail -1 /tmp/sx-kc.log \
   || { cat /tmp/sx-kc.log; loi=1; }

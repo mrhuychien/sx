@@ -65,7 +65,13 @@ window.REFRESH = 0;
 window.LOI = null;
 const call = async (m, a) => {
   window.CALLS.push([m, a]);
-  if (m === 'sx.api.portal.luu_bang_vao_hop') return { dong: JSON.parse(a.rows), an_ca: [] };
+  if (m === 'sx.api.portal.luu_bang_vao_hop' && window.CHO) await window.CHO;
+  if (m === 'sx.api.portal.luu_bang_vao_hop') {
+    const dong = JSON.parse(a.rows);
+    if (window.DAO) dong.unshift({ name: 'R9', nhan_vien: 'KHOAN_CHUNG', san_pham: 'TP-SEN', so_hop: 5 });
+    window.DAO = false;
+    return { dong, an_ca: [] };
+  }
   if (m === 'sx.api.khotp.so_no_vao_hop') return window.NO;
   if (m === 'sx.api.khotp.ghi_no_khoan_chung') {
     if (window.LOI) throw new Error(window.LOI);
@@ -143,7 +149,27 @@ window.SAN_SANG = true;
   await p.waitForTimeout(150);
   kiem('… đóng bàn số: không ghi dòng nào', !(await p.evaluate(() => window.CALLS))
     .some(([m]) => m === 'sx.api.portal.luu_bang_vao_hop'));
+  // D266: ✕ hỏi lại một bước, không xoá ngay.
+  const luuMay = async () => (await p.evaluate(() => window.CALLS))
+    .filter(([m]) => m === 'sx.api.portal.luu_bang_vao_hop').length;
+  const nutXoa = '#vh .sx-vh-row:not(.sx-vh-row-kc):not(.sx-vh-row-cn) .sx-vh-del';
+  await p.click(nutXoa);
+  const khoaDau = await p.$eval('.sx-modal #sx-xoa-co', (x) => x.disabled);
+  const hoi = (await p.textContent('.sx-modal')).replace(/\s+/g, ' ');
+  kiem('D266: bấm ✕ → hỏi lại, nói rõ của ai / mã gì / bao nhiêu; chưa lưu gì', hoi.includes('An')
+    && hoi.includes('Bánh đậu xanh sen') && hoi.includes('XOÁ 120 sp') && (await luuMay()) === 0, hoi);
+  kiem('… nút XOÁ khoá lúc vừa hiện (chạm đúp ✕ không lọt)', khoaDau);
+  await p.click('.sx-modal #sx-xoa-khong');
+  await p.waitForTimeout(150);
+  kiem('… Không xoá → không lưu, dòng còn nguyên', (await luuMay()) === 0 && !(await p.$('.sx-modal'))
+    && (await p.$$('#vh .sx-vh-row')).length === 3);
+  await p.click(nutXoa);
+  await p.click('.sx-modal .sx-modal-close');
+  await p.waitForTimeout(150);
+  kiem('… đóng hộp hỏi → không lưu, dòng còn nguyên', (await luuMay()) === 0 && !(await p.$('.sx-modal'))
+    && (await p.$$('#vh .sx-vh-row')).length === 3);
   await p.click('#vh .sx-vh-row-cn .sx-vh-del');
+  await p.click('.sx-modal #sx-xoa-co');
   await p.waitForTimeout(200);
   const luu = (await p.evaluate(() => window.CALLS)).filter(([m]) => m === 'sx.api.portal.luu_bang_vao_hop').pop();
   const rows = luu ? JSON.parse(luu[1].rows) : [];
@@ -157,8 +183,20 @@ window.SAN_SANG = true;
     !/hoán chung/.test(clip.normalize('NFKC')) && clip.normalize('NFKC').includes('An\n    - Bánh đậu xanh sen: 120\n')
     && clip.normalize('NFKC').includes('Tổng: 120 sản phẩm'), JSON.stringify(clip));     // NFKC: đọc ngược chữ đậm D239
   // Chỉ còn dòng chung (xoá dòng của An) → không có gì của công nhân để gửi: báo, không chép tin rỗng.
+  // D266: đang hỏi thì một lần lưu chạy dở về (bảng có thêm dòng ở đầu) — XOÁ vẫn đúng dòng đã hỏi.
+  await p.evaluate(() => { window.CHO = new Promise((r) => { window.THA = r; }); });
+  await p.click('#vh .sx-vh-row-kc .sx-vh-sl');
+  await p.click('.sx-modal .sx-numpad-key:text-is("7")');
+  await p.click('.sx-modal .sx-btn-primary');
   await p.click('#vh .sx-vh-row:not(.sx-vh-row-kc) .sx-vh-del');
+  await p.evaluate(() => { window.DAO = true; window.CHO = null; window.THA(); });
+  await p.waitForTimeout(200);
+  await p.click('.sx-modal #sx-xoa-co');
   await p.waitForTimeout(250);
+  const sau = JSON.parse((await p.evaluate(() => window.CALLS))
+    .filter(([m]) => m === 'sx.api.portal.luu_bang_vao_hop').pop()[1].rows);
+  kiem('D266: bảng thêm dòng lúc đang hỏi → vẫn xoá đúng dòng của An, hai dòng chung còn',
+    sau.map((x) => `${x.name}:${x.so_hop}`).join() === 'R9:5,R2:7', JSON.stringify(sau));
   await p.evaluate(() => navigator.clipboard.writeText('(cũ)'));
   await p.click('#sx-vh-copy');
   await p.waitForTimeout(300);
