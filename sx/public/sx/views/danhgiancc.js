@@ -9,10 +9,10 @@
 //                            TRẢ LẠI, IN, XOÁ.
 // Luật chấm, kết luận: sx/qc/danh_gia_ncc.py — server tính lại mọi lần lưu; số trên màn chỉ để nhìn.
 
-import { el, esc } from '/assets/sx/sx/lib/dom.js';
-import { toast, toastErr } from '/assets/sx/sx/components/toast.js';
-import { openModal, confirm2Step } from '/assets/sx/sx/components/modal.js';
-import { chip, khungTrong, segment } from '/assets/sx/sx/components/qcui.js';
+import { el, esc } from '../lib/dom.js';
+import { toast, toastErr } from '../components/toast.js';
+import { openModal, confirm2Step } from '../components/modal.js';
+import { chip, khungTrong, segment } from '../components/qcui.js';
 
 const API = 'sx.api.qc_danhgiancc';
 export const MA = 'BM.07.01';

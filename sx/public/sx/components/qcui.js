@@ -8,10 +8,10 @@
 // quyết cái gì thành sự cố (sx/qc/su_co.py). Hiện màu sớm để QC còn kịp đi xem
 // lại máy, chứ không phải hoàn tất xong mới biết.
 
-import { el, esc } from '/assets/sx/sx/lib/dom.js';
-import { openNumpad } from '/assets/sx/sx/components/numpad.js';
-import { confirm2Step } from '/assets/sx/sx/components/modal.js';
-import { toastErr } from '/assets/sx/sx/components/toast.js';
+import { el, esc } from '../lib/dom.js';
+import { openNumpad } from './numpad.js';
+import { confirm2Step } from './modal.js';
+import { toastErr } from './toast.js';
 
 export const DAT = 'Đạt';
 export const KHONG_DAT = 'Không đạt';

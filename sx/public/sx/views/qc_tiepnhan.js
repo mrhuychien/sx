@@ -9,11 +9,11 @@
 // Cách ly, lô Cách ly vào kho cách ly; lời cảnh báo hiện ngay dưới đầu phiếu. Duyệt phiếu là việc
 // của thủ kho. Ảnh (hàng, giấy tờ, xe) chụp xong gửi ngay, nén trên máy.
 
-import { el, esc } from '/assets/sx/sx/lib/dom.js';
-import { toast, toastErr } from '/assets/sx/sx/components/toast.js';
-import { openModal } from '/assets/sx/sx/components/modal.js';
-import { chip, khungTrong, segment } from '/assets/sx/sx/components/qcui.js';
-import { nenAnh } from '/assets/sx/sx/lib/anh.js';
+import { el, esc } from '../lib/dom.js';
+import { toast, toastErr } from '../components/toast.js';
+import { openModal } from '../components/modal.js';
+import { chip, khungTrong, segment } from '../components/qcui.js';
+import { nenAnh } from '../lib/anh.js';
 
 const ngayVN = (s) => (s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : '');
 const ANH_MOT_LAN = 4;            // khớp ANH_MOT_LAN ở sx/api/qc.py

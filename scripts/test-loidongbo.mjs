@@ -52,7 +52,7 @@ kiem('nhãn lỗi không còn bảo "xem lịch ở Quản lý" mà bảo bấm'
 kiem('nhãn lỗi mang lớp nổi trên ô date + cờ data-loi', shell.includes('sx-day-tag-nut')
   && shell.includes("tag.dataset.loi = loiDb && !store.tuBoNho ? '1' : ''"));
 kiem('bấm nhãn mở hộp lỗi (components/dongbo.js), chặn bảng chọn ngày',
-  shell.includes("import(withV('/assets/sx/sx/components/dongbo.js'))") && shell.includes('e.stopPropagation();'));
+  shell.includes("import('./components/dongbo.js')") && shell.includes('e.stopPropagation();'));
 kiem('quyền THỬ LẠI theo boot.is_quan_ly (thẻ lịch đồng bộ chỉ cho quản lý)',
   shell.includes('quanLy: !!store.boot.is_quan_ly'));
 

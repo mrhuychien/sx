@@ -27,7 +27,7 @@ Nền tảng: Frappe/ERPNext v16 custom app, theo phương pháp nextcode.
 3. Vai trò:     3 role: SX Ghi So / SX Vao Hop / SX Quan Ly. Method-mediated,
                 guard role dòng đầu mọi whitelisted method.
 4. Giao diện:   Portal SPA `/sx` (www page), vanilla JS no-build, hash router,
-                import map cache-bust, CSS prefix `sx-`, tablet-first, nút to, numpad.
+                phiên bản tệp nằm trong đường dẫn (D268), CSS prefix `sx-`, tablet-first, nút to, numpad.
                 Màn hình lắp từ CARD theo role (chuyển giao sau này = đổi config).
 5. Analytics:   Dashboard: sản lượng SKU, năng suất/người, tiến độ cán vs trộn,
                 tồn BTP + cảnh báo âm, truy xuất lô 2 chiều.
@@ -346,7 +346,8 @@ Không scheduler, không override class, không Server/Client Script.
 ## 6. Portal SPA `/sx` (skill frappe-portal-spa — LUẬT VÀNG #1)
 
 ```
-sx/www/sx.py sx.html          # SX_CONTEXT (views, viewCards, landing); importmap cache-bust
+sx/www/sx.py sx.html          # SX_CONTEXT (views, viewCards, landing); asset_base = /sx-assets/<phiên bản>
+sx/asset_renderer.py          # trả /sx-assets/<phiên bản>/<tệp>; import trong JS luôn tương đối (D268)
 sx/public/sx/
   shell.js                    # hash router, nav theo views, landing theo role
   lib/ api.js router.js dom.js format.js

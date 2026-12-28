@@ -34,7 +34,7 @@ const docTen = (b) => {
 
 /** [{ten (đường dẫn trong zip), co (byte sau giải nén), lay: () => Promise<Blob>}] — bỏ thư mục, tệp rác. */
 export async function docZip(tep) {
-  const buf = new Uint8Array(await tep.arrayBuffer());
+  const buf = new Uint8Array(await new Response(tep).arrayBuffer());   // tep.arrayBuffer() chỉ có từ iOS 14
   const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
   let cuoi = -1;
   for (let i = buf.length - 22; i >= Math.max(0, buf.length - 22 - 0xffff); i -= 1) {

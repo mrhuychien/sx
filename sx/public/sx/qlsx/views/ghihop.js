@@ -3,7 +3,7 @@
 
 import {
   daiSo, el, esc, gio, goi, hang, ngayChon, nhan, so, thanhThang, thangCua, the, thu, tien, tienGon, trong, veLich, vn,
-} from '/assets/sx/sx/qlsx/chung.js';
+} from '../chung.js';
 
 export async function tai(q) {
   const th = thangCua(q);

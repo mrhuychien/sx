@@ -54,7 +54,7 @@ export function tomTat({ ten, bd, build, xong, nav, tainguyen, the: dsThe }) {
       sql ? ` (SQL ${sql.description || '?'} câu, ${so(sql.duration)} ms)` : ''}`);
   }
   ra.push(`Màn vẽ đủ: ${so(xong - bd)} ms ${bd ? 'sau lúc bấm chuyển màn' : 'sau lúc mở trang'}`);
-  const tep = tainguyen.filter((e) => /\/assets\/.+\.(js|css)(\?|$)/.test(e.name) && e.startTime >= bd);
+  const tep = tainguyen.filter((e) => /\/(?:sx-)?assets\/.+\.(js|css)(\?|$)/.test(e.name) && e.startTime >= bd);
   if (tep.length) {
     const dem = { moi: 0, hoi: 0, dem: 0 };
     let tai = 0;
@@ -65,7 +65,7 @@ export function tomTat({ ten, bd, build, xong, nav, tainguyen, the: dsThe }) {
     });
     const cham = tep.reduce((a, e) => (e.duration > a.duration ? e : a));
     ra.push(`JS/CSS: ${tep.length} tệp · ${dem.moi} tải mới (${kb(tai)}) · ${dem.hoi} hỏi lại máy chủ · `
-      + `${dem.dem} từ bộ nhớ đệm · chậm nhất ${cham.name.split('/assets/sx/sx/').pop().split('?')[0]} `
+      + `${dem.dem} từ bộ nhớ đệm · chậm nhất ${cham.name.replace(/^.*?\/(?:sx-assets\/[^/]+|assets\/sx\/sx)\//, '').split('?')[0]} `
       + `${so(cham.duration)} ms`);
   }
   const api = tainguyen.filter((e) => e.name.includes('/api/method/') && e.startTime >= bd)

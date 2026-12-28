@@ -1,7 +1,7 @@
 // Modal bottom-sheet tablet-first. openModal trả node body để render tuỳ ý.
 // confirm2Step: xác nhận nguy hiểm 2 bước (Chốt ngày) — spec UX cứng.
 
-import { el } from '/assets/sx/sx/lib/dom.js';
+import { el } from '../lib/dom.js';
 
 export function openModal({ title = '', kicker = '', onClose = null } = {}) {
   const overlay = el('div', 'sx-modal-overlay');

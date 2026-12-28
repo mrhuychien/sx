@@ -6,63 +6,37 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<!-- LUẬT VÀNG #1: import map cache-bust MỌI shared module (lib/ + components/).
-     Phải đứng TRƯỚC mọi <script type="module">. Thêm module mới -> THÊM vào đây.
-     Cards/views cache-bust riêng qua withV(assetVersion) khi dynamic import. -->
-{% set v = asset_version %}
-<script type="importmap">
-{
-  "imports": {
-    "/assets/sx/sx/lib/api.js":            "/assets/sx/sx/lib/api.js?v={{ v }}",
-    "/assets/sx/sx/lib/dom.js":            "/assets/sx/sx/lib/dom.js?v={{ v }}",
-    "/assets/sx/sx/lib/format.js":         "/assets/sx/sx/lib/format.js?v={{ v }}",
-    "/assets/sx/sx/lib/router.js":         "/assets/sx/sx/lib/router.js?v={{ v }}",
-    "/assets/sx/sx/components/toast.js":   "/assets/sx/sx/components/toast.js?v={{ v }}",
-    "/assets/sx/sx/components/modal.js":   "/assets/sx/sx/components/modal.js?v={{ v }}",
-    "/assets/sx/sx/components/numpad.js":  "/assets/sx/sx/components/numpad.js?v={{ v }}",
-    "/assets/sx/sx/components/mua.js":     "/assets/sx/sx/components/mua.js?v={{ v }}",
-    "/assets/sx/sx/components/quet.js":    "/assets/sx/sx/components/quet.js?v={{ v }}",
-    "/assets/sx/sx/components/soluong.js": "/assets/sx/sx/components/soluong.js?v={{ v }}",
-    "/assets/sx/sx/lib/inthe.js":          "/assets/sx/sx/lib/inthe.js?v={{ v }}",
-    "/assets/sx/sx/vendor/qrcode.js":      "/assets/sx/sx/vendor/qrcode.js?v={{ v }}",
-    "/assets/sx/sx/components/qcui.js":    "/assets/sx/sx/components/qcui.js?v={{ v }}",
-    "/assets/sx/sx/components/taikhoan.js": "/assets/sx/sx/components/taikhoan.js?v={{ v }}",
-    "/assets/sx/sx/lib/queue.js":          "/assets/sx/sx/lib/queue.js?v={{ v }}",
-    "/assets/sx/sx/lib/do.js":             "/assets/sx/sx/lib/do.js?v={{ v }}",
-    "/assets/sx/sx/components/lichthang.js": "/assets/sx/sx/components/lichthang.js?v={{ v }}",
-    "/assets/sx/sx/components/lichsughop.js": "/assets/sx/sx/components/lichsughop.js?v={{ v }}",
-    "/assets/sx/sx/components/gapno.js":   "/assets/sx/sx/components/gapno.js?v={{ v }}",
-    "/assets/sx/sx/cards/nhapkhotp.js": "/assets/sx/sx/cards/nhapkhotp.js?v={{ v }}",
-    "/assets/sx/sx/cards/lichchot.js":  "/assets/sx/sx/cards/lichchot.js?v={{ v }}",
-    "/assets/sx/sx/lib/anh.js":            "/assets/sx/sx/lib/anh.js?v={{ v }}",
-    "/assets/sx/sx/lib/zip.js":            "/assets/sx/sx/lib/zip.js?v={{ v }}",
-    "/assets/sx/sx/lib/ghep.js":           "/assets/sx/sx/lib/ghep.js?v={{ v }}"
-  }
-}
-</script>
+{# D268: asset_base = /sx-assets/<phiên bản> (sx/asset_renderer.py). Phiên bản nằm trong đường dẫn nên mọi import tương đối trong JS tự
+   mang theo, không cần ?v= hay import map (iPhone dưới iOS 16.4 không có). Vế sau chỉ dùng lúc vừa kéo mã mới mà chưa khởi động lại:
+   sx.py đang chạy là bản cũ, chưa đưa asset_base. #}
 <script>window.SX_CONTEXT = {{ sx_context }};
 window.SX_BOOT = {{ sx_boot or "null" }};</script>
-<link rel="stylesheet" href="/assets/sx/sx/shell.css?v={{ v }}">
+<link rel="stylesheet" href="{{ asset_base or '/assets/sx/sx' }}/shell.css">
 <!-- Font KHÔNG chặn hiển thị (D120): media=print tải nền, xong mới áp. Mạng tới
      Google chậm / chặn thì app vẫn hiện ngay bằng font hệ thống. -->
 <link rel="stylesheet" media="print" onload="this.media='all'"
       href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="/assets/sx/sx/qc.css?v={{ v }}">
+<link rel="stylesheet" href="{{ asset_base or '/assets/sx/sx' }}/qc.css">
 {% endblock %}
 
 {% block page_content %}
 <div id="sx-app" class="sx-app">
   <div class="sx-boot-loading">Đang tải…</div>
 </div>
-<script type="module" src="/assets/sx/sx/shell.js?v={{ asset_version }}"></script>
+<script type="module" src="{{ asset_base or '/assets/sx/sx' }}/shell.js"></script>
 <script>
 window.addEventListener('load', function () {
   setTimeout(function () {
-    var expected = "{{ shell_build }}";
-    if (window.SX_APP && window.SX_APP.build && window.SX_APP.build !== expected) {
+    var expected = "{{ shell_build }}", got = window.SX_APP && window.SX_APP.build, chu = '';
+    if (got && got !== expected) chu = 'Trang đang chạy bản cũ do cache — vui lòng tải lại (kéo xuống để refresh).';
+    // iPhone dưới iOS 13.4 không đọc được ?. và ?? trong mã của portal: tải lại cũng không mở được, phải nói đúng lý do.
+    if (!got) try { new Function('a?.b ?? c'); } catch (e) {
+      if (e instanceof SyntaxError) chu = 'Máy này quá cũ nên không mở được trang (iPhone cần iOS 13.4 trở lên). Cập nhật phần mềm của máy hoặc dùng máy khác.';
+    }
+    if (chu) {
       var b = document.createElement('div');
       b.className = 'sx-stale-banner';
-      b.textContent = 'Trang đang chạy bản cũ do cache — vui lòng tải lại (kéo xuống để refresh).';
+      b.textContent = chu;
       document.body.prepend(b);
     }
   }, 1500);

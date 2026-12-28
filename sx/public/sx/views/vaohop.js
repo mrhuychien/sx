@@ -1,6 +1,6 @@
 // View Vào hộp (#/vaohop) — QC#2. Lắp từ card vaohop + novaohop + lịch.
 
-import { el, esc } from '/assets/sx/sx/lib/dom.js';
+import { el, esc } from '../lib/dom.js';
 
 export async function render({ container, viewName, cards, mountCard, boot }) {
   container.innerHTML = '';

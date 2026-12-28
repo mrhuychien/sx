@@ -20,6 +20,7 @@ import types
 from datetime import date, datetime
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import asset_gia  # noqa: E402
 import fakefrappe as F  # noqa: E402
 
 HOM_NAY = date(2026, 12, 9)
@@ -86,6 +87,7 @@ def dung():
 
     kho.tran_con_lai = tran_con_lai
     sys.modules["sx.api.khotp"] = kho
+    asset_gia.cai()                                  # sx/www/qlsx.py lấy asset_base ở đây (D268)
     M["roles"] = F.nap("sx.config.roles", "sx/config/roles.py")
     M["luong"] = F.nap("sx.api.luong", "sx/api/luong.py")
     M["qlsx"] = F.nap("sx.api.qlsx", "sx/api/qlsx.py")

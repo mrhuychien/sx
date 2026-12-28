@@ -2,9 +2,9 @@
 // mẻ trộn vs cán, tồn BTP. Truy xuất lô: card truyxuat (D115). Biểu đồ cột dựng bằng
 // CSS — bỏ Chart.js từ CDN vì portal phải chạy được cả khi mất mạng (D37/D45).
 
-import { esc, el } from '/assets/sx/sx/lib/dom.js';
-import { formatNumber, formatVND } from '/assets/sx/sx/lib/format.js';
-import { toastErr } from '/assets/sx/sx/components/toast.js';
+import { esc, el } from '../lib/dom.js';
+import { formatNumber, formatVND } from '../lib/format.js';
+import { toastErr } from '../components/toast.js';
 
 // Bố cục máy tính (D119): hai cột đầu màn — trái là việc PHẢI LÀM (QC treo, nợ,
 // lịch chốt), phải là việc TRA CỨU (truy xuất, lương, tài khoản). Thẻ không có

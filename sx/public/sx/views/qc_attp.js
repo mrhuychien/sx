@@ -4,8 +4,8 @@
 // treo của mảng đó; bấm thẻ sang đúng màn để làm. Thẻ đỏ lên đầu. Đèn suy từ chính hộp nhắc
 // (sx/qc/attp.py) — tổng quan và hộp nhắc không bao giờ nói hai điều khác nhau.
 
-import { el, esc } from '/assets/sx/sx/lib/dom.js';
-import { khungTrong, tabXemXet } from '/assets/sx/sx/components/qcui.js';
+import { el, esc } from '../lib/dom.js';
+import { khungTrong, tabXemXet } from '../components/qcui.js';
 
 const TEN_DEN = { do: 'Đỏ', vang: 'Vàng', xanh: 'Xanh' };
 const ngayDu = (s) => (s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : '');

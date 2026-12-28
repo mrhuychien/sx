@@ -4,10 +4,10 @@
 // phẩm không lạc (cờ "Có lạc" của bộ tự công bố W28). Màn này tính trước cho người lập thấy;
 // chốt thật ở sx/qc/rework.py + controller (chặn cả Desk).
 
-import { el, esc } from '/assets/sx/sx/lib/dom.js';
-import { toast, toastErr } from '/assets/sx/sx/components/toast.js';
-import { confirm2Step, openModal } from '/assets/sx/sx/components/modal.js';
-import { chip, khungTrong } from '/assets/sx/sx/components/qcui.js';
+import { el, esc } from '../lib/dom.js';
+import { toast, toastErr } from '../components/toast.js';
+import { confirm2Step, openModal } from '../components/modal.js';
+import { chip, khungTrong } from '../components/qcui.js';
 
 const st = { thang: null };
 const ngayVN = (s) => (s ? `${s.slice(8, 10)}/${s.slice(5, 7)}` : '');

@@ -1,10 +1,10 @@
 // Card Xuất đậu — 2 nút loại đỗ + numpad kg → mã lô R CỰC TO để ghi thẻ (D13).
 
-import { esc, el } from '/assets/sx/sx/lib/dom.js';
-import { formatKg, formatNumber, nhanNgay } from '/assets/sx/sx/lib/format.js';
-import { toast, toastErr } from '/assets/sx/sx/components/toast.js';
-import { openModal, confirm2Step } from '/assets/sx/sx/components/modal.js';
-import { openNumpad } from '/assets/sx/sx/components/numpad.js';
+import { esc, el } from '../lib/dom.js';
+import { formatKg, formatNumber, nhanNgay } from '../lib/format.js';
+import { toast, toastErr } from '../components/toast.js';
+import { openModal, confirm2Step } from '../components/modal.js';
+import { openNumpad } from '../components/numpad.js';
 
 export async function render({ container, boot, call, refresh }) {
   container.className = 'sx-card';

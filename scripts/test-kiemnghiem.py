@@ -166,7 +166,7 @@ if F.jinja2:
          and "Cát rang — chỉ kiểm khi đổi nguồn" in h and "nước giếng" in h and "Trưởng Ban ISO" in h, h[:400])
 st = {f["fieldname"]: f for f in json.load(open("sx/qc/doctype/sx_qc_setting/sx_qc_setting.json", encoding="utf-8"))["fields"]}
 kiem("SX QC Setting: hạn gửi mẫu lần đầu 31/10/2026", st["kn_han_dau"].get("default") == "2026-10-31")
-kiem("route #/qc/kiemnghiem + nút ở Hôm nay", "kiemnghiem: '/assets/sx/sx/views/qc_kiemnghiem.js'" in open(
+kiem("route #/qc/kiemnghiem + nút ở Hôm nay", "kiemnghiem: './qc_kiemnghiem.js'" in open(
     "sx/public/sx/views/qc.js", encoding="utf-8").read() and "#/qc/kiemnghiem" in open(
     "sx/public/sx/views/qc_home.js", encoding="utf-8").read())
 js = open("sx/public/sx/views/qc_kiemnghiem.js", encoding="utf-8").read()

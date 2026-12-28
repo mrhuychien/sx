@@ -338,7 +338,7 @@ js = open("sx/public/sx/cards/vaohoptet.js", encoding="utf-8").read()
 nk = open("sx/public/sx/cards/nhapkhotp.js", encoding="utf-8").read()
 # Hành vi bàn số (gõ, đổi tab, HSD, trùng lô) chạy thật ở scripts/test-sohsd.mjs; đây chỉ soát dây nối.
 kiem("chọn mã → vào thẳng bàn số MỘT MÀN, dùng chung với Nhập kho (moSoHsd, D153; cộng dòng trùng HSD — D220)",
-     "import { congChiTiet, hsdTu, moSoHsd, veNgayDu } from '/assets/sx/sx/cards/nhapkhotp.js'" in js
+     "import { congChiTiet, hsdTu, moSoHsd, veNgayDu } from './nhapkhotp.js'" in js
      and "return moSoHsd({" in js and "function themItem(item)" in js and "openSoLuong" not in js
      and "congVao: true" in js and "kiemLuu" not in js)
 kiem("bàn số có tab đơn vị + ô HSD + kiểm HSD sau ngày nhập",
@@ -355,8 +355,8 @@ kiem("role → tab 'tet' → thẻ vaohoptet", R.ROLE_VIEWS["SX QC Tet"] == ["te
      and R.VIEW_CARDS["tet"] == ["vaohoptet"] and R.CARD_ROLES["vaohoptet"] == ["SX QC Tet"])
 kiem("quản lý cũng vào được tab Tết", "tet" in R.ROLE_VIEWS["SX Quan Ly"] and "tet" in R.MOI_VIEW)
 sh = open("sx/public/sx/shell.js", encoding="utf-8").read()
-kiem("shell biết view + card", "tet: '/assets/sx/sx/views/tet.js'" in sh
-     and "vaohoptet: '/assets/sx/sx/cards/vaohoptet.js'" in sh)
+kiem("shell biết view + card", "tet: './views/tet.js'" in sh
+     and "vaohoptet: './cards/vaohoptet.js'" in sh)
 nd = open("sx/api/nguoidung.py", encoding="utf-8").read()
 kiem("quản lý tạo được tài khoản QC Tết", 'QC_TET: "QC vào hộp Tết"' in nd)
 kh_src = open("sx/api/khotp.py", encoding="utf-8").read()

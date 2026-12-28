@@ -13,7 +13,7 @@
 
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 // ── DOM giả ────────────────────────────────────────────────────────────
@@ -108,11 +108,11 @@ globalThis.__gia = {
 const GOC = 'sx/public/sx/';
 const tam = mkdtempSync(join(tmpdir(), 'sx-sohsd-'));
 const tep = (rel) => join(tam, `${rel.replace(/\//g, '__').replace(/\.js$/, '')}.mjs`);
-const doiDuong = (src) => src.replace(/from '\/assets\/sx\/sx\/([^']+)'/g,
-  (_, rel) => `from '${pathToFileURL(tep(rel)).href}'`);
+const doiDuong = (src, rel) => src.replace(/from '(\.\.?\/[^']+)'/g,
+  (_, m) => `from '${pathToFileURL(tep(posix.join(posix.dirname(rel), m))).href}'`);
 for (const rel of ['lib/dom.js', 'lib/format.js', 'components/soluong.js', 'components/numpad.js',
   'components/gapno.js', 'cards/nhapkhotp.js', 'cards/vaohoptet.js', 'cards/kiemke.js']) {
-  writeFileSync(tep(rel), doiDuong(readFileSync(GOC + rel, 'utf8')));
+  writeFileSync(tep(rel), doiDuong(readFileSync(GOC + rel, 'utf8'), rel));
 }
 writeFileSync(tep('components/modal.js'), 'export const openModal = (o) => globalThis.__gia.openModal(o);\n'
   + 'export const confirm2Step = (o) => globalThis.__gia.confirm2Step(o);\n');

@@ -13,11 +13,11 @@
 // được — nên "Chờ duyệt" đứng trên cùng: mỗi phiếu nằm đó là hàng đang đứng ngoài kho.
 // Phiếu trước D159 (8 mục tạm) mở bằng form cũ — giữ nguyên mục đã ghi.
 
-import { el, esc } from '/assets/sx/sx/lib/dom.js';
-import { toast, toastErr } from '/assets/sx/sx/components/toast.js';
-import { openModal } from '/assets/sx/sx/components/modal.js';
-import { openNumpad } from '/assets/sx/sx/components/numpad.js';
-import { chip, khungTrong, segment, tabLo } from '/assets/sx/sx/components/qcui.js';
+import { el, esc } from '../lib/dom.js';
+import { toast, toastErr } from '../components/toast.js';
+import { openModal } from '../components/modal.js';
+import { openNumpad } from '../components/numpad.js';
+import { chip, khungTrong, segment, tabLo } from '../components/qcui.js';
 
 const ngayVN = (s) => (s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : '');
 const gioVN = (s) => (s ? `${ngayVN(s)} ${s.slice(11, 16)}` : '');

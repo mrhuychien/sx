@@ -101,7 +101,7 @@ a.sx-q-luong-dong:hover, .sx-q-the .sx-pl-dong:hover { background: var(--sx-surf
   display: flex; align-items: center; justify-content: center; text-align: center; cursor: pointer;
 }
 .sx-q-ngay-chu { font-weight: 800; font-size: var(--sx-f-md); }
-.sx-q-ngay-o { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; }
+.sx-q-ngay-o { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; }
 .sx-q-ngay-giua:focus-within { outline: 2px solid var(--sx-season-1); outline-offset: -2px; border-radius: var(--sx-radius-sm); }
 .sx-q-nut-nho { min-height: 40px; padding: 0 var(--sx-s3); font-size: var(--sx-f-sm); white-space: nowrap; flex: none; }
 
@@ -180,4 +180,27 @@ a.sx-q-luong-dong:hover, .sx-q-the .sx-pl-dong:hover { background: var(--sx-surf
   /* Thanh tab dưới thành dải giữa — màn rộng không cần bốn nút dàn hết bề ngang */
   .sx-qlsx .sx-bottom-nav { justify-content: center; }
   .sx-qlsx .sx-nav-btn { flex: 0 1 180px; }
+}
+
+/* ── iPhone cũ (D268) — vì sao và cách thêm: xem cuối shell.css ── */
+@supports not (overflow-wrap: anywhere) {
+  .sx-q-menu-ten, .sx-q-h2, .sx-q-the .sx-vh-name, .sx-q-can-chu, .sx-q-bang td:first-child,
+  .sx-q-phieu .sx-vh-name { word-break: break-word; }
+}
+@supports not (margin-inline: 0) {
+  .sx-q-chon > * + * { margin-left: 4px; }
+  .sx-q-the-dau > * + *, .sx-q-can-dong > * + * { margin-left: var(--sx-s2); }
+  .sx-q-gap > summary::before { margin-right: var(--sx-s1); }
+  .sx-q-gap > summary > * + * { margin-left: var(--sx-s1); }
+  .sx-q-nguoi-ct > summary::before { margin-right: var(--sx-s3); }
+  .sx-q-nhan-hang > * { margin-right: var(--sx-s1); margin-bottom: var(--sx-s1); }
+  .sx-q-the > * + *, .sx-q-menu > * + *, .sx-q-can > * + *, .sx-q-phieu > * + * { margin-top: var(--sx-s2); }
+  .sx-q-ngay > * + * { margin-top: 0; margin-left: var(--sx-s1); }
+  @media (max-width: 767px) {
+    .sx-qlsx .sx-header-inner > * + * { margin-left: var(--sx-s1); }
+    .sx-q-main .sx-view > * + .sx-error-box, .sx-view > * + #q-thu-lai { margin-top: var(--sx-s2); }
+  }
+  @media (min-width: 1024px) {   /* thành lưới: gap của lưới thì máy cũ hiểu */
+    [data-q-man="ghi-hop"] > * + *, [data-q-man="nhap-kho"] > * + *, .sx-q-luoi2 > * + * { margin-top: 0; }
+  }
 }

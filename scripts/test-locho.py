@@ -694,7 +694,7 @@ src = {f: open(f, encoding="utf-8").read() for f in ("sx/config/roles.py", "sx/p
 kiem("thẻ locho: chỉ Quản lý (CARD_ROLES), có trên màn Quản lý (VIEW_CARDS) cạnh các sổ nợ",
      '    "locho": [QUAN_LY],\n' in src["sx/config/roles.py"] and '"novaohop", "locho", "lohsd",' in src["sx/config/roles.py"])
 kiem("… shell biết đường dẫn thẻ; màn Quản lý đặt ở cột trái (việc phải theo dõi)",
-     "  locho: '/assets/sx/sx/cards/locho.js',\n" in src["sx/public/sx/shell.js"]
+     "  locho: './cards/locho.js',\n" in src["sx/public/sx/shell.js"]
      and "'novaohop', 'locho', 'lohsd'" in src["sx/public/sx/views/quanly.js"].split("const COT_TRAI", 1)[1].split("\n")[0])
 
 print("\n-- D262: báo cáo Tồn kho thật (Desk) --")
@@ -821,7 +821,7 @@ kiem("không có quyền thẻ tonkho: chặn ở dòng đầu, chưa đọc gì
 kiem("quyền: thủ kho + quản lý; thẻ ở ĐẦU tab Nhập kho (cảnh báo phải thấy ngay); shell biết đường dẫn",
      '    "tonkho": [THU_KHO, QUAN_LY],\n' in src["sx/config/roles.py"]
      and '"nhapkho": ["tonkho", "nhapkhotp",' in src["sx/config/roles.py"]
-     and "  tonkho: '/assets/sx/sx/cards/tonkho.js',\n" in src["sx/public/sx/shell.js"])
+     and "  tonkho: './cards/tonkho.js',\n" in src["sx/public/sx/shell.js"])
 
 print("\n-- D263: chuyển kho đưa hàng vào kho đang nợ → tự trừ --")
 

@@ -6,10 +6,10 @@
 // loại nặng + lưu lọ mẫu tới khi đủ. Số ngày tối đa chưa chốt (C19) nên chỉ đếm. Luật ở sx/qc/cat.py + controller
 // SX Nhat Ky Cat; màn này chỉ ghi và xem.
 
-import { el, esc } from '/assets/sx/sx/lib/dom.js';
-import { toast, toastErr } from '/assets/sx/sx/components/toast.js';
-import { confirm2Step, openModal } from '/assets/sx/sx/components/modal.js';
-import { chip, khungTrong, segment } from '/assets/sx/sx/components/qcui.js';
+import { el, esc } from '../lib/dom.js';
+import { toast, toastErr } from '../components/toast.js';
+import { confirm2Step, openModal } from '../components/modal.js';
+import { chip, khungTrong, segment } from '../components/qcui.js';
 
 // Tháng đang xem ('YYYY-MM'), null = tháng này. Ngoài render: in xong quay lại không mất.
 const st = { thang: null };

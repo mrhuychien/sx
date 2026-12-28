@@ -3,10 +3,10 @@
 
 import {
   daiSo, el, esc, goi, khongDau, nhan, so, thanhThang, thangCua, the, thu, tien, trong, vn,
-} from '/assets/sx/sx/qlsx/chung.js';
-import { toastErr } from '/assets/sx/sx/components/toast.js';
-import { openModal } from '/assets/sx/sx/components/modal.js';
-import { veNgay } from '/assets/sx/sx/cards/phieuluong.js';
+} from '../chung.js';
+import { toastErr } from '../../components/toast.js';
+import { openModal } from '../../components/modal.js';
+import { veNgay } from '../../cards/phieuluong.js';
 
 const loaiCua = (q) => (q.loai === 'nhat' ? 'nhat' : 'khoan');
 

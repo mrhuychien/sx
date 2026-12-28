@@ -1,6 +1,6 @@
 // View Nhập kho (#/nhapkho) — thủ kho nhận TP từ xưởng vào Kho TP (D51).
 
-import { el } from '/assets/sx/sx/lib/dom.js';
+import { el } from '../lib/dom.js';
 
 export async function render({ container, cards, mountCard }) {
   container.innerHTML = '';

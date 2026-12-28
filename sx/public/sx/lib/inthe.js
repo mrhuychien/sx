@@ -8,7 +8,7 @@
 // nền (ô "Đồ hoạ nền" tắt sẵn), nên trên màn hình thấy QR mà in ra tem trắng trơn. Hình
 // SVG là nội dung, in ra luôn, không cần bật gì.
 
-import qrcode from '/assets/sx/sx/vendor/qrcode.js';
+import qrcode from '../vendor/qrcode.js';
 
 const VIEN = 4;   // vùng trắng quanh mã, chuẩn QR đòi tối thiểu 4 ô
 
@@ -46,6 +46,7 @@ function moTrang(html) {
 const KHUNG = `
  body { font-family: Arial, sans-serif; margin: 8mm; }
  .luoi { display: flex; flex-wrap: wrap; gap: 5mm; }
+ @supports not (margin-inline: 0) { .luoi > * { margin: 0 5mm 5mm 0; } }
  .qr { display: block; margin: 0 auto; }
  .huongdan { margin-bottom: 5mm; font-size: 10pt; color: #444; }
  @media print { .huongdan { display: none } }`;

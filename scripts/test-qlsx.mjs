@@ -599,8 +599,9 @@ try {
   kiem('máy chủ đã sang build mới mà trình duyệt còn shell cũ: hiện băng đỏ báo tải lại', (await p.locator('.sx-stale-banner').count()) === 1
     && (await chu(p, '.sx-stale-banner')).includes('bản cũ'));
   await post('/__test/build', { build: null });
-  const imap = await p.evaluate(() => JSON.parse(document.querySelector('script[type="importmap"]').textContent).imports);
-  kiem('import map của trang parse được, mọi khoá trỏ về chính nó kèm ?v=<build>', Object.keys(imap).length >= 9 && Object.entries(imap).every(([k, v]) => v === `${k}?v=qlsx-1`.replace('qlsx-1', v.split('?v=')[1]) && v.split('?v=')[1].length > 0), JSON.stringify(imap));
+  const tep = await p.evaluate(() => performance.getEntriesByType('resource').map((x) => x.name).filter((x) => x.startsWith(window.location.origin) && /\.(js|css)(\?|$)/.test(x)));
+  kiem('mọi tệp của trang nạp từ một địa chỉ mang phiên bản, không cần import map (D268)', tep.length >= 9 && !(await p.locator('script[type="importmap"]').count())
+    && new Set(tep.map((x) => (/\/sx-assets\/([0-9a-f]{12})\/[\w/-]+\.(js|css)$/.exec(x) || [x, x])[1])).size === 1, tep.join(' '));
 
   // ═════════════════════════════════════════════════════════════════════════════════════════════════════════
   console.log('-- chỉ đọc + không chạy mã lạ --');

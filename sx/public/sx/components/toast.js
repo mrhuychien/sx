@@ -1,6 +1,6 @@
 // Toast to, rõ, tiếng Việt — tự tắt sau 3.5s (lỗi, cảnh báo 6s).
 
-import { el, esc } from '/assets/sx/sx/lib/dom.js';
+import { el, esc } from '../lib/dom.js';
 
 let wrap = null;
 

@@ -32,8 +32,8 @@
 // boot.ma_quet đã có sẵn bảng tra. Quét phải phản hồi tức thì — đợi mạng giữa xưởng
 // là mất luôn cái lợi của việc quét — và app phải chạy được khi mất mạng (D37).
 
-import { el, esc } from '/assets/sx/sx/lib/dom.js';
-import { openModal } from '/assets/sx/sx/components/modal.js';
+import { el, esc } from '../lib/dom.js';
+import { openModal } from './modal.js';
 
 const CAM = {
   video: {
@@ -319,7 +319,7 @@ async function dungBoGiaiMa(video, oNgam, bao) {
   }
 
   bao.textContent = 'Đang tải bộ đọc mã…';
-  const { taoBoDoc } = await import('/assets/sx/sx/vendor/zxing1d.js');
+  const { taoBoDoc } = await import('../vendor/zxing1d.js');
   const docAnh = taoBoDoc();
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d', { willReadFrequently: true });

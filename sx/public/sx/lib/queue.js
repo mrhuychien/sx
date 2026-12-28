@@ -131,7 +131,7 @@ export function trangThai() {
   return { so_luong: ds.length, loi: ds.filter((x) => x.loi).length };
 }
 
-export function xepHangDuoc(method) { return Object.hasOwn(XEP_HANG_DUOC, method); }
+export function xepHangDuoc(method) { return Object.prototype.hasOwnProperty.call(XEP_HANG_DUOC, method); }
 
 export function lyDoChan(method) {
   return LY_DO_CHAN[method]

@@ -4,52 +4,52 @@
 // toàn trang của cùng một việc. Tách thành 5 tab dưới đáy thì QC đứng giữa xưởng
 // phải học một thanh điều hướng thứ hai, mà việc của họ chỉ có một: đi một lượt.
 
-import { el } from '/assets/sx/sx/lib/dom.js';
-import { toastErr } from '/assets/sx/sx/components/toast.js';
+import { el } from '../lib/dom.js';
+import { toastErr } from '../components/toast.js';
 
 const MAN = {
-  home: '/assets/sx/sx/views/qc_home.js',
-  round: '/assets/sx/sx/views/qc_round.js',
-  incidents: '/assets/sx/sx/views/qc_incidents.js',
-  history: '/assets/sx/sx/views/qc_history.js',
-  review: '/assets/sx/sx/views/qc_review.js',
-  luumau: '/assets/sx/sx/views/qc_luumau.js',
+  home: './qc_home.js',
+  round: './qc_round.js',
+  incidents: './qc_incidents.js',
+  history: './qc_history.js',
+  review: './qc_review.js',
+  luumau: './qc_luumau.js',
   // W08 (D137): kiểm tra xuất xưởng BM.08.04 — tab Xuất xưởng, cùng chỗ với Lưu mẫu.
-  xuatxuong: '/assets/sx/sx/views/qc_xuatxuong.js',
+  xuatxuong: './qc_xuatxuong.js',
   // W13 (D135): sổ khiếu nại BM.11.01 — nằm trong tab Sự cố (hai nút trên đầu).
-  khieunai: '/assets/sx/sx/views/qc_khieunai.js',
+  khieunai: './qc_khieunai.js',
   // W24 (D150): phiếu hành động khắc phục BM.01.07 — nút thứ ba trong tab Sự cố.
-  khacphuc: '/assets/sx/sx/views/qc_khacphuc.js',
+  khacphuc: './qc_khacphuc.js',
   // W06 (D132): Ban ISO diễn tập truy xuất ngay trong màn QC.
-  truyxuat: '/assets/sx/sx/views/qc_truyxuat.js',
+  truyxuat: './qc_truyxuat.js',
   // W15 (D140): động vật gây hại theo trạm — nút ở cuối Hôm nay; #/qc/dvgh/R05 là URL trên
   // tem QR tại trạm.
-  dvgh: '/assets/sx/sx/views/qc_dvgh.js',
+  dvgh: './qc_dvgh.js',
   // W20 (D141): nhật ký cát rang BM.08.03 — nút ở cuối Hôm nay, cạnh động vật gây hại.
-  cat: '/assets/sx/sx/views/qc_cat.js',
+  cat: './qc_cat.js',
   // W17 (D143): thiết bị đo, hiệu chuẩn BM.06.01–06.04.
-  thietbi: '/assets/sx/sx/views/qc_thietbi.js',
+  thietbi: './qc_thietbi.js',
   // W18 (D144): kế hoạch kiểm nghiệm KH.KN.01.
-  kiemnghiem: '/assets/sx/sx/views/qc_kiemnghiem.js',
+  kiemnghiem: './qc_kiemnghiem.js',
   // W19 (D145): phiếu rework BM.15.01.
-  rework: '/assets/sx/sx/views/qc_rework.js',
+  rework: './qc_rework.js',
   // W21 (D146): lịch việc định kỳ cho hồ sơ giấy.
-  lichviec: '/assets/sx/sx/views/qc_lichviec.js',
+  lichviec: './qc_lichviec.js',
   // W22 (D148): tổng quan ATTP cho Trưởng Ban ISO, Giám đốc — tab Xem xét mở vào đây.
-  attp: '/assets/sx/sx/views/qc_attp.js',
+  attp: './qc_attp.js',
   // W27 (D149): danh mục hồ sơ, gói zip cho đoàn đánh giá — nút cuối trong tab Xem xét.
-  hoso: '/assets/sx/sx/views/qc_hoso.js',
+  hoso: './qc_hoso.js',
   // W25 (D151): báo cáo tháng ATTP, chỉ tiêu ATTP — nút thứ ba trong tab Xem xét.
-  baocao: '/assets/sx/sx/views/qc_baocao.js',
+  baocao: './qc_baocao.js',
   // W33 (D160): tiếp nhận nguyên liệu BM.07.03 + kiểm xe trên điện thoại — nút đầu lưới cuối Hôm nay.
-  tiepnhan: '/assets/sx/sx/views/qc_tiepnhan.js',
+  tiepnhan: './qc_tiepnhan.js',
   // W29 (D163): sổ giặt vải ủ BM.08.05 — nút cuối Hôm nay, cạnh nhật ký cát.
-  vaiu: '/assets/sx/sx/views/qc_vaiu.js',
+  vaiu: './qc_vaiu.js',
   // W34 (D165): kiểm xe BM.09.01 — QC kiểm ngẫu nhiên 1 chuyến/tuần, Trưởng Ban ISO xem tháng.
-  kiemxe: '/assets/sx/sx/views/qc_kiemxe.js',
+  kiemxe: './qc_kiemxe.js',
   // W45 (D174): khung Biên bản (họp Ban ISO, xem xét lãnh đạo, đánh giá nội bộ, thẩm tra…) — nút trong tab Xem xét;
   // #/qc/bienban/<tên> là một biên bản (route hộp nhắc "chờ bạn ký").
-  bienban: '/assets/sx/sx/views/qc_bienban.js',
+  bienban: './qc_bienban.js',
 };
 
 // Sổ mở từ lưới nút cuối màn Hôm nay — tab "Hôm nay" sáng khi đang ở các màn này.
@@ -108,8 +108,7 @@ export async function render(api) {
   const noiDung = el('div', 'sx-qc-than');
   wrap.appendChild(noiDung);
   try {
-    const mod = await import(`${MAN[man]}?v=${encodeURIComponent(
-      (api.ctx && api.ctx.assetVersion) || Date.now())}`);
+    const mod = await import(MAN[man]);
     await mod.render({ ...api, container: noiDung, call, st, tham_so });
   } catch (e) {
     noiDung.innerHTML = '';

@@ -5,10 +5,10 @@
 // → kho, vào hộp → phiếu lương), cách xử lý theo loại lỗi, và — quản lý — nút KHAI GIÁ VỐN /
 // THỬ LẠI như ở lịch (cùng API: sx.api.dongbo.thu_lai, sx.api.chot.thieu_gia_von_ngay).
 
-import { el, esc } from '/assets/sx/sx/lib/dom.js';
-import { toast, toastErr } from '/assets/sx/sx/components/toast.js';
-import { openModal } from '/assets/sx/sx/components/modal.js';
-import { moKhaiGia } from '/assets/sx/sx/cards/lichchot.js';
+import { el, esc } from '../lib/dom.js';
+import { toast, toastErr } from './toast.js';
+import { openModal } from './modal.js';
+import { moKhaiGia } from '../cards/lichchot.js';
 
 const PHAN = [['gs', 'Báo mẻ → kho'], ['vh', 'Vào hộp → phiếu lương']];
 

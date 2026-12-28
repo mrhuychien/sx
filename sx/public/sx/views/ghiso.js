@@ -6,7 +6,7 @@
 //   suco     — mấy ngày một lần                                -> gập
 // Dàn đều cả bốn thì việc chính chìm lẫn với việc phụ và phải cuộn mới thấy.
 
-import { el, esc } from '/assets/sx/sx/lib/dom.js';
+import { el, esc } from '../lib/dom.js';
 
 // Thẻ nào gập lại + nhãn hiện trên thanh gập. Thẻ không có trong bảng này = mở sẵn.
 const GAP = {

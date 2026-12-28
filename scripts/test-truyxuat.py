@@ -658,7 +658,7 @@ kiem("thẻ truy xuất: nút diễn tập, đồng hồ, kết thúc ở lô, i
      and "data-ketthuc" in tx)
 qj = open("sx/public/sx/views/qc.js", encoding="utf-8").read()
 kiem("màn QC: tab Truy xuất + Xem xét cho Ban ISO (la_iso)",
-     "truyxuat: '/assets/sx/sx/views/qc_truyxuat.js'" in qj and "api.boot.la_iso" in qj)
+     "truyxuat: './qc_truyxuat.js'" in qj and "api.boot.la_iso" in qj)
 pt = open("sx/api/portal.py", encoding="utf-8").read()
 kiem("boot có cờ la_iso", '"la_iso": super_ or "ISO Manager" in roles' in pt)
 

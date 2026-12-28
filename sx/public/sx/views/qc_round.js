@@ -9,14 +9,14 @@
 // có lúc dữ liệu chỉ nằm trong màn hình — mà giữa xưởng thì điện thoại tắt màn,
 // hết pin, rơi. Mất mạng thì xếp hàng chờ, thanh đáy nói rõ còn mấy mục chưa lên.
 
-import { el, esc } from '/assets/sx/sx/lib/dom.js';
-import { toast, toastErr } from '/assets/sx/sx/components/toast.js';
-import { kb, nenAnh } from '/assets/sx/sx/lib/anh.js';
-import { confirm2Step, openModal } from '/assets/sx/sx/components/modal.js';
+import { el, esc } from '../lib/dom.js';
+import { toast, toastErr } from '../components/toast.js';
+import { kb, nenAnh } from '../lib/anh.js';
+import { confirm2Step, openModal } from '../components/modal.js';
 import {
   batTatBot, chip, hangChon, oCheck, oChon3, oChonBot, oChu, oGio, oSo, oVatKinh, t4TheoVat, tieuDeBuoc,
-} from '/assets/sx/sx/components/qcui.js';
-import { formatTime } from '/assets/sx/sx/lib/format.js';
+} from '../components/qcui.js';
+import { formatTime } from '../lib/format.js';
 
 // Ba lựa chọn THẬT. Không thêm nút "—" cho trạng thái trống: bỏ trống là bấm
 // lại đúng nút đang chọn, giống mọi mục Đạt/Không đạt khác. Một nút riêng cho

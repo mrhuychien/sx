@@ -12,11 +12,11 @@
 //
 // D208: GẬP sẵn thành một dòng (số mã + mã áp giá được ngay / nợ quá lâu), bấm mới xổ danh sách.
 
-import { el, esc } from '/assets/sx/sx/lib/dom.js';
-import { formatNumber } from '/assets/sx/sx/lib/format.js';
-import { toast, toastErr } from '/assets/sx/sx/components/toast.js';
-import { confirm2Step, openModal } from '/assets/sx/sx/components/modal.js';
-import { khungNo, cuNhat } from '/assets/sx/sx/components/gapno.js';
+import { el, esc } from '../lib/dom.js';
+import { formatNumber } from '../lib/format.js';
+import { toast, toastErr } from '../components/toast.js';
+import { confirm2Step, openModal } from '../components/modal.js';
+import { khungNo, cuNhat } from '../components/gapno.js';
 
 export async function render({ container, call }) {
   container.className = 'sx-card';

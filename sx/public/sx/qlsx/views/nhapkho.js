@@ -5,7 +5,7 @@
 import {
   congNgay, daiSo, dauThang, el, esc, goi, hang, homNay, laNgay, ngayChon, nhan, so, soNgay, thanhThang, thangCua, the,
   thu, trong, veLich, vn,
-} from '/assets/sx/sx/qlsx/chung.js';
+} from '../chung.js';
 
 const KHOANG_TOI_DA = 366;      // khớp SO_NGAY_CHO_NHAP_TOI_DA ở sx/api/qlsx.py
 

@@ -288,7 +288,7 @@ print("\n-- dây nối --")
 for v, c_ in (("vaohop", "lichvaohop"), ("ghiso", "lichghiso"), ("nhapkho", "lichnhapkho")):
     kiem(f"tab {v} có card {c_}", c_ in R.VIEW_CARDS[v])
 shell = open("sx/public/sx/shell.js", encoding="utf-8").read()
-kiem("shell.js biết đường dẫn ba card", all(f"{c_}: '/assets/sx/sx/cards/{c_}.js'" in shell
+kiem("shell.js biết đường dẫn ba card", all(f"{c_}: './cards/{c_}.js'" in shell
                                             for c_ in ("lichvaohop", "lichghiso", "lichnhapkho")))
 comp = open("sx/public/sx/components/lichthang.js", encoding="utf-8").read()
 for m in sorted(set(re.findall(r"sx\.api\.lich\.(\w+)", comp))):
@@ -324,7 +324,7 @@ kiem("tổ Ghi sổ không mở lịch đồng bộ (việc quản lý)", thu(la
 VAI.clear(); VAI.add("SX Quan Ly")
 kiem("màn Quản lý có thẻ lịch chốt, bỏ thẻ chốt theo ô ngày",
      "lichchot" in R.VIEW_CARDS["quanly"] and "chotngay" not in R.VIEW_CARDS["quanly"])
-kiem("shell.js biết đường dẫn lichchot", "lichchot: '/assets/sx/sx/cards/lichchot.js'" in shell)
+kiem("shell.js biết đường dẫn lichchot", "lichchot: './cards/lichchot.js'" in shell)
 lc = open("sx/public/sx/cards/lichchot.js", encoding="utf-8").read()
 kiem("lịch có nút Thử lại (dongbo.thu_lai) + khai giá vốn, KHÔNG còn nút chốt",
      "sx.api.dongbo.thu_lai" in lc and "export function moKhaiGia" in lc

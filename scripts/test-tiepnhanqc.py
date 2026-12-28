@@ -480,7 +480,7 @@ for m in sorted(set(re.findall(r"sx\.api\.qc_tiepnhan\.(\w+)", js))):
 qcjs = open("sx/public/sx/views/qc.js", encoding="utf-8").read()
 home = open("sx/public/sx/views/qc_home.js", encoding="utf-8").read()
 kiem("route #/qc/tiepnhan + nút ở lưới cuối màn Hôm nay (tab Hôm nay sáng khi ở màn này)",
-     "tiepnhan: '/assets/sx/sx/views/qc_tiepnhan.js'" in qcjs and "'tiepnhan'" in qcjs.split("SO_HOM_NAY =")[1].split("\n")[0]
+     "tiepnhan: './qc_tiepnhan.js'" in qcjs and "'tiepnhan'" in qcjs.split("SO_HOM_NAY =")[1].split("\n")[0]
      and "'#/qc/tiepnhan'" in home)
 kiem("README ghi cách tạm (role kho cho QC)", "Stock User" in open("README.md", encoding="utf-8").read().split("(D160 — W33)")[1][:3000])
 

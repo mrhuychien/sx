@@ -7,10 +7,10 @@
 //
 // Gập sẵn như lịch tháng: thẻ quản lý đã dài, lương không phải việc mỗi giờ.
 
-import { el, esc } from '/assets/sx/sx/lib/dom.js';
-import { formatNumber } from '/assets/sx/sx/lib/format.js';
-import { toastErr } from '/assets/sx/sx/components/toast.js';
-import { openModal } from '/assets/sx/sx/components/modal.js';
+import { el, esc } from '../lib/dom.js';
+import { formatNumber } from '../lib/format.js';
+import { toastErr } from '../components/toast.js';
+import { openModal } from '../components/modal.js';
 
 const KHOA_MO = 'sx-phieuluong-mo';
 const dong = (n) => `${formatNumber(Math.round(n || 0))} đ`;

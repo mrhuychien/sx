@@ -195,7 +195,7 @@ F.vai("SX QC")
 # ═══ 4. Màn hình ══════════════════════════════════════════════════════════
 print("\n-- màn hình --")
 kiem("patch có trong patches.txt", "sx.patches.d146_viec_dinh_ky" in open("sx/patches.txt", encoding="utf-8").read())
-kiem("route #/qc/lichviec + nút ở Hôm nay", "lichviec: '/assets/sx/sx/views/qc_lichviec.js'" in open(
+kiem("route #/qc/lichviec + nút ở Hôm nay", "lichviec: './qc_lichviec.js'" in open(
     "sx/public/sx/views/qc.js", encoding="utf-8").read() and "#/qc/lichviec" in open(
     "sx/public/sx/views/qc_home.js", encoding="utf-8").read())
 js = open("sx/public/sx/views/qc_lichviec.js", encoding="utf-8").read()

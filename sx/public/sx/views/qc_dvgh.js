@@ -6,12 +6,12 @@
 // tuần liền → nhắc gọi đơn vị dịch vụ (đầu màn này + hộp nhắc màn Hôm nay). Luật nằm ở
 // sx/qc/dong_vat.py; màn này chỉ ghi và xem.
 
-import { el, esc } from '/assets/sx/sx/lib/dom.js';
-import { toast, toastErr } from '/assets/sx/sx/components/toast.js';
-import { confirm2Step, openModal } from '/assets/sx/sx/components/modal.js';
-import { moQuet } from '/assets/sx/sx/components/quet.js';
-import { moTrangInTram } from '/assets/sx/sx/lib/inthe.js';
-import { chip, khungTrong } from '/assets/sx/sx/components/qcui.js';
+import { el, esc } from '../lib/dom.js';
+import { toast, toastErr } from '../components/toast.js';
+import { confirm2Step, openModal } from '../components/modal.js';
+import { moQuet } from '../components/quet.js';
+import { moTrangInTram } from '../lib/inthe.js';
+import { chip, khungTrong } from '../components/qcui.js';
 
 // Tuần đang xem (theo một ngày bất kỳ trong tuần). null = tuần này. Để ngoài render:
 // in xong quay lại không mất tuần đang xem.

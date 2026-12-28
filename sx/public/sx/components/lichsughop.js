@@ -3,10 +3,10 @@
 // Dùng lúc công nhân khiếu nại sau khi tin đã gửi nhóm: tìm tên → thấy số cũ → số mới, ai đổi, lúc nào. Mặc định chỉ bày
 // phần SAU KHI GỬI (chưa gửi thì bày sửa / xoá): cả ngày có hàng trăm dòng ghi mới, bày hết thì không ai dò ra.
 
-import { esc } from '/assets/sx/sx/lib/dom.js';
-import { formatNumber } from '/assets/sx/sx/lib/format.js';
-import { boDau } from '/assets/sx/sx/lib/ghep.js';
-import { openModal } from '/assets/sx/sx/components/modal.js';
+import { esc } from '../lib/dom.js';
+import { formatNumber } from '../lib/format.js';
+import { boDau } from '../lib/ghep.js';
+import { openModal } from './modal.js';
 
 const GUI = 'Gửi nhóm';
 

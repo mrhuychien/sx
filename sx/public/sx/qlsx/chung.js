@@ -1,9 +1,9 @@
 // Portal /qlsx (D254) — phần dùng chung của các màn: gọi máy chủ, định dạng, lịch tháng, hàng danh sách.
 // Chỉ đọc: file này không có lời gọi ghi nào.
 
-import { call } from '/assets/sx/sx/lib/api.js';
-import { el, esc } from '/assets/sx/sx/lib/dom.js';
-import { formatNumber } from '/assets/sx/sx/lib/format.js';
+import { call } from '../lib/api.js';
+import { el, esc } from '../lib/dom.js';
+import { formatNumber } from '../lib/format.js';
 
 export { el, esc, formatNumber };
 

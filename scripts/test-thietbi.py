@@ -238,7 +238,7 @@ F.CAI_DAT["chung_chi_dong_ho"] = "Đào tạo nội bộ"
 hk = open("sx/hooks.py", encoding="utf-8").read()
 kiem("lịch chạy nền hằng ngày quét thiết bị quá hạn", '"daily": ["sx.qc.thiet_bi.quet_qua_han"]' in hk)
 kiem("patch có trong patches.txt", "sx.patches.d143_thiet_bi" in open("sx/patches.txt", encoding="utf-8").read())
-kiem("route #/qc/thietbi + nút ở Hôm nay", "thietbi: '/assets/sx/sx/views/qc_thietbi.js'" in open(
+kiem("route #/qc/thietbi + nút ở Hôm nay", "thietbi: './qc_thietbi.js'" in open(
     "sx/public/sx/views/qc.js", encoding="utf-8").read() and "#/qc/thietbi" in open(
     "sx/public/sx/views/qc_home.js", encoding="utf-8").read())
 js = open("sx/public/sx/views/qc_thietbi.js", encoding="utf-8").read()

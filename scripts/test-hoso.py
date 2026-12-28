@@ -340,7 +340,7 @@ kiem("patch có trong patches.txt", all(f"sx.patches.{p}" in open("sx/patches.tx
 qj = open("sx/public/sx/views/qc.js", encoding="utf-8").read()
 ui = open("sx/public/sx/components/qcui.js", encoding="utf-8").read()
 kiem("route #/qc/hoso; nút thứ ba 'Hồ sơ đánh giá' trong tab Xem xét",
-     "hoso: '/assets/sx/sx/views/qc_hoso.js'" in qj and "['hoso', 'Hồ sơ đánh giá']" in ui)
+     "hoso: './qc_hoso.js'" in qj and "['hoso', 'Hồ sơ đánh giá']" in ui)
 js = open("sx/public/sx/views/qc_hoso.js", encoding="utf-8").read()
 kiem("màn hồ sơ: tải gói (GET), gắn / bỏ bản scan, thêm / sửa / xoá, in BM.01.04, ô thời gian lưu / người lưu",
      all(x in js for x in ("sx.api.qc_hoso.tai_goi?", "sx.api.qc_hoso.them_tep", "sx.api.qc_hoso.bo_tep",

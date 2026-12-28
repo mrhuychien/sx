@@ -8,8 +8,8 @@
 // suốt ca, ngày nào cũng vậy, nhiều tháng liền. Đổi được tông là thứ duy nhất
 // trong app thuộc về họ. Nó không đụng vào một con số nào.
 
-import { el } from '/assets/sx/sx/lib/dom.js';
-import { openModal } from '/assets/sx/sx/components/modal.js';
+import { el } from '../lib/dom.js';
+import { openModal } from './modal.js';
 
 const KEY = 'sx_mua';   // KHÔNG dùng chung key với portal khác trên cùng site
 const MUA = [

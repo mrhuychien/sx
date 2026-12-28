@@ -453,7 +453,7 @@ VAI.clear(); VAI.add("SX Thu Kho")
 kiem("thẻ có quyền: thủ kho + quản lý", R.CARD_ROLES["lohsd"] == ["SX Thu Kho", "SX Quan Ly"]
      and "lohsd" in R.VIEW_CARDS["nhapkho"] and "lohsd" in R.VIEW_CARDS["quanly"])
 sh = open("sx/public/sx/shell.js", encoding="utf-8").read()
-kiem("shell biết thẻ lohsd", "lohsd: '/assets/sx/sx/cards/lohsd.js'" in sh)
+kiem("shell biết thẻ lohsd", "lohsd: './cards/lohsd.js'" in sh)
 
 print("\n-- D258: lô tồn cũ (…-TONCU) không phải lô để ghi HSD --")
 kiem("nhận ra lô tồn cũ theo đúng cách sx_kiem_ke đặt tên (kể cả đuôi -2 khi trùng mã khác)",

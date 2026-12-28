@@ -493,7 +493,7 @@ for mod, ten in sorted(set(re.findall(r"sx\.api\.(qc_khieunai|qc)\.(\w+)", js)))
          callable(getattr(A if mod == "qc_khieunai" else Q, ten, None)))
 qcjs = open("sx/public/sx/views/qc.js", encoding="utf-8").read()
 kiem("route #/qc/khieunai, tab Sự cố sáng khi đang ở Khiếu nại",
-     "khieunai: '/assets/sx/sx/views/qc_khieunai.js'" in qcjs and "dang === 'khieunai'" in qcjs)
+     "khieunai: './qc_khieunai.js'" in qcjs and "dang === 'khieunai'" in qcjs)
 kiem("hai màn Sự cố / Khiếu nại có nút chuyển qua lại",
      "tabSuCo('khieunai')" in js
      and "tabSuCo('incidents')" in open("sx/public/sx/views/qc_incidents.js", encoding="utf-8").read())

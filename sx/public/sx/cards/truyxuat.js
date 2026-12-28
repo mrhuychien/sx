@@ -11,11 +11,11 @@
 //   👥 Khách       — danh sách gộp phải gọi khi THU HỒI
 // Bấm mã lô bất kỳ trong cây là truy tiếp lô đó.
 
-import { el, esc } from '/assets/sx/sx/lib/dom.js';
-import { formatNumber } from '/assets/sx/sx/lib/format.js';
-import { toast, toastErr } from '/assets/sx/sx/components/toast.js';
-import { openModal } from '/assets/sx/sx/components/modal.js';
-import { moQuet } from '/assets/sx/sx/components/quet.js';
+import { el, esc } from '../lib/dom.js';
+import { formatNumber } from '../lib/format.js';
+import { toast, toastErr } from '../components/toast.js';
+import { openModal } from '../components/modal.js';
+import { moQuet } from '../components/quet.js';
 
 // "2027-04-04" -> "04/04/27"
 export function ngayNgan(iso) {

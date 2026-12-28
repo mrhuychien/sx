@@ -11,10 +11,10 @@
 //                              được views/qc.js chuyển sang đây.
 // Luật ở sx/qc/bien_ban.py, API sx/api/qc_bienban.py. Thêm phiếu mới = khai mẫu (SX Mau Bien Ban), không sửa JS.
 
-import { el, esc } from '/assets/sx/sx/lib/dom.js';
-import { toast, toastErr } from '/assets/sx/sx/components/toast.js';
-import { openModal, confirm2Step } from '/assets/sx/sx/components/modal.js';
-import { chip, khungTrong, oCheck, oChon3, oChu, oGio, oSo, segment, tabXemXet } from '/assets/sx/sx/components/qcui.js';
+import { el, esc } from '../lib/dom.js';
+import { toast, toastErr } from '../components/toast.js';
+import { openModal, confirm2Step } from '../components/modal.js';
+import { chip, khungTrong, oCheck, oChon3, oChu, oGio, oSo, segment, tabXemXet } from '../components/qcui.js';
 
 const API = 'sx.api.qc_bienban';
 export const st = { tt: '', mau: '', nguoi: null };

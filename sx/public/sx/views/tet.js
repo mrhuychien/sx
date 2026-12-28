@@ -1,6 +1,6 @@
 // View Vào hộp Tết (#/tet) — D122. Một thẻ làm trọn việc: xem cards/vaohoptet.js.
 
-import { el } from '/assets/sx/sx/lib/dom.js';
+import { el } from '../lib/dom.js';
 
 export async function render({ container, cards, mountCard }) {
   container.innerHTML = '';

@@ -14,10 +14,10 @@
 // kể cả app này. Cửa sổ kết quả nói thẳng điều đó và chỉ sẵn đường sửa (Cấp lại), chứ không cố chặn thao tác đóng.
 // Quyền thật do máy chủ kiểm ở từng method; ở đây ẩn nút chỉ để khỏi bấm vào thứ chắc chắn bị từ chối.
 
-import { esc } from '/assets/sx/sx/lib/dom.js';
-import { toast, toastErr } from '/assets/sx/sx/components/toast.js';
-import { openModal, confirm2Step } from '/assets/sx/sx/components/modal.js';
-import { moTrangInDangNhap, veQR } from '/assets/sx/sx/lib/inthe.js';
+import { esc } from '../lib/dom.js';
+import { toast, toastErr } from '../components/toast.js';
+import { openModal, confirm2Step } from '../components/modal.js';
+import { moTrangInDangNhap, veQR } from '../lib/inthe.js';
 
 const API = 'sx.api.nguoidung.';
 const MOI_TRANG = 30;      // dòng tài khoản mỗi lượt "Xem thêm"

@@ -9,12 +9,12 @@
 // nằm trong trình duyệt chứ không nằm trong tài khoản. Nên còn thao tác chưa gửi
 // thì KHÔNG cho đăng xuất trơn — gửi trước, hoặc chủ động bỏ qua hai bước xác nhận.
 
-import { el, esc } from '/assets/sx/sx/lib/dom.js';
-import { openModal, confirm2Step } from '/assets/sx/sx/components/modal.js';
-import { toast, toastErr } from '/assets/sx/sx/components/toast.js';
+import { el, esc } from '../lib/dom.js';
+import { openModal, confirm2Step } from './modal.js';
+import { toast, toastErr } from './toast.js';
 import {
   boHangChoCuaToi, guiHangCho, hangChoCuaToi,
-} from '/assets/sx/sx/lib/api.js';
+} from '../lib/api.js';
 
 /** "Nguyễn Thị Hoa" → "HO": hai chữ đầu của TÊN (chữ cuối) — người Việt gọi
  *  nhau bằng tên, không bằng họ; "NG" thì nửa xưởng trùng nhau. */

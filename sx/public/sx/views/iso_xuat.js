@@ -6,10 +6,10 @@
 // tự hỏi lại) → Xong (TẢI VỀ) hoặc Lỗi (lý do, LÀM LẠI). Hàng đợi máy chủ không chạy thì sau 20 giây có CHẠY NGAY.
 // Lần xuất được giữ lại: ai, lúc nào, kỳ nào, cho đoàn nào. API sx/api/qc_xuatbc.py, luật dựng sx/qc/xuat_bao_cao.py.
 
-import { el, esc } from '/assets/sx/sx/lib/dom.js';
-import { toast, toastErr } from '/assets/sx/sx/components/toast.js';
-import { confirm2Step } from '/assets/sx/sx/components/modal.js';
-import { chip, khungTrong, tabXemXet } from '/assets/sx/sx/components/qcui.js';
+import { el, esc } from '../lib/dom.js';
+import { toast, toastErr } from '../components/toast.js';
+import { confirm2Step } from '../components/modal.js';
+import { chip, khungTrong, tabXemXet } from '../components/qcui.js';
 
 const API = 'sx.api.qc_xuatbc';
 // Lựa chọn giữ qua các lần vẽ lại (đổi tab rồi quay lại không mất biểu mẫu đã chọn).

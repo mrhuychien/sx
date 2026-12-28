@@ -4,6 +4,7 @@ import json
 
 import frappe
 
+from sx.asset_renderer import asset_base
 from sx.config.roles import (
     ROLE_VIEWS,
     allowed_views,
@@ -15,7 +16,7 @@ from sx.config.roles import (
 )
 
 # Build marker chống "shell cũ" (LUẬT VÀNG #2 — frappe-portal-spa)
-SHELL_BUILD = "sx-185"
+SHELL_BUILD = "sx-186"
 
 # Lấy từ ROLE_VIEWS: thêm role mới ở một chỗ, trang /sx cho vào ngay. Chép tay
 # danh sách này là cách tạo ra người dùng có role, có tab, mà mở /sx thì bị đá ra.
@@ -36,12 +37,9 @@ def get_context(context):
     # W43: tab Sổ chỉ hiện với người được giao ít nhất một sổ (định nghĩa sổ trên site) — hỏi một lần.
     cs = co_so(roles)
     context.no_cache = 1
-    # Cache-bust token = SHELL_BUILD (đổi theo DEPLOY, không phải mỗi request).
-    # no_cache=1 giữ HTML /sx luôn render tươi → bump SHELL_BUILD lúc deploy là bust
-    # ngay (never-stale, LUẬT VÀNG #1) NHƯNG cho phép browser cache ~15 module JS +
-    # CSS giữa các lần reload trong cùng 1 build (khác với now() re-mint mỗi request).
-    asset_version = SHELL_BUILD
-    context.asset_version = asset_version
+    # D268: JS / CSS ở /sx-assets/<băm nội dung>/… — no_cache=1 giữ HTML /sx luôn render tươi nên đổi mã là đổi địa chỉ
+    # ngay lần mở đầu, còn giữa hai lần cập nhật thì máy dùng lại mọi tệp đang giữ.
+    context.asset_base = asset_base()
     context.shell_build = SHELL_BUILD
     context.sx_context = json.dumps(
         {
@@ -57,7 +55,6 @@ def get_context(context):
             "views": allowed_views(roles, cs),
             "viewCards": view_cards(roles, cs),
             "landing": landing_view(roles, cs),
-            "assetVersion": asset_version,
             "build": SHELL_BUILD,
             "csrfToken": frappe.sessions.get_csrf_token(),
         }

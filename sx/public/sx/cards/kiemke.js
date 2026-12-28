@@ -23,15 +23,15 @@
 // không có ô HSD), HSD tự chia theo sổ: lô còn hạn ngắn nhất coi như đã xuất trước (thẻ bày ngay số chia); mã mà sổ
 // không có lô nào có HSD thì đếm kèm HSD như cũ. "Kiểm kê kèm hạn sử dụng" — cách đếm theo từng HSD in trên hộp (D154).
 
-import { el, esc } from '/assets/sx/sx/lib/dom.js';
-import { formatNumber } from '/assets/sx/sx/lib/format.js';
-import { toast, toastErr } from '/assets/sx/sx/components/toast.js';
-import { openModal, confirm2Step } from '/assets/sx/sx/components/modal.js';
-import { openNumpad } from '/assets/sx/sx/components/numpad.js';
-import { moTaUom } from '/assets/sx/sx/components/soluong.js';
-import { moQuet } from '/assets/sx/sx/components/quet.js';
-import { moSoHsd, veNgayDu } from '/assets/sx/sx/cards/nhapkhotp.js';
-import { khungNoHtml } from '/assets/sx/sx/components/gapno.js';
+import { el, esc } from '../lib/dom.js';
+import { formatNumber } from '../lib/format.js';
+import { toast, toastErr } from '../components/toast.js';
+import { openModal, confirm2Step } from '../components/modal.js';
+import { openNumpad } from '../components/numpad.js';
+import { moTaUom } from '../components/soluong.js';
+import { moQuet } from '../components/quet.js';
+import { moSoHsd, veNgayDu } from './nhapkhotp.js';
+import { khungNoHtml } from '../components/gapno.js';
 
 const BTP = 'Bán thành phẩm';
 const KEM_HSD = 'Kèm hạn sử dụng';

@@ -999,7 +999,7 @@ print("\n-- dây nối --")
 kiem("card nợ vào hộp ở màn Ghi hộp và Quản lý",
      "novaohop" in R.VIEW_CARDS["vaohop"] and "novaohop" in R.VIEW_CARDS["quanly"])
 kiem("shell.js biết đường dẫn card",
-     "novaohop: '/assets/sx/sx/cards/novaohop.js'" in open("sx/public/sx/shell.js").read())
+     "novaohop: './cards/novaohop.js'" in open("sx/public/sx/shell.js").read())
 card = open("sx/public/sx/cards/novaohop.js", encoding="utf-8").read()
 for m in sorted(set(re.findall(r"sx\.api\.khotp\.(\w+)", card))):
     kiem(f"card gọi method có thật: {m}", callable(getattr(K, m, None)))

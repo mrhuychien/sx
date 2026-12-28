@@ -81,7 +81,7 @@ kiem('… site chưa có màn ISO trong views (bản cũ) mà là Ban ISO → gi
 
 console.log('\n-- shell, quyền --');
 const shell = readFileSync('sx/public/sx/shell.js', 'utf8');
-kiem('shell: view iso (đường dẫn, nhãn ISO, tự lo ngày, route #/iso/…)', shell.includes("iso: '/assets/sx/sx/views/iso.js'")
+kiem('shell: view iso (đường dẫn, nhãn ISO, tự lo ngày, route #/iso/…)', shell.includes("iso: './views/iso.js'")
   && shell.includes("iso: { label: 'ISO'") && /VIEW_TU_LO_NGAY = new Set\(\[[^\]]*'iso'/.test(shell)
   && shell.includes("router.registerPrefix('#/iso/'"));
 const nhac = readFileSync('sx/public/sx/cards/qcnhac.js', 'utf8');

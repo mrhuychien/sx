@@ -648,7 +648,7 @@ for vai in ("SX Thu Kho", "SX Vao Hop", "SX Ghi So"):
 kiem("card nogia nằm ở màn Quản lý", "nogia" in R.VIEW_CARDS["quanly"])
 kiem("card nogia chỉ mở cho Quản lý", R.CARD_ROLES.get("nogia") == [R.QUAN_LY])
 shell = open("sx/public/sx/shell.js", encoding="utf-8").read()
-kiem("shell.js biết đường dẫn card", "nogia: '/assets/sx/sx/cards/nogia.js'" in shell)
+kiem("shell.js biết đường dẫn card", "nogia: './cards/nogia.js'" in shell)
 card = open("sx/public/sx/cards/nogia.js", encoding="utf-8").read()
 for m in re.findall(r"sx\.api\.nogia\.(\w+)", card):
     kiem(f"card gọi method có thật: {m}", callable(getattr(G, m, None)))

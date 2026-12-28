@@ -1,9 +1,9 @@
 // Card Sự cố — nút ghi sự cố (loại + mô tả + phút dừng). Dùng chung ghi số & vào hộp.
 
-import { esc, el } from '/assets/sx/sx/lib/dom.js';
-import { toast, toastErr } from '/assets/sx/sx/components/toast.js';
-import { openModal } from '/assets/sx/sx/components/modal.js';
-import { openNumpad } from '/assets/sx/sx/components/numpad.js';
+import { esc, el } from '../lib/dom.js';
+import { toast, toastErr } from '../components/toast.js';
+import { openModal } from '../components/modal.js';
+import { openNumpad } from '../components/numpad.js';
 
 export async function render({ container, boot, call, ensureNgay, reload }) {
   container.className = 'sx-card';

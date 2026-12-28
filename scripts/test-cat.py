@@ -452,7 +452,7 @@ st = {f["fieldname"]: f for f in json.load(open("sx/qc/doctype/sx_qc_setting/sx_
 kiem("SX QC Setting: cát dùng tối đa — mặc định 0 (C19 chưa chốt: chỉ đếm)", st["cat_so_ngay_toi_da"].get("default") == "0")
 kiem("patch có trong patches.txt", "sx.patches.d164_cat_theo_viec" in open("sx/patches.txt", encoding="utf-8").read())
 qcjs = open("sx/public/sx/views/qc.js", encoding="utf-8").read()
-kiem("route #/qc/cat; nút ở Hôm nay", "cat: '/assets/sx/sx/views/qc_cat.js'" in qcjs
+kiem("route #/qc/cat; nút ở Hôm nay", "cat: './qc_cat.js'" in qcjs
      and "#/qc/cat" in open("sx/public/sx/views/qc_home.js", encoding="utf-8").read())
 cj = open("sx/public/sx/views/qc_cat.js", encoding="utf-8").read()
 kiem("màn nhật ký cát: ghi theo việc, khai số ngày đầu sổ, ghi kết quả KLN, xoá, in BM.08.03",

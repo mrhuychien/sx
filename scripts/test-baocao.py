@@ -259,7 +259,7 @@ if F.jinja2:
 kiem("patch có trong patches.txt", "sx.patches.d151_bao_cao" in open("sx/patches.txt", encoding="utf-8").read())
 qj = open("sx/public/sx/views/qc.js", encoding="utf-8").read()
 ui = open("sx/public/sx/components/qcui.js", encoding="utf-8").read()
-kiem("route #/qc/baocao; nút 'Báo cáo' trong tab Xem xét", "baocao: '/assets/sx/sx/views/qc_baocao.js'" in qj
+kiem("route #/qc/baocao; nút 'Báo cáo' trong tab Xem xét", "baocao: './qc_baocao.js'" in qj
      and "['baocao', 'Báo cáo']" in ui and "'baocao'" in qj.split("const XEM_XET")[1].split("\n")[0])
 js = open("sx/public/sx/views/qc_baocao.js", encoding="utf-8").read()
 kiem("màn báo cáo: chọn tháng, in, thêm / sửa / xoá chỉ tiêu", all(s in js for s in (

@@ -4,10 +4,10 @@
 // được nội dung và báo "đã thực hiện"; Ban ISO / người được giao kiểm tra hiệu lực rồi mới đóng.
 // #/qc/khacphuc?mo=CAR-… mở thẳng phiếu đó (nút trên phiếu sự cố). Luật ở sx/qc/khac_phuc.py.
 
-import { el, esc } from '/assets/sx/sx/lib/dom.js';
-import { toast, toastErr } from '/assets/sx/sx/components/toast.js';
-import { openModal, confirm2Step } from '/assets/sx/sx/components/modal.js';
-import { chip, khungTrong, segment, tabSuCo } from '/assets/sx/sx/components/qcui.js';
+import { el, esc } from '../lib/dom.js';
+import { toast, toastErr } from '../components/toast.js';
+import { openModal, confirm2Step } from '../components/modal.js';
+import { chip, khungTrong, segment, tabSuCo } from '../components/qcui.js';
 
 const st = { tab: 'Mở' };
 const ngayDu = (s) => (s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : '');

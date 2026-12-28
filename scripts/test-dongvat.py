@@ -452,7 +452,7 @@ kiem("trạm: đặt tên theo mã, mã không đổi sau khi tạo; Ban ISO s�
 kiem("patch có trong patches.txt", "sx.patches.d140_tram_dong_vat" in open("sx/patches.txt", encoding="utf-8").read())
 qcjs = open("sx/public/sx/views/qc.js", encoding="utf-8").read()
 kiem("route #/qc/dvgh có tham số trạm (#/qc/dvgh/R05 — URL trên tem)",
-     "dvgh: '/assets/sx/sx/views/qc_dvgh.js'" in qcjs and "phan[0] === 'dvgh'" in qcjs)
+     "dvgh: './qc_dvgh.js'" in qcjs and "phan[0] === 'dvgh'" in qcjs)
 kiem("màn Hôm nay có nút sang #/qc/dvgh", "#/qc/dvgh" in open("sx/public/sx/views/qc_home.js", encoding="utf-8").read())
 kiem("màn dvgh: quét tem bằng hàm tra (lấy mã cuối URL), mở thẳng phiếu trạm từ URL rồi bỏ mã khỏi địa chỉ",
      "tra: (k) =>" in js and "maTram(k)" in js and "replaceState" in js and "if (tham_so)" in js)

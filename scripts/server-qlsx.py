@@ -1,9 +1,10 @@
 """Server THỬ cho bài test trình duyệt của portal /qlsx (scripts/test-qlsx.mjs) — API THẬT trên Frappe giả.
 
 Không cần bench. Phục vụ:
-  · GET  /assets/sx/sx/*            → sx/public/sx/* (bỏ ?v=)
+  · GET  /sx-assets/<phiên bản>/*   → renderer THẬT khai ở hooks.py (sx/asset_renderer.py, D268)
+  · GET  /assets/sx/sx/*            → sx/public/sx/*, giữ một năm như nginx của bench
   · GET  /qlsx                      → render CHÍNH sx/www/qlsx.html bằng jinja2 (templates/web.html giả tối thiểu) với
-                                      context của CHÍNH sx/www/qlsx.py — import map, QLSX_CONTEXT, build handshake là bản
+                                      context của CHÍNH sx/www/qlsx.py — asset_base, QLSX_CONTEXT, build handshake là bản
                                       thật. Chưa đăng nhập → 302 /login; không đủ vai → 403.
   · POST /api/method/sx.api.qlsx.*  → gọi hàm Python thật (sx/api/qlsx.py) trên dữ liệu mẫu của scripts/qlsx_gia.py;
                                       lỗi trả như Frappe (403 PermissionError, 404 DoesNotExist, 417 còn lại, kèm
@@ -37,6 +38,7 @@ from urllib.parse import parse_qs, urlparse
 GOC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 os.chdir(GOC)
 sys.path.insert(0, "scripts")
+import asset_gia  # noqa: E402
 import fakefrappe as F  # noqa: E402
 import qlsx_gia as G  # noqa: E402
 
@@ -74,11 +76,9 @@ class H(BaseHTTPRequestHandler):
     def _tra(self, ma, than, loai="application/json", dau=None):
         than = than if isinstance(than, bytes) else str(than).encode("utf-8")
         self.send_response(ma)
-        self.send_header("Content-Type", f"{loai}; charset=utf-8")
-        self.send_header("Content-Length", str(len(than)))
-        self.send_header("Cache-Control", "no-store")
-        for k, v in (dau or {}).items():
-            self.send_header(k, v)
+        for k, v in {"Content-Type": f"{loai}; charset=utf-8", "Cache-Control": "no-store", **(dau or {}),
+                     "Content-Length": len(than)}.items():
+            self.send_header(k, str(v))
         self.end_headers()
         self.wfile.write(than)
 
@@ -111,7 +111,12 @@ class H(BaseHTTPRequestHandler):
             if not p.startswith(os.path.join("sx", "public", "sx")) or not os.path.isfile(p):
                 return self._tra(404, "không có", "text/plain")
             with open(p, "rb") as f:
-                return self._tra(200, f.read(), LOAI.get(os.path.splitext(p)[1], "application/octet-stream"))
+                return self._tra(200, f.read(), LOAI.get(os.path.splitext(p)[1], "application/octet-stream"),
+                                 {"Cache-Control": "max-age=31536000"})
+        with KHOA:                       # frappe giả chỉ có một frappe.local.request cho mọi luồng
+            r = asset_gia.tra(u.path, dict(self.headers))
+        if r is not None:
+            return self._tra(r.status_code, asset_gia.than(r), dau=dict(r.headers))
         if u.path == "/__test/dang_nhap":
             return self._tra(200, "ok", "text/plain", {"Set-Cookie": f"sid={q.get('u', '')}; Path=/"})
         if u.path == "/__test/dat_lai":

@@ -2,7 +2,7 @@
 (sx/api/nguoidung.py, sx/api/dangnhap.py, sx/www/vao.py) trên Frappe giả của scripts/nguoidung_gia.py.
 
 Không cần bench. Phục vụ:
-  · GET  /assets/sx/sx/*                    → sx/public/sx/* (bỏ ?v=)
+  · GET  /assets/sx/sx/*                    → sx/public/sx/*
   · GET  /                                  → trang chủ nhỏ nạp CHÍNH cards/nguoidung.js với `call` THẬT của lib/api.js
   · GET  /vao?k=…                           → render CHÍNH sx/www/vao.html (jinja2) với context của CHÍNH sx/www/vao.py
   · GET  /sx, /login                        → trang đích giả, in ra người đang đăng nhập (để soi đã vào đúng tài khoản)

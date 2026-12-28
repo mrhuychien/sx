@@ -8,7 +8,7 @@
 
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 export class E {
@@ -81,14 +81,14 @@ globalThis.__gia = {
 
 const GOC = 'sx/public/sx/';
 
-/** Nạp một view thật (đổi đường /assets/... sang tệp tạm) cùng dom, qcui, anh; trả module. */
+/** Nạp một view thật (đổi import tương đối sang tệp tạm) cùng dom, qcui, anh; trả module. */
 export async function napView(rel) {
   const tam = mkdtempSync(join(tmpdir(), 'sx-view-'));
   const tep = (r) => join(tam, `${r.replace(/\//g, '__').replace(/\.js$/, '')}.mjs`);
-  const doiDuong = (src) => src.replace(/from '\/assets\/sx\/sx\/([^']+)'/g,
-    (_, r) => `from '${pathToFileURL(tep(r)).href}'`);
+  const doiDuong = (src, r) => src.replace(/from '(\.\.?\/[^']+)'/g,
+    (_, m) => `from '${pathToFileURL(tep(posix.join(posix.dirname(r), m))).href}'`);
   for (const r of ['lib/dom.js', 'lib/anh.js', 'lib/zip.js', 'lib/ghep.js', 'components/qcui.js', rel]) {
-    writeFileSync(tep(r), doiDuong(readFileSync(GOC + r, 'utf8')));
+    writeFileSync(tep(r), doiDuong(readFileSync(GOC + r, 'utf8'), r));
   }
   writeFileSync(tep('components/modal.js'), 'export const openModal = (o) => globalThis.__gia.openModal(o);\n'
     + 'export const confirm2Step = (o) => globalThis.__gia.confirm(o);\n');

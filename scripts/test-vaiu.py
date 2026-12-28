@@ -553,7 +553,7 @@ for p in ("sx/qc/doctype/sx_vai_u", "sx/qc/doctype/sx_giat_vai", "sx/qc/doctype/
 qj = open("sx/public/sx/views/qc.js", encoding="utf-8").read()
 hj = open("sx/public/sx/views/qc_home.js", encoding="utf-8").read()
 kiem("màn #/qc/vaiu có route, sáng tab Hôm nay; nút ở lưới cuối Hôm nay ngay sau nhật ký cát",
-     "vaiu: '/assets/sx/sx/views/qc_vaiu.js'" in qj and re.search(r"SO_HOM_NAY = \[[^\]]*'vaiu'", qj)
+     "vaiu: './qc_vaiu.js'" in qj and re.search(r"SO_HOM_NAY = \[[^\]]*'vaiu'", qj)
      and hj.index("'#/qc/vaiu'") > hj.index("'#/qc/cat'") and hj.index("'#/qc/vaiu'") < hj.index("'#/qc/thietbi'"))
 vj = open("sx/public/sx/views/qc_vaiu.js", encoding="utf-8").read()
 kiem("màn gọi đúng các API", all(f"sx.api.qc_vaiu.{m}" in vj for m in

@@ -5,12 +5,12 @@
 // đạt" mà là tỷ lệ lượt ghi đúng khung giờ — một tháng 100% đạt mà toàn ghi muộn
 // thì đó là tháng chép hồ sơ, không phải tháng làm tốt.
 
-import { el, esc } from '/assets/sx/sx/lib/dom.js';
-import { toast, toastErr } from '/assets/sx/sx/components/toast.js';
-import { confirm2Step } from '/assets/sx/sx/components/modal.js';
+import { el, esc } from '../lib/dom.js';
+import { toast, toastErr } from '../components/toast.js';
+import { confirm2Step } from '../components/modal.js';
 import {
   LUOT_NGAY, chip, khungTrong, tabXemXet, timLuot, veNhac,
-} from '/assets/sx/sx/components/qcui.js';
+} from '../components/qcui.js';
 
 const st = { thang: null };
 

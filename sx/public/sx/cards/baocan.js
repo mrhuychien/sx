@@ -1,9 +1,9 @@
 // Card Báo cán — thẻ 8 bột bánh, numpad số mẻ cán (theo dõi tiến độ, KHÔNG chứng từ kho, D8).
 
-import { esc, el } from '/assets/sx/sx/lib/dom.js';
-import { formatNumber, nhanNgay } from '/assets/sx/sx/lib/format.js';
-import { toast, toastErr } from '/assets/sx/sx/components/toast.js';
-import { openNumpad } from '/assets/sx/sx/components/numpad.js';
+import { esc, el } from '../lib/dom.js';
+import { formatNumber, nhanNgay } from '../lib/format.js';
+import { toast, toastErr } from '../components/toast.js';
+import { openNumpad } from '../components/numpad.js';
 
 export async function render({ container, boot, call, ensureNgay, reload }) {
   container.className = 'sx-card';

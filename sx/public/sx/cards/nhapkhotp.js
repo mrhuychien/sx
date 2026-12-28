@@ -11,13 +11,13 @@
 // SKU là chỗ sinh sót hàng. Bày ra để bấm, không phải để ràng buộc — vẫn ghi được mã
 // không có trong bảng chấm, và sửa số xuống thoải mái.
 
-import { el, esc } from '/assets/sx/sx/lib/dom.js';
-import { formatNumber } from '/assets/sx/sx/lib/format.js';
-import { toast, toastErr } from '/assets/sx/sx/components/toast.js';
-import { moTaUom, tachUom } from '/assets/sx/sx/components/soluong.js';
-import { bamPhim } from '/assets/sx/sx/components/numpad.js';
-import { openModal, confirm2Step } from '/assets/sx/sx/components/modal.js';
-import { moQuet } from '/assets/sx/sx/components/quet.js';
+import { el, esc } from '../lib/dom.js';
+import { formatNumber } from '../lib/format.js';
+import { toast, toastErr } from '../components/toast.js';
+import { moTaUom, tachUom } from '../components/soluong.js';
+import { bamPhim } from '../components/numpad.js';
+import { openModal, confirm2Step } from '../components/modal.js';
+import { moQuet } from '../components/quet.js';
 
 // D215: vừa lập phiếu bằng cách bấm một mã trong "Vừa vào hộp" (cả màn vẽ lại thành phiếu nháp) → danh sách chờ nhận
 // mở sẵn MỘT lần, để ghi tiếp mã khác không phải bấm mở lại.

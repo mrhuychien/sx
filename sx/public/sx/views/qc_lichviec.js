@@ -6,10 +6,10 @@
 // W35 (D166): chu kỳ 2 năm; hạn để trống được (chưa biết) — hiện "Chưa đặt hạn"; việc kiểm nghiệm (ô "mẫu
 // của") ghi lần làm bằng phiếu gửi mẫu ở màn Kiểm nghiệm.
 
-import { el, esc } from '/assets/sx/sx/lib/dom.js';
-import { toast, toastErr } from '/assets/sx/sx/components/toast.js';
-import { openModal } from '/assets/sx/sx/components/modal.js';
-import { chip, khungTrong, segment } from '/assets/sx/sx/components/qcui.js';
+import { el, esc } from '../lib/dom.js';
+import { toast, toastErr } from '../components/toast.js';
+import { openModal } from '../components/modal.js';
+import { chip, khungTrong, segment } from '../components/qcui.js';
 
 const ngayDu = (s) => (s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : '');
 const KIEU = { 'Quá hạn': 'cao', 'Sắp đến hạn': 'oprp', 'Còn hạn': 'dong', 'Ngừng': '', 'Chưa đặt hạn': 'han' };

@@ -8,10 +8,10 @@
 // điều tra (BM.08.02). Đóng khiếu nại: Ban ISO / người được giao, phải có kết luận +
 // xử lý với khách — chốt ở sx/qc/khieu_nai.py (cả Desk), nút ẩn chỉ cho đỡ rối mắt.
 
-import { el, esc } from '/assets/sx/sx/lib/dom.js';
-import { toast, toastErr } from '/assets/sx/sx/components/toast.js';
-import { openModal } from '/assets/sx/sx/components/modal.js';
-import { chip, khungTrong, segment, tabSuCo } from '/assets/sx/sx/components/qcui.js';
+import { el, esc } from '../lib/dom.js';
+import { toast, toastErr } from '../components/toast.js';
+import { openModal } from '../components/modal.js';
+import { chip, khungTrong, segment, tabSuCo } from '../components/qcui.js';
 
 const st = { tab: 'Mở' };
 

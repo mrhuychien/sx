@@ -10,13 +10,13 @@
 // Dòng đang gõ lưu tạm trên máy theo ngày: lỡ tay tải lại trang không mất.
 // D220: như Nhập kho (D218) — chọn / quét mã luôn là dòng mới; LƯU trùng HSD một dòng của mã thì cộng vào dòng đó.
 
-import { esc } from '/assets/sx/sx/lib/dom.js';
-import { formatNumber } from '/assets/sx/sx/lib/format.js';
-import { toast, toastErr } from '/assets/sx/sx/components/toast.js';
-import { openModal, confirm2Step } from '/assets/sx/sx/components/modal.js';
-import { moTaUom } from '/assets/sx/sx/components/soluong.js';
-import { moQuet } from '/assets/sx/sx/components/quet.js';
-import { congChiTiet, hsdTu, moSoHsd, veNgayDu } from '/assets/sx/sx/cards/nhapkhotp.js';
+import { esc } from '../lib/dom.js';
+import { formatNumber } from '../lib/format.js';
+import { toast, toastErr } from '../components/toast.js';
+import { openModal, confirm2Step } from '../components/modal.js';
+import { moTaUom } from '../components/soluong.js';
+import { moQuet } from '../components/quet.js';
+import { congChiTiet, hsdTu, moSoHsd, veNgayDu } from './nhapkhotp.js';
 
 const KHOA = 'sx-tet-dong-';
 

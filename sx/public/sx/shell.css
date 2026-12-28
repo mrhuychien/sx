@@ -202,7 +202,7 @@ main > .container {
 .sx-app::before {
   content: "";
   position: fixed;
-  inset: 0;
+  top: 0; right: 0; bottom: 0; left: 0;
   z-index: 0;
   pointer-events: none;
   background:
@@ -391,7 +391,7 @@ main > .container {
 /* Ô date thật nằm chồng, trong suốt — bấm đâu trong khối cũng mở được lịch */
 .sx-day-mid .sx-day-input {
   position: absolute;
-  inset: 0;
+  top: 0; right: 0; bottom: 0; left: 0;
   width: 100%;
   opacity: 0;
   border: 0;
@@ -742,7 +742,7 @@ main > .container {
 
 /* ══════════════════ 9. MODAL — bottom-sheet ⇄ hộp giữa ══════════════════ */
 .sx-modal-overlay {
-  position: fixed; inset: 0;
+  position: fixed; top: 0; right: 0; bottom: 0; left: 0;
   background: rgba(15, 23, 42, .45);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
@@ -2298,3 +2298,77 @@ b.sx-tx-kl-loi { background: none; }
 .sx-ls-so s { color: var(--sx-text-3); font-weight: 500; }
 .sx-ls-xoa { color: var(--sx-danger-text); }
 .sx-ls-dong .sx-vh-meta { overflow-wrap: anywhere; }
+
+/* ══════════════════ iPHONE CŨ (D268) ══════════════════
+ * Ba khối dưới chỉ máy cũ mới đọc; máy mới bỏ qua cả khối, giao diện không đổi.
+ * scripts/test-maycu.py canh: luật nào mới dùng ba thứ này mà thiếu phần thay thế thì đỏ.
+ */
+
+/* Safari dưới 15.4 chưa hiểu overflow-wrap: anywhere — mã dài không có chỗ ngắt vẫn phải xuống dòng. */
+@supports not (overflow-wrap: anywhere) {
+  .sx-nd-dong .sx-vh-meta, .sx-pl-ngay td:first-child, .sx-tk-am li, .sx-tk .sx-vh-meta,
+  .sx-ls-dong .sx-vh-meta { word-break: break-word; }
+}
+
+/* Safari dưới 15 chưa hiểu aspect-ratio: ô ngắm cao bằng 0 thì vungNgam() cắt ảnh còn một vệt, soi mãi không ra mã.
+   Giữ chỗ bằng đệm dưới (đệm tính % theo bề ngang khung chứa). */
+@supports not (aspect-ratio: 1) {
+  .sx-quet-khung::before { content: ""; padding-bottom: 75%; }
+  .sx-quet-khung > .sx-quet-video { position: absolute; top: 0; left: 0; max-height: none; }
+  .sx-quet-o-ngam { height: 0; padding-bottom: calc(62% - 6px); }     /* 6px: viền trên + dưới */
+  .sx-quet-o-ngang { padding-bottom: calc(35.2% - 6px); }
+}
+
+/* Safari dưới 14.5 (iOS 13 – 14.4) chưa hiểu gap trong khung FLEX: các ô dính liền nhau. Thay bằng lề của từng ô con;
+   khe hẹp hơn 4px thì thôi. Không hỏi thẳng được (gap của lưới thì các máy đó có), nên hỏi margin-inline: Safari có
+   hai thứ đó từ cùng một bản. Thêm khung flex có gap thì thêm vào đây (qc.css, qlsx.css có khối riêng ở cuối). */
+@supports not (margin-inline: 0) {
+  /* hàng ngang */
+  .sx-header-actions > * + *, .sx-lb-dong > * + *, .sx-ql-ky > * + * { margin-left: var(--sx-s1); }
+  .sx-header-inner > * + *, .sx-daybar > * + *, .sx-daybar-inner > * + *, .sx-fold-head > * + *, .sx-cot > * + *,
+  .sx-vh-strip > * + *, .sx-vh-timhang > * + *, .sx-ql-lienket .sx-desk-link > *, .sx-vh-hang2 > * + *,
+  .sx-numpad-hang > * + *, .sx-nd-loc > * + *, .sx-nd-che > * + *, .sx-quet-hang > * + *, .sx-nobom-dau > * + *,
+  .sx-nobom-dong > * + *, .sx-lich-nut > * + *, .sx-lich-dau > * + *, .sx-tx-hang > * + *, .sx-kgv-o > * + *,
+  .sx-do-dau > * + *, .sx-nk-trang > * + *, .sx-tk-loc2 > * + *, .sx-kk-moc > b { margin-left: var(--sx-s2); }
+  .sx-stepper > * + *, .sx-modal-head > * + *, .sx-numpad-display > * + *, .sx-queue-banner > * + *,
+  .sx-vh-row > * + *, .sx-vh-footer > * + *, .sx-sl-o > * + *, .sx-sl-tong > * + *, .sx-tk-dau > * + *,
+  .sx-tk-muc > * + * { margin-left: var(--sx-s3); }
+  .sx-tk-chi > input { margin-right: var(--sx-s2); }
+  .sx-h1 > * { margin-left: var(--sx-s2); }              /* chữ trần rồi tới nhãn */
+  /* cột */
+  .sx-kpi > * + *, .sx-cot-1 > * + *, .sx-mua-o > * + *, .sx-nd-the > * + *, .sx-tk-info > * + *, .sx-tet-dau > * + *,
+  .sx-db-phan > * + *, .sx-tx-the > * + *, .sx-tx-ngay > * + *, .sx-kgv > * + *, .sx-kk-ma > * + * { margin-top: var(--sx-s1); }
+  .sx-tx-o > * + * { margin-top: 6px; }
+  .sx-toast-wrap > * + *, .sx-nd-cot > * + *, .sx-sl-hang > * + *, .sx-tk-ds > * + *, .sx-nobom-nhom > * + *,
+  .sx-tx > * + *, .sx-tx-form > * + *, .sx-tx-than > * + *, .sx-tx-cay > * + *, .sx-kk-ds > * + * { margin-top: var(--sx-s2); }
+  .sx-card > * + *, .sx-modal-body > * + *, .sx-ql-theodoi > * + *, #sx-ql-body > * + *, .sx-ql-hang > * + *,
+  .sx-ql-bang > * + *, .sx-nd-than > * + *, .sx-nd-kq > * + *, .sx-no-than > * + * { margin-top: var(--sx-s3); }
+  .sx-view > * + *, .sx-ql-tren > * + *, .sx-ql-cot > * + * { margin-top: var(--sx-s4); }
+  /* hàng tự xuống dòng */
+  .sx-tk-vai > *, .sx-sohsd-nhanh > *, .sx-kk-loc > *, .sx-kk-dong > * { margin-right: var(--sx-s1); margin-bottom: var(--sx-s1); }
+  .sx-sp-grid > *, .sx-np-chips > *, .sx-modal-title-row > *, .sx-lt-head > *, .sx-lb-head > *,
+  .sx-vh-actions > *, .sx-ql-dau > *, .sx-nobom-nut > *, .sx-tx-ngay-dau > *, .sx-kk-phu > *, .sx-tx-dt-hang > *,
+  .sx-bg-nut > * { margin-right: var(--sx-s2); margin-bottom: var(--sx-s2); }
+  .sx-lc-dong > *, .sx-kk-moc > *, .sx-kk-dau > *, .sx-sohsd-daco > * { margin-right: var(--sx-s2); margin-bottom: var(--sx-s1); }
+  .sx-tx-dt-chay > * { margin-right: var(--sx-s3); margin-bottom: var(--sx-s1); }
+  .sx-lt-o > *, .sx-lb-o > *, .sx-tx-the-ngay > * { margin-right: var(--sx-s3); margin-bottom: var(--sx-s3); }
+  .sx-vh-top > * { margin-right: var(--sx-s4); margin-bottom: var(--sx-s4); }
+  .sx-nk-hsd > * { margin-right: 6px; }
+  /* khung đặt lại khe, hay đổi hướng, của một khung ở trên */
+  .sx-ql-lienket > * + * { margin-top: 0; }
+  .sx-sohsd > * + * { margin-top: var(--sx-s2); }
+  .sx-vh-row.sx-lc-no > * + * { margin-left: 0; margin-top: var(--sx-s3); }
+  @media (max-width: 767px) {
+    .sx-view > * + * { margin-top: var(--sx-s2); }
+    .sx-lt-o > .sx-lt-nhan, .sx-lb-o > .sx-lb-nhan { margin-right: var(--sx-s3); }
+  }
+  @media (min-width: 768px) {
+    .sx-lt-day > * + *, .sx-lb-day > * + * { margin-left: var(--sx-s1); }
+    .sx-lt-o > *, .sx-lb-o > * { margin-right: 0; margin-bottom: 0; }
+  }
+  @media (min-width: 900px) { .sx-header-inner > * + * { margin-left: var(--sx-s4); } }
+  /* từ 1100px các khối này thành lưới, gap của lưới thì máy cũ hiểu */
+  @media (min-width: 1100px) {
+    .sx-main-rong .sx-ql-tren > * + *, .sx-main-rong .sx-ql-hang > * + *, .sx-main-rong .sx-ql-bang > * + * { margin-top: 0; }
+  }
+}

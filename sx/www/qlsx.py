@@ -10,10 +10,11 @@ import json
 import frappe
 
 from sx.api.qlsx import duoc_vao
+from sx.asset_renderer import asset_base
 from sx.config.roles import ROLE_VIEWS, vai_tro_hien
 
 # Build marker chống "shell cũ" (LUẬT VÀNG #2 — frappe-portal-spa). PHẢI khớp BUILD trong public/sx/qlsx/app.js.
-QLSX_BUILD = "qlsx-2"
+QLSX_BUILD = "qlsx-3"
 
 no_cache = 1
 sitemap = 0
@@ -29,7 +30,7 @@ def get_context(context):
         frappe.throw(frappe._("Bạn không có quyền vào màn Quản lý sản xuất."), frappe.PermissionError)
 
     context.no_cache = 1
-    context.asset_version = QLSX_BUILD
+    context.asset_base = asset_base()            # D268: /sx-assets/<băm nội dung>
     context.shell_build = QLSX_BUILD
     context.qlsx_context = json.dumps(
         {
@@ -40,7 +41,6 @@ def get_context(context):
             "homNay": frappe.utils.nowdate(),
             # Có vào được portal nhập liệu /sx không — để hiện lối sang (QLSX có: màn QC / Sổ / Tài liệu).
             "coSx": bool(roles & (set(ROLE_VIEWS) | {"System Manager", "Administrator"})),
-            "assetVersion": QLSX_BUILD,
             "build": QLSX_BUILD,
             "csrfToken": frappe.sessions.get_csrf_token(),
         }

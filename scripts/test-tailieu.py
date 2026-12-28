@@ -644,7 +644,7 @@ kiem("patch d171: 3 dòng hồ sơ app lập, chạy lại không nhân đôi; c
 print("\n-- dây nối màn hình --")
 sh = open("sx/public/sx/shell.js", encoding="utf-8").read()
 kiem("shell: view tailieu, tab 📚 Tài liệu, route con #/tailieu/…",
-     "tailieu: '/assets/sx/sx/views/tailieu.js'" in sh and "registerPrefix('#/tailieu/'" in sh
+     "tailieu: './views/tailieu.js'" in sh and "registerPrefix('#/tailieu/'" in sh
      and "label: 'Tài liệu'" in sh)
 kiem("lối vào từ tab Xem xét của QC", "['tailieu', 'Tài liệu']" in open("sx/public/sx/components/qcui.js",
                                                                      encoding="utf-8").read())

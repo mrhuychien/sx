@@ -9,10 +9,10 @@
 // W44 (D173): thẻ BM.07.01 (đánh giá nhà cung cấp — DocType riêng, không phải sổ) mở màn views/danhgiancc.js:
 //   #/so/BM.07.01, #/so/BM.07.01/<phiếu>.
 
-import { el, esc } from '/assets/sx/sx/lib/dom.js';
-import { toast, toastErr } from '/assets/sx/sx/components/toast.js';
-import { openModal, confirm2Step } from '/assets/sx/sx/components/modal.js';
-import { chip, khungTrong, oCheck, oChon3, oChu, oGio, oSo, veNhac } from '/assets/sx/sx/components/qcui.js';
+import { el, esc } from '../lib/dom.js';
+import { toast, toastErr } from '../components/toast.js';
+import { openModal, confirm2Step } from '../components/modal.js';
+import { chip, khungTrong, oCheck, oChon3, oChu, oGio, oSo, veNhac } from '../components/qcui.js';
 
 const API = 'sx.api.qc_so';
 export const st = { thang: {}, q: {}, ngung: {} };
@@ -71,8 +71,7 @@ export async function render(api) {
   const ctx = { ...api, container: wrap, lai: () => render(api) };
   try {
     if (ma === MA_DG) {
-      const mod = await import(`/assets/sx/sx/views/danhgiancc.js?v=${encodeURIComponent(
-        (api.ctx && api.ctx.assetVersion) || Date.now())}`);
+      const mod = await import('./danhgiancc.js');
       await mod.render({ ...ctx, phieu });
     } else if (ma) await veSo(ctx, ma);
     else veDanhSach(ctx, await call(`${API}.ds_so`, {}));

@@ -22,7 +22,7 @@ const kiem = (ten, dk, ct = '') => {
 const shell = readFileSync(join(GOC, 'sx/public/sx/shell.js'), 'utf8');
 console.log('-- dây nối trong shell.js --');
 kiem('mỗi thẻ gắn qua doThe (ghi nạp mã / vẽ xong), y như cũ khi không đo',
-  shell.includes("await doThe(name, () => import(withV(path)), (mod) => mod.render(cardApi(wrap)));"));
+  shell.includes("await doThe(name, () => import(path), (mod) => mod.render(cardApi(wrap)));"));
 kiem('router: batDauMan trước khi tải boot, xongMan(BUILD) sau khi màn vẽ xong',
   /batDauMan\(viewName\);\s*try \{\s*if \(!store\.boot\)/.test(shell)
   && /await loader\(main\);\s*xongMan\(BUILD\);/.test(shell));

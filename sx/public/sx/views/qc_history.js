@@ -4,9 +4,9 @@
 // thiếu lượt, ngày nào ghi muộn. Danh sách dọc thì phải đếm bằng mắt mới ra,
 // còn hàng pill thì chỗ trống tự nó lộ.
 
-import { el, esc } from '/assets/sx/sx/lib/dom.js';
-import { toastErr } from '/assets/sx/sx/components/toast.js';
-import { LUOT_NGAY, khungTrong, timLuot } from '/assets/sx/sx/components/qcui.js';
+import { el, esc } from '../lib/dom.js';
+import { toastErr } from '../components/toast.js';
+import { LUOT_NGAY, khungTrong, timLuot } from '../components/qcui.js';
 
 const THU = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 const st = { lech: 0 };   // số tuần lùi so với tuần này

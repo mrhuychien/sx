@@ -3,12 +3,12 @@
 // (cần cho lệnh SX tầng 3); 1 SKU tự gán; 0 SKU chỉ tính lương khoán (D23).
 // Đơn giá luôn do server tính lại từ Activity Type.
 
-import { esc, el } from '/assets/sx/sx/lib/dom.js';
-import { formatNumber, nhanNgay } from '/assets/sx/sx/lib/format.js';
-import { toast, toastErr } from '/assets/sx/sx/components/toast.js';
-import { openModal } from '/assets/sx/sx/components/modal.js';
-import { openNumpad } from '/assets/sx/sx/components/numpad.js';
-import { moQuet } from '/assets/sx/sx/components/quet.js';
+import { esc, el } from '../lib/dom.js';
+import { formatNumber, nhanNgay } from '../lib/format.js';
+import { toast, toastErr } from '../components/toast.js';
+import { openModal } from '../components/modal.js';
+import { openNumpad } from '../components/numpad.js';
+import { moQuet } from '../components/quet.js';
 
 // Dòng CÔNG NHẬT (D101): hộp do bộ phận công nhật đóng. Chấm cùng một cách như
 // một người (chọn mã → số hộp) để vào hộp là số đếm ĐẦY ĐỦ của xưởng — và là trần
@@ -345,7 +345,7 @@ export async function render({ container, boot, call, ensureNgay }) {
       const ds = await call('sx.api.the.danh_sach_the');
       if (!ds || !ds.length) { toastErr('Chưa có công nhân nào để in thẻ.'); }
       else {
-        const { moTrangInThe } = await import('/assets/sx/sx/lib/inthe.js');
+        const { moTrangInThe } = await import('../lib/inthe.js');
         if (!moTrangInThe(ds)) {
           toastErr('Trình duyệt chặn cửa sổ mới — cho phép pop-up rồi thử lại.');
         }
@@ -393,7 +393,7 @@ export async function render({ container, boot, call, ensureNgay }) {
     const nut = e.currentTarget;
     nut.disabled = true;
     try {
-      const { moLichSu } = await import('/assets/sx/sx/components/lichsughop.js');
+      const { moLichSu } = await import('../components/lichsughop.js');
       await moLichSu({ call, ngay: ngayTin, tenNguoi: (ma) => tenNgan[ma], tenHang });
     } catch (err) { toastErr(err.message); }
     nut.disabled = false;

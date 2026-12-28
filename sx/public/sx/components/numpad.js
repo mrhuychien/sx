@@ -15,8 +15,8 @@
 // sai một chữ số thì sai tồn kho. Tách hẳn khỏi nền trang là cách rẻ nhất để bắt mắt
 // dừng lại ở đó.
 
-import { el, esc } from '/assets/sx/sx/lib/dom.js';
-import { openModal } from '/assets/sx/sx/components/modal.js';
+import { el, esc } from '../lib/dom.js';
+import { openModal } from './modal.js';
 
 /** Một lần bấm phím trên bàn số. Hàm THUẦN để test được không cần trình duyệt.
  *

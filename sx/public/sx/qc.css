@@ -688,3 +688,35 @@ button.sx-qc-tag-chon {
 .sx-xbc-hop { font-size: var(--sx-f-md); line-height: 1.1; }
 .sx-xbc-ky { display: block; color: var(--sx-text-3); font-size: var(--sx-f-xs); }
 .sx-xbc-lan .sx-tb-nut { flex-wrap: wrap; }
+
+/* ── iPhone cũ (D268) — vì sao và cách thêm: xem cuối shell.css ─────────────────────────── */
+@supports not (overflow-wrap: anywhere) { .sx-so-o span { word-break: break-word; } }
+@supports not (aspect-ratio: 1) {
+  .sx-lm-anh-o::before { content: ""; display: block; padding-bottom: 100%; }
+  .sx-lm-anh-o img { position: absolute; top: 0; left: 0; }
+}
+@supports not (margin-inline: 0) {
+  /* hàng ngang */
+  .sx-sc-lo-o > * + * { margin-left: 4px; }
+  .sx-qc-luu::before { margin-right: 5px; }
+  .sx-attp-dem-o > * { margin-right: 6px; }
+  .sx-qc-luot-dau > * + *, .sx-qc-nhan > * + *, .sx-qc-nut2 > * + *, .sx-qc-oso-khung > * + *, .sx-qc-dem > * + *,
+  .sx-qc-ngayhang > * + *, .sx-qc-may > * + *, .sx-sc-check > * + *, .sx-xx-ngay > * + *, .sx-dv-go > * + *,
+  .sx-attp-the-dau > * + *, .sx-vu-gio > * + *, .sx-so-o > * + *, .sx-xbc-nhom-ten > * + *,
+  .sx-xbc-o > * + * { margin-left: var(--sx-s2); }
+  .sx-qc-hang > * + *, .sx-qc-day > * + *, .sx-lm-dau > * + *, .sx-kx-dong > * + * { margin-left: var(--sx-s3); }
+  /* cột */
+  .sx-attp-the > * + * { margin-top: 4px; }
+  .sx-qc-oso > * + *, .sx-qc-sc > * + *, .sx-qc-tuan > * + *, .sx-qc-nhac > * + *, .sx-qc-nhac-ds > * + *,
+  .sx-qc-giay > * + *, .sx-tl-cando > * + *, .sx-xbc-ds > * + * { margin-top: var(--sx-s2); }
+  .sx-qc > * + *, .sx-qc-luot > * + *, .sx-qc-than > * + * { margin-top: var(--sx-s3); }
+  /* hàng tự xuống dòng */
+  .sx-qc-buoc > *, .sx-qc-sc-meta > *, .sx-qc-chips > *, .sx-qc-vi > *, .sx-qc-lm-nut > *, .sx-lm-anh-nut > *,
+  .sx-attp-dem > *, .sx-kx-tuan > * { margin-right: var(--sx-s2); margin-bottom: var(--sx-s2); }
+  .sx-qc-top > * { margin-right: var(--sx-s3); margin-bottom: var(--sx-s3); }
+  /* khung đặt lại khe của một khung ở trên */
+  .sx-dv-tuan > * { margin-right: var(--sx-s2); }
+  @media (min-width: 1100px) {   /* thành lưới, xem .sx-main-rong ở shell.css */
+    .sx-main-rong .sx-qc-nhac > * + * { margin-top: 0; }
+  }
+}

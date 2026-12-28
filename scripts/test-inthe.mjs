@@ -18,7 +18,7 @@ const G = 'sx/public/sx/';
 const tam = mkdtempSync(join(tmpdir(), 'inthe-'));
 writeFileSync(join(tam, 'qrcode.mjs'), readFileSync(`${G}vendor/qrcode.js`, 'utf8'));
 writeFileSync(join(tam, 'inthe.mjs'), readFileSync(`${G}lib/inthe.js`, 'utf8')
-  .replace("'/assets/sx/sx/vendor/qrcode.js'", `'file://${join(tam, 'qrcode.mjs')}'`));
+  .replace("'../vendor/qrcode.js'", `'file://${join(tam, 'qrcode.mjs')}'`));
 let html = '';
 globalThis.Blob = class { constructor(p) { html = p.join(''); } };
 globalThis.URL.createObjectURL = () => 'blob:x';

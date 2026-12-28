@@ -137,3 +137,5 @@ fixtures = [
 
 # www/sx.html tu serve /sx
 website_route_rules = []
+# D268: JS / CSS của /sx, /qlsx theo đường dẫn mang phiên bản /sx-assets/<phiên bản>/… (sx/asset_renderer.py)
+page_renderer = ["sx.asset_renderer.SXAssetRenderer"]

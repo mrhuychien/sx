@@ -2,7 +2,7 @@
 
 import {
   daiSo, el, esc, goi, hang, homNay, laNgay, so, the, thu, tien, tienGon, trong, vn,
-} from '/assets/sx/sx/qlsx/chung.js';
+} from '../chung.js';
 
 export const tai = (q) => goi('tong_quan', { ngay: laNgay(q.ngay) ? q.ngay : null });
 

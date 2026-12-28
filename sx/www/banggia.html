@@ -66,6 +66,14 @@
    .to { width: auto; min-height: 0; margin: 0; box-shadow: none; padding: 0 12mm; }
  }
  @media screen and (max-width: 820px) { .to { width: auto; margin: 8px; padding: 6mm 5mm; min-height: 0; } }
+ /* Safari dưới 14.5 chưa hiểu gap trong khung flex: các ô dính liền nhau (xem cuối public/sx/shell.css) */
+ @supports not (margin-inline: 0) {
+   .tb > * { margin: .25rem .9rem .25rem 0; }
+   .dau > * + * { margin-left: 8mm; }
+   .tom > * { margin: 0 6mm 2mm 0; }
+   .gio > * { margin: 0 8mm 2mm 0; }
+   .chan > * + * { margin-left: 4mm; }
+ }
 </style>
 </head>
 <body>

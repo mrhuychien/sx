@@ -5,8 +5,7 @@
 // chốt ở sx/config/roles.py (CARD_ROLES["truyxuat"]).
 
 export async function render(api) {
-  const { render: veThe } = await import(`/assets/sx/sx/cards/truyxuat.js?v=${encodeURIComponent(
-    (api.ctx && api.ctx.assetVersion) || Date.now())}`);
+  const { render: veThe } = await import('../cards/truyxuat.js');
   const box = document.createElement('div');
   api.container.appendChild(box);
   await veThe({ ...api, container: box });

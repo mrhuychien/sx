@@ -449,7 +449,7 @@ st = {f["fieldname"]: f for f in json.load(open("sx/qc/doctype/sx_qc_setting/sx_
 kiem("SX QC Setting: bắt kiểm xe (mặc định bật)", st["bat_buoc_kiem_xe"].get("default") == "1")
 qj = open("sx/public/sx/views/qc.js", encoding="utf-8").read()
 kiem("route #/qc/kiemxe, tab Hôm nay sáng khi ở màn này",
-     "kiemxe: '/assets/sx/sx/views/qc_kiemxe.js'" in qj and re.search(r"SO_HOM_NAY = \[[^\]]*'kiemxe'", qj))
+     "kiemxe: './qc_kiemxe.js'" in qj and re.search(r"SO_HOM_NAY = \[[^\]]*'kiemxe'", qj))
 kiem("nút Kiểm xe ở lưới cuối màn Hôm nay", "'#/qc/kiemxe', '🚚 Kiểm xe'" in open(
     "sx/public/sx/views/qc_home.js", encoding="utf-8").read())
 vj = open("sx/public/sx/views/qc_kiemxe.js", encoding="utf-8").read()

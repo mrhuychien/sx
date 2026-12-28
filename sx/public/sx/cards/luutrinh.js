@@ -3,11 +3,11 @@
 //   --Nghiền--> BỘT NỀN (kho BTP)
 // Mỗi lô là 1 hàng; mỗi chặng hiện TỒN THẬT đọc từ kho, không có state phụ.
 
-import { esc, el } from '/assets/sx/sx/lib/dom.js';
-import { formatKg, formatNumber, nhanNgay } from '/assets/sx/sx/lib/format.js';
-import { toast, toastErr } from '/assets/sx/sx/components/toast.js';
-import { openModal } from '/assets/sx/sx/components/modal.js';
-import { openNumpad } from '/assets/sx/sx/components/numpad.js';
+import { esc, el } from '../lib/dom.js';
+import { formatKg, formatNumber, nhanNgay } from '../lib/format.js';
+import { toast, toastErr } from '../components/toast.js';
+import { openModal } from '../components/modal.js';
+import { openNumpad } from '../components/numpad.js';
 
 const NHAN_CD = { rang: 'Luộc + rang', tachvo: 'Tách vỏ', nghien: 'Nghiền bột' };
 // Chặng nào là ĐẦU VÀO của công đoạn nào — để biết nút nào bật

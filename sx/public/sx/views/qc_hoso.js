@@ -5,10 +5,10 @@
 // sx/qc/ho_so.py; đèn của các mảng app lấy từ Tổng quan ATTP.
 // W44 (D173): danh mục này là BM.01.04 — thêm vị trí lưu, thời gian lưu, người lưu; nút IN BM.01.04 theo cột giấy.
 
-import { el, esc } from '/assets/sx/sx/lib/dom.js';
-import { toast, toastErr } from '/assets/sx/sx/components/toast.js';
-import { openModal, confirm2Step } from '/assets/sx/sx/components/modal.js';
-import { chip, khungTrong, segment, tabXemXet } from '/assets/sx/sx/components/qcui.js';
+import { el, esc } from '../lib/dom.js';
+import { toast, toastErr } from '../components/toast.js';
+import { openModal, confirm2Step } from '../components/modal.js';
+import { chip, khungTrong, segment, tabXemXet } from '../components/qcui.js';
 
 const ngayDu = (s) => (s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : '');
 const DUOI = '.pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx';

@@ -5,8 +5,8 @@
 // và bị trừ lúc TP vào hộp (backflush — D8), nên đây là màn hình đọc.
 // Loại tồn 0 bị lọc từ backend (D34); tồn âm vẫn hiện vì đó là lỗi cần thấy.
 
-import { esc } from '/assets/sx/sx/lib/dom.js';
-import { formatKg, formatNumber } from '/assets/sx/sx/lib/format.js';
+import { esc } from '../lib/dom.js';
+import { formatKg, formatNumber } from '../lib/format.js';
 
 export async function render({ container, call }) {
   container.className = 'sx-card';

@@ -8,10 +8,10 @@
 //   xám = không có gì · cam = đang đồng bộ · xanh = đã khớp · ĐỎ = lỗi.
 // Bấm ngày → xem nhanh số liệu + trạng thái + lỗi; nút THỬ LẠI và KHAI GIÁ VỐN (D116).
 
-import { el, esc } from '/assets/sx/sx/lib/dom.js';
-import { toast, toastErr } from '/assets/sx/sx/components/toast.js';
-import { openModal } from '/assets/sx/sx/components/modal.js';
-import { renderLich } from '/assets/sx/sx/components/lichthang.js';
+import { el, esc } from '../lib/dom.js';
+import { toast, toastErr } from '../components/toast.js';
+import { openModal } from '../components/modal.js';
+import { renderLich } from '../components/lichthang.js';
 
 const TT = ['không có', 'đang đồng bộ', 'đã khớp', 'LỖI'];
 

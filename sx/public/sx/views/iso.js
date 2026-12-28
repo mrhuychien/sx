@@ -12,18 +12,18 @@
 // (#/tailieu/tatca) — một thư viện chung cho mọi vai, không chép sang đây.
 // Đường cũ #/qc/attp, #/qc/review… (hộp nhắc, thẻ Tổng quan, trang đã đánh dấu) → views/qc.js chuyển sang đây.
 
-import { el } from '/assets/sx/sx/lib/dom.js';
-import { toastErr } from '/assets/sx/sx/components/toast.js';
-import { tabXemXet } from '/assets/sx/sx/components/qcui.js';
+import { el } from '../lib/dom.js';
+import { toastErr } from '../components/toast.js';
+import { tabXemXet } from '../components/qcui.js';
 
 export const MAN = {
-  attp: '/assets/sx/sx/views/qc_attp.js',
-  review: '/assets/sx/sx/views/qc_review.js',
-  baocao: '/assets/sx/sx/views/qc_baocao.js',
-  xuat: '/assets/sx/sx/views/iso_xuat.js',
-  hoso: '/assets/sx/sx/views/qc_hoso.js',
-  bienban: '/assets/sx/sx/views/qc_bienban.js',
-  truyxuat: '/assets/sx/sx/views/qc_truyxuat.js',
+  attp: './qc_attp.js',
+  review: './qc_review.js',
+  baocao: './qc_baocao.js',
+  xuat: './iso_xuat.js',
+  hoso: './qc_hoso.js',
+  bienban: './qc_bienban.js',
+  truyxuat: './qc_truyxuat.js',
 };
 // Màn tự vẽ thanh tab ở đầu. Truy xuất là nguyên thẻ của màn Quản lý — view này vẽ tab giùm.
 const TU_VE_TAB = new Set(['attp', 'review', 'baocao', 'xuat', 'hoso', 'bienban']);
@@ -49,8 +49,7 @@ export async function render(api) {
   const noiDung = el('div', 'sx-qc-than');
   wrap.appendChild(noiDung);
   try {
-    const mod = await import(`${MAN[man]}?v=${encodeURIComponent(
-      (api.ctx && api.ctx.assetVersion) || Date.now())}`);
+    const mod = await import(MAN[man]);
     await mod.render({ ...api, container: noiDung, call, st, tham_so });
   } catch (e) {
     noiDung.innerHTML = '';

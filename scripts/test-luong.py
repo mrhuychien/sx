@@ -242,7 +242,7 @@ js = open("sx/public/sx/cards/phieuluong.js", encoding="utf-8").read()
 for m in sorted(set(re.findall(r"sx\.api\.luong\.(\w+)", js))):
     kiem(f"card gọi method có thật: {m}", callable(getattr(L, m, None)))
 kiem("shell.js biết đường dẫn card",
-     "phieuluong: '/assets/sx/sx/cards/phieuluong.js'" in open("sx/public/sx/shell.js").read())
+     "phieuluong: './cards/phieuluong.js'" in open("sx/public/sx/shell.js").read())
 
 print("LUONG-OK" if not hong else f"LUONG: {hong} HỎNG")
 sys.exit(1 if hong else 0)

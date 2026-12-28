@@ -4,12 +4,12 @@
 // Không có bộ nhớ đệm: mỗi lần mở màn / đổi ngày / bấm 🔄 Nạp dữ liệu là hỏi lại máy chủ — người xem ở đây cần số
 // đang có, không phải số lúc mở trang. Lượt tải cũ về muộn thì bỏ (bộ đếm `luot`), không vẽ đè số mới.
 
-import { el, esc } from '/assets/sx/sx/lib/dom.js';
-import { onOffline } from '/assets/sx/sx/lib/api.js';
-import { toastErr } from '/assets/sx/sx/components/toast.js';
-import { CTX } from '/assets/sx/sx/qlsx/chung.js';
+import { el, esc } from '../lib/dom.js';
+import { onOffline } from '../lib/api.js';
+import { toastErr } from '../components/toast.js';
+import { CTX } from './chung.js';
 
-const BUILD = 'qlsx-2'; // PHẢI khớp QLSX_BUILD trong www/qlsx.py
+const BUILD = 'qlsx-3'; // PHẢI khớp QLSX_BUILD trong www/qlsx.py
 window.QLSX_APP = { build: BUILD };
 
 const MAN = [
@@ -18,7 +18,6 @@ const MAN = [
   { ma: 'nhap-kho', nhan: 'Nhập kho', icon: '🏭', tep: 'nhapkho' },
   { ma: 'luong', nhan: 'Lương', icon: '💰', tep: 'luong' },
 ];
-const withV = (p) => `${p}?v=${encodeURIComponent(CTX.assetVersion || BUILD)}`;
 const NUT_NAP = '🔄 Nạp dữ liệu';
 
 const st = { luot: 0, dangNap: false, man: null, q: {} };
@@ -120,7 +119,7 @@ async function chay({ nap = false } = {}) {
   if (!(nap && cungMan)) khung.innerHTML = '<div class="sx-boot-loading">Đang tải…</div>';
   let view; let dl;
   try {
-    view = await import(withV(`/assets/sx/sx/qlsx/views/${man.tep}.js`));
+    view = await import(`./views/${man.tep}.js`);
     dl = await view.tai(q);
   } catch (e) {
     if (luot !== st.luot) return;

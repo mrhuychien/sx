@@ -1,63 +1,62 @@
 // Shell portal /sx (v3) — hash router, nav theo views, view lắp từ CARDS.
-// Card-based: view render bằng mountCard(name) → dynamic import card (withV).
+// Card-based: view render bằng mountCard(name) → dynamic import card.
+//
+// D268: phiên bản nằm trong ĐƯỜNG DẪN (/sx-assets/<phiên bản>/shell.js — sx/asset_renderer.py) nên mọi import, tĩnh hay
+// động, viết TƯƠNG ĐỐI là tự mang theo phiên bản. Đừng gắn thêm ?v=: tệp vừa import tĩnh vừa nạp động sẽ thành hai bản.
 
-import { call, guiHangCho, onOffline, onQueue } from '/assets/sx/sx/lib/api.js';
-import { el } from '/assets/sx/sx/lib/dom.js';
-import * as router from '/assets/sx/sx/lib/router.js';
-import { toastErr } from '/assets/sx/sx/components/toast.js';
-import { apDungMua, iconMua, moChonMua } from '/assets/sx/sx/components/mua.js';
-import { nutTaiKhoan } from '/assets/sx/sx/components/taikhoan.js';
-import { batDauMan, doThe, xongMan } from '/assets/sx/sx/lib/do.js';
+import { call, guiHangCho, onOffline, onQueue } from './lib/api.js';
+import { el } from './lib/dom.js';
+import * as router from './lib/router.js';
+import { toastErr } from './components/toast.js';
+import { apDungMua, iconMua, moChonMua } from './components/mua.js';
+import { nutTaiKhoan } from './components/taikhoan.js';
+import { batDauMan, doThe, xongMan } from './lib/do.js';
 
-const BUILD = 'sx-185';
+const BUILD = 'sx-186';
 const CTX = window.SX_CONTEXT || {};
 window.SX_APP = { build: BUILD };
 
-function withV(path) {
-  return `${path}?v=${encodeURIComponent(CTX.assetVersion || Date.now())}`;
-}
-
 const VIEW_PATHS = {
-  ghiso: '/assets/sx/sx/views/ghiso.js',
-  vaohop: '/assets/sx/sx/views/vaohop.js',
-  nhapkho: '/assets/sx/sx/views/nhapkho.js',
-  tet: '/assets/sx/sx/views/tet.js',
-  quanly: '/assets/sx/sx/views/quanly.js',
-  qc: '/assets/sx/sx/views/qc.js',
+  ghiso: './views/ghiso.js',
+  vaohop: './views/vaohop.js',
+  nhapkho: './views/nhapkho.js',
+  tet: './views/tet.js',
+  quanly: './views/quanly.js',
+  qc: './views/qc.js',
   // D176: màn riêng của Trưởng Ban ISO (tổng quan, xem xét, báo cáo, xuất cho đoàn, hồ sơ, biên bản, truy xuất).
-  iso: '/assets/sx/sx/views/iso.js',
+  iso: './views/iso.js',
   // W43 (D172): sổ ghi theo dòng — mọi vai vào được (thấy sổ mình có quyền), ngay trước Tài liệu.
-  so: '/assets/sx/sx/views/so.js',
+  so: './views/so.js',
   // W42 (D171): thư viện tài liệu — mọi vai vào được, tab cuối.
-  tailieu: '/assets/sx/sx/views/tailieu.js',
+  tailieu: './views/tailieu.js',
 };
 const CARD_PATHS = {
-  xuatdau: '/assets/sx/sx/cards/xuatdau.js',
-  luutrinh: '/assets/sx/sx/cards/luutrinh.js',
-  luutrinhbtp: '/assets/sx/sx/cards/luutrinhbtp.js',
-  nhapkhotp: '/assets/sx/sx/cards/nhapkhotp.js',
-  baome: '/assets/sx/sx/cards/baome.js',
-  baocan: '/assets/sx/sx/cards/baocan.js',
-  suco: '/assets/sx/sx/cards/suco.js',
-  vaohop: '/assets/sx/sx/cards/vaohop.js',
-  nguoidung: '/assets/sx/sx/cards/nguoidung.js',
-  qcnhac: '/assets/sx/sx/cards/qcnhac.js',
-  nobom: '/assets/sx/sx/cards/nobom.js',
-  lohsd: '/assets/sx/sx/cards/lohsd.js',
-  kiemke: '/assets/sx/sx/cards/kiemke.js',
-  nogia: '/assets/sx/sx/cards/nogia.js',
-  novaohop: '/assets/sx/sx/cards/novaohop.js',
-  lichvaohop: '/assets/sx/sx/cards/lichvaohop.js',
-  phieuluong: '/assets/sx/sx/cards/phieuluong.js',
-  banggia: '/assets/sx/sx/cards/banggia.js',
-  huylui: '/assets/sx/sx/cards/huylui.js',
-  locho: '/assets/sx/sx/cards/locho.js',
-  tonkho: '/assets/sx/sx/cards/tonkho.js',
-  lichghiso: '/assets/sx/sx/cards/lichghiso.js',
-  lichnhapkho: '/assets/sx/sx/cards/lichnhapkho.js',
-  truyxuat: '/assets/sx/sx/cards/truyxuat.js',
-  lichchot: '/assets/sx/sx/cards/lichchot.js',
-  vaohoptet: '/assets/sx/sx/cards/vaohoptet.js',
+  xuatdau: './cards/xuatdau.js',
+  luutrinh: './cards/luutrinh.js',
+  luutrinhbtp: './cards/luutrinhbtp.js',
+  nhapkhotp: './cards/nhapkhotp.js',
+  baome: './cards/baome.js',
+  baocan: './cards/baocan.js',
+  suco: './cards/suco.js',
+  vaohop: './cards/vaohop.js',
+  nguoidung: './cards/nguoidung.js',
+  qcnhac: './cards/qcnhac.js',
+  nobom: './cards/nobom.js',
+  lohsd: './cards/lohsd.js',
+  kiemke: './cards/kiemke.js',
+  nogia: './cards/nogia.js',
+  novaohop: './cards/novaohop.js',
+  lichvaohop: './cards/lichvaohop.js',
+  phieuluong: './cards/phieuluong.js',
+  banggia: './cards/banggia.js',
+  huylui: './cards/huylui.js',
+  locho: './cards/locho.js',
+  tonkho: './cards/tonkho.js',
+  lichghiso: './cards/lichghiso.js',
+  lichnhapkho: './cards/lichnhapkho.js',
+  truyxuat: './cards/truyxuat.js',
+  lichchot: './cards/lichchot.js',
+  vaohoptet: './cards/vaohoptet.js',
 };
 const VIEW_META = {
   ghiso: { label: 'Ghi sổ', icon: '📋' },
@@ -189,7 +188,7 @@ async function mountCard(name, container) {
   container.appendChild(wrap);
   try {
     // D210: ?do=1 thì ghi lúc nạp mã / vẽ xong của từng thẻ; không thì y như cũ (nạp rồi vẽ).
-    await doThe(name, () => import(withV(path)), (mod) => mod.render(cardApi(wrap)));
+    await doThe(name, () => import(path), (mod) => mod.render(cardApi(wrap)));
   } catch (e) {
     // Một thẻ hỏng không được kéo sập cả màn (chạy song song thì càng phải vậy).
     wrap.innerHTML = '';
@@ -348,7 +347,7 @@ function buildShell() {
     e.preventDefault();
     e.stopPropagation();          // không mở bảng chọn ngày
     try {
-      const { moDongBo } = await import(withV('/assets/sx/sx/components/dongbo.js'));
+      const { moDongBo } = await import('./components/dongbo.js');
       moDongBo({
         ngay: store.boot.ngay_sx, call, quanLy: !!store.boot.is_quan_ly,
         xong: () => { store.boot = null; dayState.ngay = null; router.go(router.currentRoute()); },
@@ -450,7 +449,7 @@ async function renderView(viewName, container) {
   // Màn Quản lý trên máy tính dùng chữ/nút gọn hơn (chuột, không phải găng tay).
   app.classList.toggle('sx-app-ql', viewName === 'quanly');
   daybar.style.display = VIEW_TU_LO_NGAY.has(viewName) ? 'none' : '';
-  const mod = await import(withV(VIEW_PATHS[viewName]));
+  const mod = await import(VIEW_PATHS[viewName]);
   const cards = (store.boot.viewCards && store.boot.viewCards[viewName]) || [];
   await mod.render({
     container,

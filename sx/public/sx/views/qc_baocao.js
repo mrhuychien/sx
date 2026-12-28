@@ -4,10 +4,10 @@
 // tháng cho họp xem xét của lãnh đạo. Ban ISO đặt chỉ tiêu: chỉ số nào, ≥ / ≤ bao nhiêu (theo văn bản
 // mục tiêu ATTP). Số liệu tính tới hết hôm qua. Luật ở sx/qc/bao_cao.py.
 
-import { el, esc } from '/assets/sx/sx/lib/dom.js';
-import { toast, toastErr } from '/assets/sx/sx/components/toast.js';
-import { openModal, confirm2Step } from '/assets/sx/sx/components/modal.js';
-import { chip, khungTrong, segment, tabXemXet } from '/assets/sx/sx/components/qcui.js';
+import { el, esc } from '../lib/dom.js';
+import { toast, toastErr } from '../components/toast.js';
+import { openModal, confirm2Step } from '../components/modal.js';
+import { chip, khungTrong, segment, tabXemXet } from '../components/qcui.js';
 
 const st = { thang: null };
 

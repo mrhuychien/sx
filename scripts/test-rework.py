@@ -182,7 +182,7 @@ if F.jinja2:
     kiem("BM.15.01 (W32): cột giờ bắt đầu – kết thúc, QLSX quyết định (tên + giờ)",
          "Giờ bắt đầu – kết thúc" in h and "07:30 – 08:05" in h and "QLSX quyết định (giờ)" in h
          and "Trần Văn Quản 07:10" in h, h[:600])
-kiem("route #/qc/rework + nút ở Hôm nay", "rework: '/assets/sx/sx/views/qc_rework.js'" in open(
+kiem("route #/qc/rework + nút ở Hôm nay", "rework: './qc_rework.js'" in open(
     "sx/public/sx/views/qc.js", encoding="utf-8").read() and "#/qc/rework" in open(
     "sx/public/sx/views/qc_home.js", encoding="utf-8").read())
 js = open("sx/public/sx/views/qc_rework.js", encoding="utf-8").read()

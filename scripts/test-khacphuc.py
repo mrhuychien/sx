@@ -227,7 +227,7 @@ kiem("patch có trong patches.txt", "sx.patches.d150_khac_phuc" in open("sx/patc
 qj = open("sx/public/sx/views/qc.js", encoding="utf-8").read()
 ui = open("sx/public/sx/components/qcui.js", encoding="utf-8").read()
 kiem("route #/qc/khacphuc, nút thứ ba trong tab Sự cố (tab Sự cố sáng ở màn này)",
-     "khacphuc: '/assets/sx/sx/views/qc_khacphuc.js'" in qj and "['khacphuc', 'Khắc phục']" in ui
+     "khacphuc: './qc_khacphuc.js'" in qj and "['khacphuc', 'Khắc phục']" in ui
      and "dang === 'khacphuc'" in qj)
 ij = open("sx/public/sx/views/qc_incidents.js", encoding="utf-8").read()
 kiem("phiếu sự cố: khối khắc phục (lập / mở phiếu), bỏ ô Số CAR gõ tay",

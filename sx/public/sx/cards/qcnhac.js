@@ -7,8 +7,8 @@
 // Không có việc treo thì card TỰ ẨN. Một thẻ "mọi thứ ổn" nằm trên đầu dashboard
 // mỗi ngày sẽ dạy mắt bỏ qua đúng vùng đó, rồi hôm có việc thật cũng bỏ qua nốt.
 
-import { el } from '/assets/sx/sx/lib/dom.js';
-import { veNhac } from '/assets/sx/sx/components/qcui.js';
+import { el } from '../lib/dom.js';
+import { veNhac } from '../components/qcui.js';
 
 export async function render({ container, call }) {
   container.className = 'sx-card';
@@ -31,9 +31,10 @@ export async function render({ container, call }) {
   [['#/iso', 'TỔNG QUAN ATTP'], ['#/qc', 'MỞ MÀN QC']].forEach(([href, ten]) => {
     const a = el('a', 'sx-btn sx-btn-ghost', ten);
     a.href = href;
-    a.style.cssText = 'flex:1;text-align:center;text-decoration:none';
+    a.style.cssText = 'text-align:center;text-decoration:none';
     nut.appendChild(a);
   });
-  nut.style.cssText = 'display:flex;gap:var(--sx-s2);margin-top:var(--sx-s3)';
+  // lưới, không phải flex: gap của khung flex chỉ có từ iOS 14.5
+  nut.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:var(--sx-s2);margin-top:var(--sx-s3)';
   container.appendChild(nut);
 }

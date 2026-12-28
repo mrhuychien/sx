@@ -4,7 +4,7 @@
 // — đúng bảng màn Ghi hộp tra giá), bấm Xuất Excel (tải .xlsx) hoặc In bảng giá (trang in A4, tab mới). Số dòng chưa
 // có giá (giá tạm 1 đồng — D224) báo ngay để khỏi in ra một bảng còn thiếu giá. Gập sẵn như các thẻ tra cứu khác.
 
-import { el, esc } from '/assets/sx/sx/lib/dom.js';
+import { el, esc } from '../lib/dom.js';
 
 const KHOA_MO = 'sx-banggia-mo';
 

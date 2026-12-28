@@ -8,7 +8,7 @@
 // Vẽ lại sau một thao tác trong thẻ (Bỏ qua, Hạch toán bù, Áp giá) GIỮ nguyên đang mở: đang làm dở
 // mà thẻ tự gập là mất chỗ. Mở lại màn / tải lại trang thì gập như mặc định.
 
-import { el, esc } from '/assets/sx/sx/lib/dom.js';
+import { el, esc } from '../lib/dom.js';
 
 /** Dựng khung gập trong `container` (xoá nội dung cũ), trả phần thân để thẻ vẽ danh sách vào.
  * nhac: [{ chu, loai: 'lam' (làm được ngay) | 'gap' (nợ quá lâu) | không có }] — mục rỗng / 0 bị bỏ.

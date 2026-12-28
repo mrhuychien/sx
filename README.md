@@ -331,6 +331,34 @@ bớt thì không huỷ, báo rõ mã, lô, còn bao nhiêu — phải huỷ ch�
 trong ngày ra **đúng mã lô cũ** (lô của phiếu đã huỷ không còn hàng thì được dùng lại),
 không thành `…-2`.
 
+## Cổng chạy đúng trên iPhone cũ (D268)
+
+- **Hỏi**: các cổng Frappe phải chạy đúng trên iPhone cũ, theo cách đã làm ở cổng bc và pkd.
+- **Trước đây hỏng gì**: `/sx`, `/qlsx` dựa vào import map để lấy bản mới của các tệp dùng chung. iPhone dưới iOS 16.4 không
+  hiểu import map: cập nhật xong, máy đó chạy lẫn tệp mới với tệp cũ còn trong bộ nhớ đệm. Dưới iOS 14.5 thì hộp thoại không
+  phủ màn hình (`inset`) và các ô trong hàng dính liền nhau (`gap` của khung flex).
+- **Giờ thế nào**:
+  - Phiên bản nằm trong **đường dẫn**: trang nạp mọi tệp từ `/sx-assets/<phiên bản>/…` (`sx/asset_renderer.py`), phiên bản là
+    băm nội dung của chính các tệp đó. Import tương đối trong JS tự mang theo, nên cập nhật xong thì **lần mở đầu đã là bản
+    mới** trên mọi máy; giữa hai lần cập nhật không phải tải lại tệp nào.
+  - Hộp thoại, nền, ô ngày viết bằng `top / right / bottom / left`. Khung flex có `gap` có thêm lề thay thế trong
+    `@supports not (margin-inline: 0)` ở cuối `shell.css`, `qc.css`, `qlsx.css`: chỉ máy cũ mới đọc, máy mới không đổi gì.
+  - Khung quét mã vẫn đúng khổ trên iOS dưới 15; mã dài vẫn xuống dòng trên iOS dưới 15.4.
+  - Máy dưới iOS 13.4 không đọc được mã của portal: trang nói đúng lý do, không bảo tải lại nữa.
+- **Khi viết thêm mã**:
+  - import luôn **tương đối** (`'../lib/dom.js'`), không gắn `?v=`: gắn là một module chạy thành hai bản. Thêm tệp mới thì không
+    phải khai ở đâu nữa.
+  - Đừng dời tệp khỏi `sx/public/sx`: tab mở từ trước lần cập nhật còn xin tệp ở `/assets/sx/sx/…`.
+  - Khung flex mới có `gap` thì thêm lề thay thế ở cuối tệp CSS đó; `test-maycu.py` nêu tên khung nào còn thiếu.
+- **Giới hạn**: cần iOS 13.4 trở lên. Quét mã bằng máy ảnh còn tuỳ máy có cho trang web dùng máy ảnh không.
+- **Mã**: `sx/asset_renderer.py`, `page_renderer` trong `hooks.py`, `www/sx.py`, `www/qlsx.py` (`asset_base`). Build **sx-186**,
+  **qlsx-3**.
+- **Test**: `test-maycu.py` (thay `test-importmap.py`) soát CSS / JS / import và chạy renderer thật; `test-maycu.mjs` mở
+  hai cổng bằng Chromium với CSS như iPhone cũ đọc được, không có import map: cập nhật rồi mở lại, hộp thoại, khe giữa các ô ở
+  12 màn × 3 cỡ máy, máy dưới 13.4. Thử phá **52/52** kiểu phá đều làm test đỏ.
+- **Chưa thử trên bench thật và iPhone thật.** Deploy: `git pull` → `bench restart` (không migrate, không build). Trang tự bỏ
+  danh sách hook cũ trong Redis nên không cần `clear-cache`.
+
 ## Ghi hộp: lịch sử sửa + mốc gửi nhóm (D267)
 
 - **Hỏi**: "em thêm cho a lịch sử chỉnh sửa vào phần ghi hộp để theo dõi lịch sử nhé. lịch sử nên theo dõi kiểu gì nhỉ. quy trình

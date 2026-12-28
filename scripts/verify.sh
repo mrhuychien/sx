@@ -153,12 +153,14 @@ node scripts/test-nguoidung.mjs > /tmp/sx-nd-js.log 2>&1 \
   && tail -1 /tmp/sx-nd-js.log \
   || { cat /tmp/sx-nd-js.log; loi=1; }
 
-# Import map hỏng KHÔNG báo lỗi ở chỗ nó hỏng: thừa dấu phẩy là trình duyệt vứt cả
-# khối, mọi module nạp bản CŨ trong cache, và triệu chứng là "sửa rồi mà máy nó
-# vẫn thế".
-python3 scripts/test-importmap.py > /tmp/sx-im.log 2>&1 \
-  && tail -1 /tmp/sx-im.log \
-  || { cat /tmp/sx-im.log; loi=1; }
+# D268: cổng trên iPhone cũ. Hỏng ở đây KHÔNG thấy trên máy của người viết: máy đời mới hiểu inset, gap của khung flex, import
+# map… nên vẫn đẹp; iPhone cũ thì hộp thoại văng khỏi màn, ô dính nhau, hay cập nhật xong vẫn chạy tệp cũ.
+python3 -B scripts/test-maycu.py > /tmp/sx-maycu.log 2>&1 \
+  && tail -1 /tmp/sx-maycu.log \
+  || { cat /tmp/sx-maycu.log; loi=1; }
+node scripts/test-maycu.mjs > /tmp/sx-maycu-js.log 2>&1 \
+  && tail -1 /tmp/sx-maycu-js.log \
+  || { cat /tmp/sx-maycu-js.log; loi=1; }
 
 # Module QC: sót một luật sinh sự cố thì lượt vẫn hoàn tất, màn hình vẫn xanh,
 # chỉ là chỗ không đạt kia không thành phiếu và không ai đi xử lý.

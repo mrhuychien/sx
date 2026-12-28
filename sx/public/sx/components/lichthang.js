@@ -10,10 +10,10 @@
 // Server: sx/api/lich.py — chi tiết về cùng một khuôn cho cả ba loại, nên ở đây
 // chỉ có MỘT cách vẽ.
 
-import { el, esc } from '/assets/sx/sx/lib/dom.js';
-import { formatNumber } from '/assets/sx/sx/lib/format.js';
-import { toastErr } from '/assets/sx/sx/components/toast.js';
-import { openModal } from '/assets/sx/sx/components/modal.js';
+import { el, esc } from '../lib/dom.js';
+import { formatNumber } from '../lib/format.js';
+import { toastErr } from './toast.js';
+import { openModal } from './modal.js';
 
 const THU = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 const KHOA_MO = 'sx-lich-mo-';

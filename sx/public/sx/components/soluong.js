@@ -8,7 +8,7 @@
 // vị + HSD, dùng chung cho Nhập kho và Vào hộp Tết. File này giữ hai hàm thuần đọc /
 // chia số theo đơn vị.
 
-import { formatNumber } from '/assets/sx/sx/lib/format.js';
+import { formatNumber } from '../lib/format.js';
 
 /** "2 thùng + 3 hộp" từ chi tiết ĐVT; rỗng thì trả ''. */
 export function moTaUom(chi_tiet) {

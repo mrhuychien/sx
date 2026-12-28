@@ -11,12 +11,12 @@
 //   Biên bản (W45, D174) #/tailieu/bienban[/<tên>] — màn views/qc_bienban.js nạp khi mở (không import tĩnh màn khác).
 // Luật ở sx/qc/tai_lieu.py, API sx/api/qc_tailieu.py. Tệp riêng tư mở qua tai_tep (GET, kiểm quyền).
 
-import { el, esc } from '/assets/sx/sx/lib/dom.js';
-import { toast, toastErr } from '/assets/sx/sx/components/toast.js';
-import { openModal, confirm2Step } from '/assets/sx/sx/components/modal.js';
-import { chip, khungTrong, segment } from '/assets/sx/sx/components/qcui.js';
-import { docZip, tenGoc } from '/assets/sx/sx/lib/zip.js';
-import { duoi, ghepTep } from '/assets/sx/sx/lib/ghep.js';
+import { el, esc } from '../lib/dom.js';
+import { toast, toastErr } from '../components/toast.js';
+import { openModal, confirm2Step } from '../components/modal.js';
+import { chip, khungTrong, segment } from '../components/qcui.js';
+import { docZip, tenGoc } from '../lib/zip.js';
+import { duoi, ghepTep } from '../lib/ghep.js';
 
 const API = 'sx.api.qc_tailieu';
 export const st = { q: '', tt: 'Hiện hành', nguon: 'Nội bộ', scan: '', quyen: null, daMo: {} };
@@ -78,8 +78,7 @@ export async function render(api) {
     else if (man === 'dot' && st.quyen.la_iso && tham_so) await veDot(ctx, tham_so);
     else if (man === 'nap' && st.quyen.duoc_nap) await veNap(ctx);
     else if (man === 'bienban') {
-      const mod = await import(`/assets/sx/sx/views/qc_bienban.js?v=${encodeURIComponent(
-        (api.ctx && api.ctx.assetVersion) || Date.now())}`);
+      const mod = await import('./qc_bienban.js');
       await mod.ve(ctx, tham_so);
     }
     else veDanhSach(ctx, dl || await call(`${API}.ds`, {}), false);
