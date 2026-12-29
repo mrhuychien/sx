@@ -12,7 +12,7 @@ import { apDungMua, iconMua, moChonMua } from './components/mua.js';
 import { nutTaiKhoan } from './components/taikhoan.js';
 import { batDauMan, doThe, xongMan } from './lib/do.js';
 
-const BUILD = 'sx-186';
+const BUILD = 'sx-187';
 const CTX = window.SX_CONTEXT || {};
 window.SX_APP = { build: BUILD };
 

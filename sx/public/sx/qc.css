@@ -27,7 +27,7 @@
 
 /* Segmented: ca Sáng/Chiều, tab Mở/Đóng, B7 ba trạng thái */
 .sx-qc-seg {
-  display: flex; gap: 3px; padding: 3px;
+  display: flex; flex-wrap: wrap; gap: 3px; padding: 3px;     /* nhiều lựa chọn quá bề ngang máy thì xuống hàng */
   background: var(--sx-surface-2);
   border: 1px solid var(--sx-line);
   border-radius: var(--sx-radius-sm);
@@ -94,6 +94,10 @@
   background: var(--sx-danger); border-color: var(--sx-danger); color: #fff;
 }
 .sx-qc-hang[data-tt="Không đạt"] { background: var(--sx-danger-soft); }
+@media (max-width: 359px) {                                  /* iPhone SE đời đầu: nhường chỗ cho tên mục */
+  .sx-qc-so { min-width: 20px; }
+  .sx-qc-nut2 > button { padding: 0 var(--sx-s2); }
+}
 
 /* T4 theo vật (W44): danh mục kính BM.PRP.05 — hàng vật thụt vào dưới nhãn T4, tổng T4 ở bên phải nhãn. */
 .sx-qc-vat { background: var(--sx-surface); border-bottom: 1px solid var(--sx-line); }
@@ -184,6 +188,7 @@ button.sx-qc-oso-khung:disabled { cursor: default; opacity: .7; }
   background: var(--sx-surface); border-top: 1px solid var(--sx-line);
   margin: 0 calc(-1 * var(--sx-s3));
 }
+@media (max-width: 767px) { .sx-qc-day { margin: 0; } }      /* .sx-main ở điện thoại không có đệm hai bên */
 .sx-qc-day-trai { width: 120px; flex: none; }
 .sx-qc-day-so { font-size: var(--sx-f-sm); font-weight: 700; }
 .sx-qc-day-so span { font-weight: 500; color: var(--sx-text-2); }
@@ -453,6 +458,7 @@ button.sx-qc-tag-chon {
   padding: 4px var(--sx-s2); margin: 4px 0;
 }
 .sx-xx-ngay { display: flex; gap: var(--sx-s2); margin-top: 4px; }
+.sx-xx-ngay > .sx-textarea { min-width: 0; }
 .sx-xx-ngay-o { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .sx-xx-ngay-o .sx-textarea { width: 100%; box-sizing: border-box; }
 .sx-xx-mau { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin: 4px 0; }
@@ -697,12 +703,13 @@ button.sx-qc-tag-chon {
 }
 @supports not (margin-inline: 0) {
   /* hàng ngang */
-  .sx-sc-lo-o > * + * { margin-left: 4px; }
+  .sx-sc-lo-o > button { margin-left: 4px; }                 /* chữ trần rồi tới nút, tới nhãn */
+  .sx-xbc-nhom-ten > span { margin-left: var(--sx-s2); }
   .sx-qc-luu::before { margin-right: 5px; }
   .sx-attp-dem-o > * { margin-right: 6px; }
   .sx-qc-luot-dau > * + *, .sx-qc-nhan > * + *, .sx-qc-nut2 > * + *, .sx-qc-oso-khung > * + *, .sx-qc-dem > * + *,
   .sx-qc-ngayhang > * + *, .sx-qc-may > * + *, .sx-sc-check > * + *, .sx-xx-ngay > * + *, .sx-dv-go > * + *,
-  .sx-attp-the-dau > * + *, .sx-vu-gio > * + *, .sx-so-o > * + *, .sx-xbc-nhom-ten > * + *,
+  .sx-attp-the-dau > * + *, .sx-vu-gio > * + *, .sx-so-o > * + *,
   .sx-xbc-o > * + * { margin-left: var(--sx-s2); }
   .sx-qc-hang > * + *, .sx-qc-day > * + *, .sx-lm-dau > * + *, .sx-kx-dong > * + * { margin-left: var(--sx-s3); }
   /* cột */

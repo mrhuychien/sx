@@ -331,6 +331,24 @@ bớt thì không huỷ, báo rõ mã, lô, còn bao nhiêu — phải huỷ ch�
 trong ngày ra **đúng mã lô cũ** (lô của phiếu đã huỷ không còn hàng thì được dùng lại),
 không thành `…-2`.
 
+## iPhone cũ: các màn QC và hộp thoại còn sót (D269)
+
+- **Hỏi**: "chữa tiếp sáu cổng còn lại như đã làm với bc". `/sx`, `/qlsx` đã làm ở D268; lần này đo lại mọi màn, mở từng hộp
+  thoại một.
+- **Trước đây hỏng gì**:
+  - Điện thoại nào cũng vậy: thanh dưới của một lượt kiểm rộng hơn màn 12px, vuốt là cả trang lắc ngang.
+  - iPhone SE đời đầu (màn 320px): hộp *Lập phiếu khắc phục* phải kéo ngang mới thấy đủ lựa chọn; sổ tiếp nhận rộng hơn màn;
+    tên mục kiểm bị hai nút ép còn hơn 50px.
+  - iPhone dưới iOS 14.5: trong hộp thoại, ô nhập dính liền dòng gợi ý dưới nó; nhãn lô dính nút bỏ lô; tên nhóm biểu mẫu
+    dính con số bên cạnh; bảng chọn mùa có biểu tượng dính chữ.
+- **Giờ thế nào**: chữa ở `qc.css`, `shell.css`. Hàng lựa chọn dài quá bề ngang máy thì tự xuống dòng. Máy chủ không đổi gì.
+- **Khi viết thêm mã**: lề thay thế kiểu `.khung > * + * { margin-top }` hụt ở hai chỗ. Con có lề trên riêng thì lề riêng đè mất
+  nó: dùng `.khung > :not(:last-child) { margin-bottom }`. Chữ trần đứng cạnh một ô thì không khớp: đặt lề vào chính ô đó.
+- **Test**: `test-maycu.mjs` đo 17 màn × 3 cỡ máy (thêm một lượt kiểm, tiếp nhận, sự cố, khắc phục, xuất báo cáo) và ba hộp thoại
+  chọn mùa, ghi xử lý sự cố, lập phiếu khắc phục. Mục kiểm lấy từ `sx/qc/muc.py` thật. Thử phá thêm **8/8** kiểu phá đều làm
+  test đỏ.
+- Build **sx-187**. Chưa thử trên bench thật và iPhone thật. Deploy: `git pull` → `bench restart` (không migrate, không build).
+
 ## Cổng chạy đúng trên iPhone cũ (D268)
 
 - **Hỏi**: các cổng Frappe phải chạy đúng trên iPhone cũ, theo cách đã làm ở cổng bc và pkd.

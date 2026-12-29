@@ -95,12 +95,46 @@ THEO_DOI = {
     "ton_btp": [{"item": "BB-1", "ton_kg": -12, "am": True}],
     "doi_chieu_kho": [{"ten": "Bánh đậu xanh sen", "vao_hop": 4200, "nhap_kho": 4000, "lech": -200}],
 }
+# Mục kiểm của màn một lượt lấy từ sx/qc/muc.py thật: thêm mục, đổi tên mục thì bài này đo luôn mục đó
+MUC = Q.F.nap("sx.qc.muc", "sx/qc/muc.py")
 HOM_NAY_QC = {
+    "muc": MUC.MUC, "buoc": [{"ma": a, "ten": b, "oprp": c, "ghi": d} for a, b, c, d in MUC.BUOC], "nguong": {},
+    "buoc_tat_duoc": MUC.BUOC_TAT_DUOC, "nhom_may": {n: {"ten": t[0], "toi_da": t[1], "truong": t[2], "ma": MUC.MA_MAY.get(n, ())}
+                                                     for n, t in MUC.NHOM_MAY.items()},
     "ngay": NGAY, "hom_nay": NGAY, "user": "qc1@x", "duoc_ghi": True, "co_san_xuat_bot": True, "bo_sung": [],
     "o_luot": [{"luot": f"Lượt {i}", "nhan": f"Lượt {i}", "gio": "08:00–10:00", "trang_thai": "chua",
                 "round": {"name": f"QC-{i}", "docstatus": 1 if i == 1 else 0, "started_at": f"{NGAY} 08:00:00",
                           "finished_at": f"{NGAY} 09:00:00", "so_muc": 20, "da_cham": 12, "so_loi": 1} if i < 3 else None}
                for i in (1, 2, 3)],
+}
+LUOT = {
+    "name": "QC-2", "luot": MUC.TUAN, "ngay": NGAY, "docstatus": 0, "duoc_ghi": True, "duoc_chot": True, "started_at": f"{NGAY} 08:00:00",
+    "ap_dung": [m["f"] for m in MUC.muc_ap_dung(MUC.TUAN, 1)], "gia_tri": {"a1_ve_sinh": "Đạt", "a2_cong_nhan": "Không đạt"}, "so_may": {"rang": 2},
+    "su_co": [], "se_thanh_su_co": [{"mo_ta": "Công nhân chưa đội mũ", "muc_do": "Cao"}], "canh_bao": ["Nhiệt máy rang M2 gần mức thấp nhất"],
+    "vat_kinh": {"so": "BM.PRP.05", "ds": [{"vat": f"V-{i}", "ma": f"K0{i}", "ten": "Đèn phòng rang", "ket_qua": "", "ghi_chu": ""} for i in (1, 2)]},
+    "truoc_do": {"ngay": "2026-12-08", "luot": "Cuối chiều", "may": [{"may": f"M{i}", "nhiet": 250, "vong": 6.5} for i in (1, 2, 3)]},
+}
+SU_CO = {
+    "loai": MUC.LOAI_SU_CO, "nguon_tay": MUC.NGUON_TAY, "quyet_dinh_sp": MUC.QUYET_DINH_SP, "cong_doan": MUC.CONG_DOAN, "duoc_dong": True,
+    "danh_sach": [{"name": "SC-0001", "ngay": NGAY, "mo_ta": "Bánh vỡ góc", "loai": "oPRP", "muc_do": "Cao", "trang_thai": "Mở", "qua_han": 1,
+                   "nguon": "Khiếu nại", "ds_lo": [{"batch": "LO-1", "item": "TP-A", "ten": "Bánh đậu xanh dừa", "hsd": "2027-04-05", "nhan": "HSD 05/04/2027"}]}],
+}
+KHAC_PHUC = {
+    "nguon": ["Sự cố", "Khiếu nại", "Đánh giá nội bộ", "Đánh giá bên ngoài", "Xem xét của lãnh đạo", "Thẩm tra", "Khác"],
+    "dem": {"Mở": 1, "Chờ kiểm tra": 0, "Đóng": 0, "qua_han": 1}, "duoc_kiem": True, "hom_nay": NGAY, "user": "ql@x",
+    "ds": [{"name": "SKP-00001", "ngay": NGAY, "nguon": "Thẩm tra", "trang_thai": "Mở", "mo_ta": "Đèn kho vỡ", "han": "2026-12-01", "qua_han": True}],
+}
+TIEP_NHAN = {
+    "thang": NGAY[:7], "so_ngay": 14, "duoc_ghi": True,
+    "ds": [{"doctype": "Purchase Receipt", "name": f"PN-{i}", "ncc": f"Nhà cung cấp {i}", "loai_ncc": "Nguyên liệu thực phẩm", "ngay": NGAY, "so_dong": 2,
+            "da_kl": i, "xe_can": i == 2, "xe_kl": "Đạt", "nguoi_kiem": "qc1@x", "xong": i == 2} for i in (1, 2)],
+}
+XUAT_BC = {
+    "tu": "2026-10-01", "den": NGAY, "hom_nay": NGAY, "kieu": ["Excel", "PDF"], "toi_da_thang": 24, "user": "ql@x", "nhom": [
+        {"ten": t, "bm": [{"ma": f"BM.0{i}.0{j}", "ten": "Vòng kiểm hằng ngày", "ky": "mỗi tháng một tờ"} for j in (1, 2)]}
+        for i, t in enumerate(("Sản phẩm", "Điều kiện nhà xưởng (PRP)"))],
+    "ds": [{"name": "SXBC-1", "kieu": "Excel", "tu": "2026-11-01", "den": "2026-11-30", "trang_thai": "Xong", "so_bieu_mau": 2, "so_to": 2,
+            "kich_thuoc": 6764, "xong_luc": f"{NGAY} 10:00:00", "creation": f"{NGAY} 09:59:00", "co_tep": True, "nguoi": "ql@x", "ket_qua": []}],
 }
 ATTP = {
     "ngay": NGAY, "tu": "2026-11-10", "den": NGAY, "so_ngay": 30, "dem": {"do": 1, "vang": 2, "xanh": 9},
@@ -144,6 +178,11 @@ MAU = {
     "sx.api.lich.thang": _lich,
     "sx.api.qc.nhac": _nhac,
     "sx.api.qc.get_today": HOM_NAY_QC,
+    "sx.api.qc.chi_tiet_round": LUOT,
+    "sx.api.qc.list_incidents": SU_CO,
+    "sx.api.qc_khacphuc.tong_quan": KHAC_PHUC,
+    "sx.api.qc_tiepnhan.ds_tiep_nhan": TIEP_NHAN,
+    "sx.api.qc_xuatbc.tong_quan": XUAT_BC,
     "sx.api.qc_attp.tong_quan": ATTP,
     "sx.api.nguoidung.danh_sach": _nguoi_dung,
     "sx.api.luong.thang": {

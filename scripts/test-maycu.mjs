@@ -87,14 +87,14 @@ const boGap = () => {
   new MutationObserver(go).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'open', 'hidden'] });
   window.addEventListener('load', go);
 };
-/** Các cặp ô liền nhau mà dính nhau, trong những khung flex có đặt khe từ 4px. */
-const doKhe = () => {
-  const ds = [...window.__khe].filter(([e]) => e.isConnected && /flex/.test(getComputedStyle(e).display)).map(([e, [dong, ngang]]) => {
+/** Các cặp ô liền nhau mà dính nhau, trong những khung flex có đặt khe từ 4px. trong: chỉ xem bên trong khung này. */
+const doKhe = (trong) => {
+  const ds = [...window.__khe].filter(([e]) => e.isConnected && (!trong || e.closest(trong)) && /flex/.test(getComputedStyle(e).display)).map(([e, [dong, ngang]]) => {
     const cot = /column/.test(getComputedStyle(e).flexDirection);
     return { e, cot, khe: cot ? dong : ngang, dong };
   });
   const hop = (n) => { if (n.nodeType === 1) return n.getBoundingClientRect(); const r = document.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect(); };
-  const hien = (n) => (n.nodeType === 3 ? n.data.trim() : n.nodeType === 1 && getComputedStyle(n).display !== 'none' && !/absolute|fixed/.test(getComputedStyle(n).position));
+  const hien = (n) => (n.nodeType === 3 ? n.data.trim() : n.nodeType === 1 && getComputedStyle(n).display !== 'none' && !/absolute|fixed|sticky/.test(getComputedStyle(n).position));
   const ten = (n) => (n.nodeType === 3 ? `"${n.data.trim().slice(0, 14)}"` : `${n.tagName.toLowerCase()}.${n.className}`);
   const dinh = new Set();
   let cap = 0;
@@ -138,7 +138,8 @@ async function mo(goc, duong, { rong = 390, cao = 664, cu = true, truoc = null, 
   return { ctx, p, loi };
 }
 
-const MAN_SX = ['ghiso', 'vaohop', 'nhapkho', 'tet', 'quanly', 'qc', 'iso', 'tailieu'].map((v) => `/sx#/${v}`);
+const MAN_SX = ['ghiso', 'vaohop', 'nhapkho', 'tet', 'quanly', 'qc', 'qc/round/QC-2', 'qc/tiepnhan', 'qc/incidents', 'qc/khacphuc', 'iso', 'iso/xuat', 'tailieu']
+  .map((v) => `/sx#/${v}`);
 const MAN_QLSX = ['', 'luong', 'nhapkho', 'ghihop'].map((v) => `/qlsx#/${v}`);
 
 // ── noi ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -151,9 +152,9 @@ const xemHop = () => {
   const nut = [...nen.querySelectorAll('button')].map((e) => [e, hop(e)]).filter(([, o]) => o[3] > o[1] && (o[1] + o[3]) / 2 > t && (o[1] + o[3]) / 2 < b);
   const truot = nut.filter(([e, o]) => !e.contains(document.elementFromPoint((o[0] + o[2]) / 2, (o[1] + o[3]) / 2))).map(([e]) => e.textContent.trim().slice(0, 30));
   return { nen: hop(nen).join() === [0, 0, innerWidth, innerHeight].join(), trong: l >= 0 && t >= 0 && r <= innerWidth && b <= innerHeight && r - l > innerWidth * 0.7 && b - t > 80,
-    nut: nut.length, truot, hop: [hop(nen), [l, t, r, b]] };
+    nut: nut.length, truot, keo: nen.querySelector('.sx-modal').scrollWidth - (r - l), hop: [hop(nen), [l, t, r, b]] };
 };
-const dungHop = (k, it = 1) => !k.loi && k.nen && k.trong && k.nut >= it && !k.truot.length;
+const dungHop = (k, it = 1) => !k.loi && k.nen && k.trong && k.nut >= it && !k.truot.length && k.keo <= 0;
 /** Ô trong suốt nằm chồng (ô ngày) phải phủ kín khối chứa nó → '' hoặc số đo của hai bên. */
 const phuKin = (sel) => {
   const o = document.querySelector(sel);
@@ -165,6 +166,11 @@ const choHop = async (p) => {
   await p.waitForSelector('.sx-modal', { timeout: 5000 }).catch(() => {});
   await p.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect.getComputedTiming().iterations < 9).map((a) => a.finished.catch(() => {}))));
 };
+const HOP = [ // hộp thoại, màn, nút mở, ít nhất mấy cặp ô để đo khe
+  ['chọn mùa', '/sx#/qc', '#sx-head-mua', 6],
+  ['ghi xử lý sự cố', '/sx#/qc/incidents', '.sx-qc-sc button', 14],
+  ['lập phiếu khắc phục', '/sx#/qc/khacphuc', 'button:has-text("+ LẬP PHIẾU")', 5],
+];
 async function nhomNoi({ goc }, rong, cao) {
   const tag = `[iOS 13 – 14.4, ${rong} × ${cao}]`;
   const { ctx, p, loi } = await mo(goc, '/sx#/nhapkho', { rong, cao });
@@ -198,6 +204,17 @@ async function nhomNoi({ goc }, rong, cao) {
   kiem(`${tag} /sx: không lỗi JS`, !loi.length, loi.join(' | '));
   await ctx.close();
 
+  for (const [ten, man, nut, it] of HOP) {
+    const H = await mo(goc, man, { rong, cao });
+    await H.p.locator(nut).first().tap();
+    await choHop(H.p);
+    k = await H.p.evaluate(xemHop);
+    kiem(`${tag} hộp thoại ${ten}: nằm trọn trong màn hình, chạm được, không phải kéo ngang`, dungHop(k), J(k));
+    k = await H.p.evaluate(doKhe, '.sx-modal');
+    kiem(`${tag} … các ô không dính nhau, không lỗi JS`, !k.dinh.length && k.cap >= it && !H.loi.length, J([k, H.loi]));
+    await H.ctx.close();
+  }
+
   const Q = await mo(goc, '/qlsx#/nhapkho', { rong, cao });
   k = await Q.p.evaluate(phuKin, '.sx-q-ngay-o');
   kiem(`${tag} /qlsx: ô chọn ngày trong suốt phủ kín khối ngày`, !k, k);
@@ -216,6 +233,7 @@ async function nhomKhe({ goc }) {
   const dinh = {};
   const tran = {};
   const loiJs = [];
+  const tenMuc = [];
   let cap = 0;
   const viec = [390, 320, 1024].flatMap((rong) => [...MAN_SX, ...MAN_QLSX].map((m) => [m, rong]));
   await Promise.all([0, 1, 2].map(async () => {
@@ -229,12 +247,14 @@ async function nhomKhe({ goc }) {
       cap += k.cap;
       if (k.dinh.length) dinh[`${m} @${rong}`] = k.dinh;
       if (k.tran > 0) tran[`${m} @${rong}`] = k.tran;
+      tenMuc.push(...await p.evaluate(() => [...document.querySelectorAll('.sx-qc-hang .sx-qc-ten')].map((e) => Math.round(e.getBoundingClientRect().width))));
       if (loi.length) loiJs.push(`${m}: ${loi.join(' | ')}`);
       await ctx.close();
     }
   }));
   kiem(`${tag} ${MAN_SX.length + MAN_QLSX.length} màn × ba cỡ máy, ${cap} cặp ô liền nhau: không cặp nào dính nhau`, cap > 2000 && !Object.keys(dinh).length, J([cap, dinh]));
   kiem(`${tag} … không màn nào tràn ngang`, !Object.keys(tran).length, J(tran));
+  kiem(`${tag} … tên mục của lượt kiểm rộng từ 70px, không bị hai nút ép`, tenMuc.length > 90 && Math.min(...tenMuc) >= 70, J([tenMuc.length, Math.min(...tenMuc)]));
   kiem(`${tag} … không lỗi JS`, !loiJs.length, loiJs.join(' ‖ '));
 }
 

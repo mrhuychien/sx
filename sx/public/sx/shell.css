@@ -2335,13 +2335,15 @@ b.sx-tx-kl-loi { background: none; }
   .sx-tk-muc > * + * { margin-left: var(--sx-s3); }
   .sx-tk-chi > input { margin-right: var(--sx-s2); }
   .sx-h1 > * { margin-left: var(--sx-s2); }              /* chữ trần rồi tới nhãn */
+  .sx-mua-o > span { margin-bottom: var(--sx-s1); }      /* biểu tượng rồi tới chữ trần */
   /* cột */
-  .sx-kpi > * + *, .sx-cot-1 > * + *, .sx-mua-o > * + *, .sx-nd-the > * + *, .sx-tk-info > * + *, .sx-tet-dau > * + *,
+  .sx-kpi > * + *, .sx-cot-1 > * + *, .sx-nd-the > * + *, .sx-tk-info > * + *, .sx-tet-dau > * + *,
   .sx-db-phan > * + *, .sx-tx-the > * + *, .sx-tx-ngay > * + *, .sx-kgv > * + *, .sx-kk-ma > * + * { margin-top: var(--sx-s1); }
   .sx-tx-o > * + * { margin-top: 6px; }
   .sx-toast-wrap > * + *, .sx-nd-cot > * + *, .sx-sl-hang > * + *, .sx-tk-ds > * + *, .sx-nobom-nhom > * + *,
   .sx-tx > * + *, .sx-tx-form > * + *, .sx-tx-than > * + *, .sx-tx-cay > * + *, .sx-kk-ds > * + * { margin-top: var(--sx-s2); }
-  .sx-card > * + *, .sx-modal-body > * + *, .sx-ql-theodoi > * + *, #sx-ql-body > * + *, .sx-ql-hang > * + *,
+  .sx-modal-body > :not(:last-child) { margin-bottom: var(--sx-s3); }     /* lề dưới: nhãn, ô trong hộp thoại có lề trên riêng */
+  .sx-card > * + *, .sx-ql-theodoi > * + *, #sx-ql-body > * + *, .sx-ql-hang > * + *,
   .sx-ql-bang > * + *, .sx-nd-than > * + *, .sx-nd-kq > * + *, .sx-no-than > * + * { margin-top: var(--sx-s3); }
   .sx-view > * + *, .sx-ql-tren > * + *, .sx-ql-cot > * + * { margin-top: var(--sx-s4); }
   /* hàng tự xuống dòng */
