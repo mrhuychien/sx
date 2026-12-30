@@ -331,6 +331,19 @@ bớt thì không huỷ, báo rõ mã, lô, còn bao nhiêu — phải huỷ ch�
 trong ngày ra **đúng mã lô cũ** (lô của phiếu đã huỷ không còn hàng thì được dùng lại),
 không thành `…-2`.
 
+## Không cho gửi đơn có ngày giờ ở tương lai (D272)
+
+- **Hỏi**: "do 1 đơn gửi nhầm. em hãy chặn điều này xảy ra trong tương lai, ko cho gửi đơn khi ngày giờ lớn hơn ngày giờ hiện tại"
+  — đơn mang giờ 19:58:09 làm các đơn gửi trước giờ đó, lấy cùng lô, đều báo lô âm (D271).
+- **Luật**: lúc Submit mà ngày giờ ghi sổ sau giờ máy chủ thì chặn, báo giờ của phiếu, giờ hiện tại và cách sửa. Áp cho hoá đơn bán,
+  phiếu giao, phiếu POS, phiếu kho (chuyển / nhập / xuất), phiếu nhập mua, hoá đơn mua, phiếu kiểm kê kho (Stock Reconciliation).
+- **Cho phép**: ghi lùi ngày; lưu nháp; lệch tới **1 phút** (đồng hồ máy người lập, phiếu app làm tròn giây).
+- Phiếu không tick *Edit Posting Date and Time* thì ERPNext tự lấy giờ lúc gửi, không bao giờ dính.
+- **Không làm**: không đụng đơn tương lai đã gửi từ trước — phải huỷ tay. Không áp cho phiếu thu chi, bút toán (không có giờ).
+- **Giới hạn**: "hiện tại" là giờ máy chủ theo múi giờ của site; đồng hồ máy chủ sai thì chặn sai — lời báo có ghi giờ đó.
+- **Mã**: `sx/api/gio_ghi_so.py`, `hooks.py`. Build **sx-190**. **Test**: `test-gioghiso.py`, thử phá **19/19**. **Chưa thử trên bench thật.**
+- **Deploy**: `git pull` → `bench --site <site> clear-cache` (hook mới — D271) → `bench restart`.
+
 ## Lô còn hàng mà ERPNext vẫn báo lô âm — soi cả lịch sử của lô (D271)
 
 - **Hỏi**: sau D270 gửi phiếu chuyển kho vẫn báo *"The Batch H24D-HSD260927 … has negative stock … as of 30-12-2026 19:58:09. Please

@@ -53,12 +53,15 @@ doc_events = {
     # D226/D227: duyệt phiếu → dòng mã có lô chưa chọn Batch No thì tự tạo lô {viết tắt NCC}-{prefix mã hàng}-{DDMMYY
     # ngày nhập}; số lô NCC + NSX / HSD ghi vào lô. before_submit = trước on_submit của ERPNext (lập bundle lô từ ô Batch
     # No); đứng SAU kiem_xe (xe chặn thì khỏi tạo lô).
+    # D272: không cho gửi chứng từ có ngày giờ ghi sổ ở tương lai — ĐẦU before_validate của mọi chứng từ bán / mua / kho.
     "Purchase Receipt": {
+        "before_validate": "sx.api.gio_ghi_so.chan",
         "validate": ["sx.qc.kiem_xe.validate", "sx.qc.tiep_nhan.validate", "sx.qc.ncc.canh_bao_mua"],
         "before_submit": ["sx.qc.kiem_xe.before_submit", "sx.api.lo_mua.tao_lo"],
         "on_submit": "sx.qc.tiep_nhan.on_submit",
     },
     "Purchase Invoice": {
+        "before_validate": "sx.api.gio_ghi_so.chan",
         "validate": ["sx.qc.tiep_nhan.validate", "sx.qc.ncc.canh_bao_mua"],
         "before_submit": "sx.api.lo_mua.tao_lo",
         "on_submit": "sx.qc.tiep_nhan.on_submit",
@@ -76,7 +79,7 @@ doc_events = {
     # KHÔNG lô như lúc lập — tạm tắt lô đứng ĐẦU before_submit / before_cancel, bật lại đứng CUỐI on_submit / on_cancel.
     # D222: dòng bán quá số còn của lô đang chọn → chia sang các lô khác (như POS, D221) — sau chốt thiếu lô, trước chốt
     # thu hồi / xuất xưởng (xét đúng các lô sẽ ghi); gửi xong báo lại các dòng đã chia (on_submit, sau các chốt).
-    "Sales Invoice": {"before_validate": "sx.api.pos_lo.truoc_kiem_gop",
+    "Sales Invoice": {"before_validate": ["sx.api.gio_ghi_so.chan", "sx.api.pos_lo.truoc_kiem_gop"],
                       "validate": ["sx.api.thuhoi.kho_tra_ve", "sx.qc.kiem_xe.validate"],
                       "before_submit": ["sx.api.lo_cu.tam_tat_lo", "sx.api.banhang.kiem_lo_ban", "sx.api.pos_lo.chia_lo",
                                         "sx.api.thuhoi.kiem_xuat", "sx.api.xuatxuong.kiem_ban",
@@ -85,7 +88,8 @@ doc_events = {
                                     "sx.api.lo_cu.bat_lai_lo"],
                       "before_cancel": "sx.api.lo_cu.tam_tat_lo",
                       "on_cancel": ["sx.api.lo_cho.huy_theo", "sx.api.lo_cu.bat_lai_lo"]},
-    "Delivery Note": {"validate": "sx.api.thuhoi.kho_tra_ve",
+    "Delivery Note": {"before_validate": "sx.api.gio_ghi_so.chan",
+                      "validate": "sx.api.thuhoi.kho_tra_ve",
                       "before_submit": ["sx.api.lo_cu.tam_tat_lo", "sx.api.banhang.kiem_lo_ban", "sx.api.pos_lo.chia_lo",
                                         "sx.api.thuhoi.kiem_xuat", "sx.api.xuatxuong.kiem_ban"],
                       "on_submit": ["sx.api.thuhoi.kiem_xuat", "sx.api.xuatxuong.kiem_ban", "sx.api.pos_lo.bao_chia",
@@ -96,21 +100,22 @@ doc_events = {
     # (lô mới nhận lại) rồi phiếu nhập tạm của nó — đứng trước bat_lai_lo (D198: bật lại lô đứng CUỐI).
     # D221: dòng POS bán quá số còn của lô đang gắn → chia sang các lô khác (một gói lô nhiều lô) — đứng ĐẦU, để chốt
     # thu hồi / xuất xưởng xét đúng các lô sẽ ghi.
-    "POS Invoice": {"before_validate": "sx.api.pos_lo.bo_lo_pos",
+    "POS Invoice": {"before_validate": ["sx.api.gio_ghi_so.chan", "sx.api.pos_lo.bo_lo_pos"],
                     "before_submit": ["sx.api.pos_lo.chia_lo", "sx.api.thuhoi.kiem_xuat", "sx.api.xuatxuong.kiem_ban"],
                     "on_submit": ["sx.api.thuhoi.kiem_xuat", "sx.api.xuatxuong.kiem_ban"]},
     # D263: chuyển kho đưa hàng vào kho đang nợ lô chờ → tự trừ nợ (sau chốt thu hồi); huỷ phiếu chuyển → gỡ phần đã trừ
     # TRƯỚC khi ERPNext rút hàng (before_cancel — on_cancel thì lô đã âm, không huỷ được).
     # D270: phiếu chuyển kho mà kho đi thiếu → chia lô, phần thiếu vào lô chờ, như hoá đơn. Ở before_validate vì validate
     # của ERPNext lúc gửi đã tự dựng gói lô cho dòng để trống lô.
-    "Stock Entry": {"before_validate": "sx.api.pos_lo.chia_chuyen",
+    "Stock Entry": {"before_validate": ["sx.api.gio_ghi_so.chan", "sx.api.pos_lo.chia_chuyen"],
                     "before_submit": "sx.api.thuhoi.kiem_xuat",
                     "on_submit": ["sx.api.thuhoi.kiem_xuat", "sx.api.pos_lo.bao_chia", "sx.api.lo_cho.tra_sau_chuyen"],
                     "before_cancel": "sx.api.lo_cho.truoc_huy_chuyen",
                     "on_cancel": "sx.api.lo_cho.huy_theo"},
     "Batch": {"validate": "sx.api.thuhoi.kiem_sua_batch"},
     # D217: Stock Reconciliation chỉ đặt lại các LÔ — mã có lô mà kho còn phần không lô thì nhắc (không chặn).
-    "Stock Reconciliation": {"validate": "sx.api.lo_cu.canh_bao_reco"},
+    "Stock Reconciliation": {"before_validate": "sx.api.gio_ghi_so.chan",
+                             "validate": "sx.api.lo_cu.canh_bao_reco"},
 }
 
 # D123: lưới an toàn của đồng bộ ngầm — ngày còn dấu "cần đồng bộ" (job nền lỡ,

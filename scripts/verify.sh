@@ -311,6 +311,10 @@ python3 scripts/test-huylui.py > /tmp/sx-huylui.log 2>&1 \
 
 # D261: bán thiếu hàng → lô chờ (nhập tạm đúng phần thiếu, sổ không âm), trừ vào lô nhập kho sau, huỷ theo chứng từ /
 # phiếu nhập, trừ tay trên thẻ Quản lý — sx/api/lo_cho.py thật trên kho giả (xuất quá lô / huỷ làm lô âm thì lỗi).
+# D272: không cho gửi chứng từ có ngày giờ ghi sổ ở tương lai.
+python3 scripts/test-gioghiso.py > /tmp/sx-gioghiso.log 2>&1 \
+  && tail -1 /tmp/sx-gioghiso.log \
+  || { cat /tmp/sx-gioghiso.log; loi=1; }
 # D270: phiếu chuyển kho thiếu lô / thiếu hàng — chia lô, phần thiếu theo lô chờ sang kho nhận rồi đổi lại đúng lô khi hàng về.
 python3 scripts/test-chuyenkho.py > /tmp/sx-chuyenkho.log 2>&1 \
   && tail -1 /tmp/sx-chuyenkho.log \

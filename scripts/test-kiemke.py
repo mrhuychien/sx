@@ -2329,7 +2329,7 @@ SO_KHO["CH Ba"].pop(("TP-KHL", None))
 SO_KHO["CH Ba"][("TP-LC", "LC-HSD010327")] = 0
 F.bang("Item").pop("TP-KHL")
 kiem("hook: Stock Reconciliation.validate → nhắc phần không lô",
-     H.doc_events["Stock Reconciliation"] == {"validate": "sx.api.lo_cu.canh_bao_reco"})
+     H.doc_events["Stock Reconciliation"].get("validate") == "sx.api.lo_cu.canh_bao_reco")
 SO_KHO["CH Ba"][("TP-LC", None)] = 0
 kiem("hết phần không lô → dọn báo không còn gì", "Không còn tồn không lô" in (thu(L.don_du) or ""))
 html = " ".join(L.bien_ban(json.dumps(kq["phieu"])).split())

@@ -890,7 +890,7 @@ kiem(f"40 lượt, {buoc_} bước (nhập, chuyển, bán, {huy_ok} lần huỷ
 print("\n-- dây nối --")
 h = HOOKS["Stock Entry"]
 kiem("hooks: chia lô TRƯỚC validate của ERPNext; báo sau chốt thu hồi; gỡ trả nợ ở before_cancel, huỷ nhập tạm ở on_cancel",
-     h["before_validate"] == "sx.api.pos_lo.chia_chuyen" and h["before_submit"] == "sx.api.thuhoi.kiem_xuat"
+     h["before_validate"] == ["sx.api.gio_ghi_so.chan", "sx.api.pos_lo.chia_chuyen"] and h["before_submit"] == "sx.api.thuhoi.kiem_xuat"
      and h["on_submit"] == ["sx.api.thuhoi.kiem_xuat", "sx.api.pos_lo.bao_chia", "sx.api.lo_cho.tra_sau_chuyen"]
      and h["before_cancel"] == "sx.api.lo_cho.truoc_huy_chuyen" and h["on_cancel"] == "sx.api.lo_cho.huy_theo", h)
 

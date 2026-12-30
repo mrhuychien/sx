@@ -800,8 +800,8 @@ kiem("hook before_submit của POS Invoice: chia lô ĐỨNG ĐẦU, rồi mới
      de["POS Invoice"]["before_submit"] == ["sx.api.pos_lo.chia_lo", "sx.api.thuhoi.kiem_xuat",
                                            "sx.api.xuatxuong.kiem_ban"])
 kiem("D265: bỏ lô / cờ đòi lô TRƯỚC khi ERPNext kiểm phiếu POS; hoá đơn gộp cũng chuẩn bị trước lúc lưu",
-     de["POS Invoice"]["before_validate"] == "sx.api.pos_lo.bo_lo_pos"
-     and de["Sales Invoice"]["before_validate"] == "sx.api.pos_lo.truoc_kiem_gop")
+     "sx.api.pos_lo.bo_lo_pos" in de["POS Invoice"]["before_validate"]
+     and "sx.api.pos_lo.truoc_kiem_gop" in de["Sales Invoice"]["before_validate"])
 kiem("… phiếu POS gửi xong không báo (thu ngân đang bán)", "sx.api.pos_lo.bao_chia" not in de["POS Invoice"]["on_submit"])
 for dt in ("Sales Invoice", "Delivery Note"):
     ev = de[dt]
