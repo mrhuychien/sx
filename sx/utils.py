@@ -125,6 +125,27 @@ def ton_cac_lo(batches):
     return {(r.b, r.w): flt(r.q) for r in rows if r.b in tap}
 
 
+def lich_su_lo(item, kho, batches):
+    """{lô: [(giờ ghi sổ, số ±)]} của một mã ở một kho, theo giờ ghi sổ rồi giờ tạo — đúng các dòng, đúng thứ tự mà ERPNext
+    cộng dồn khi xuất lô (Serial and Batch Bundle: get_batchwise_available_qty). Một truy vấn."""
+    batches = [b for b in dict.fromkeys(batches or []) if b]
+    if not batches:
+        return {}
+    ra = {}
+    for r in frappe.db.sql(
+        """select coalesce(e.batch_no, sle.batch_no) as lo, coalesce(e.qty, sle.actual_qty) as so,
+                  coalesce(e.posting_datetime, sle.posting_datetime) as luc, coalesce(e.creation, sle.creation) as tao
+             from `tabStock Ledger Entry` sle
+             left join `tabSerial and Batch Entry` e
+               on e.parent = sle.serial_and_batch_bundle and e.docstatus = 1 and e.is_cancelled = 0
+            where sle.is_cancelled = 0 and sle.item_code = %(item)s and sle.warehouse = %(kho)s
+              and (e.batch_no in %(b)s or (sle.serial_and_batch_bundle is null and sle.batch_no in %(b)s))
+            order by luc, tao""",
+            {"item": item, "kho": kho, "b": tuple(batches)}, as_dict=True):
+        ra.setdefault(r.lo, []).append((r.luc, flt(r.so)))
+    return ra
+
+
 # ───────────────────────────────────── đỗ ↔ bột nền (suy từ BOM T1) ──
 
 

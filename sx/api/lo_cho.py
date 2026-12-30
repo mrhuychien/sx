@@ -235,19 +235,22 @@ def _kho_nhan(d):
 def tra_no(item, kho, lo, toi_da, nguon):
     """Trả nợ lô chờ của (mã, kho) từ lô `lo`, tối đa `toi_da` và không quá số lô đang còn; nợ cũ trước. Trả
     [{nhap, loai, chung_tu, lo, so, phieu}]."""
-    from sx.utils import ton_cac_lo
+    from sx.api.pos_lo import xuat_duoc_nay
+
+    def duoc(x, k):
+        return xuat_duoc_nay(item, k, [x])[x]
 
     con, ra, xong = flt(toi_da), [], set()
     while True:
         # Đọc lại nợ và số còn của lô MỖI vòng: trả nợ phiếu chuyển kho có thể tự trừ tiếp ở kho khác rồi quay về kho này.
-        han = min(con, flt(ton_cac_lo([lo]).get((lo, kho))))
+        han = min(con, duoc(lo, kho))
         d = next((x for x in so_no(item, kho) if x.con > EPS and x.nhap not in xong), None) if han > EPS else None
         if not d:
             return ra
         xong.add(d.nhap)
         s = flt(min(d.con, han), 6)
         den = _kho_nhan(d)
-        doi = flt(min(s, max(0.0, flt(ton_cac_lo([d.lo]).get((d.lo, den))))), 6) if den else 0.0
+        doi = flt(min(s, duoc(d.lo, den)), 6) if den else 0.0
         for so, lam in ((doi, lambda q: _chuyen_tra(d, den, lo, q, nguon)),
                         (flt(s - doi, 6), lambda q: _xuat_tra(d, lo, q, nguon))):
             if so > EPS:
@@ -454,10 +457,13 @@ def _ung_vien(item, kho):
     hồi / chưa duyệt xuất xưởng, lô hết hạn (ERPNext đã bỏ)."""
     from erpnext.stock.doctype.batch.batch import get_available_batches
 
-    from sx.api.pos_lo import _lo_khoa
+    from sx.api.pos_lo import _lo_khoa, xuat_duoc_nay
 
     co = get_available_batches(frappe._dict(item_code=item, warehouse=kho, based_on="Expiry"))
-    co = [(b, flt(q)) for b, q in co.items() if flt(q) > EPS and not la_lo_cho(b)]
+    # D271: lô mà lịch sử từng âm thì ERPNext chặn mọi phiếu xuất — không đem ra trừ nợ
+    duoc = xuat_duoc_nay(item, kho, list(co))
+    co = [(b, min(flt(q), duoc[b])) for b, q in co.items() if not la_lo_cho(b)]
+    co = [(b, q) for b, q in co if q > EPS]
     khoa = _lo_khoa([b for b, _q in co])
     return [x for x in reversed(co) if x[0] not in khoa]
 

@@ -331,6 +331,28 @@ bớt thì không huỷ, báo rõ mã, lô, còn bao nhiêu — phải huỷ ch�
 trong ngày ra **đúng mã lô cũ** (lô của phiếu đã huỷ không còn hàng thì được dùng lại),
 không thành `…-2`.
 
+## Lô còn hàng mà ERPNext vẫn báo lô âm — soi cả lịch sử của lô (D271)
+
+- **Hỏi**: sau D270 gửi phiếu chuyển kho vẫn báo *"The Batch H24D-HSD260927 … has negative stock … as of 30-12-2026 19:58:09. Please
+  add a stock quantity of 58"* — cùng số, cùng giờ với lần trước.
+- **Vì sao**: lúc xuất một lô, ERPNext cộng dồn **mọi dòng sổ của lô từ đầu**; có lúc nào âm là chặn, dù nay lô thừa hàng. Giờ
+  trong câu lỗi là giờ của dòng làm âm, có khi là dòng cũ. D270 chỉ so số còn ở hai thời điểm (giờ phiếu, hiện tại) nên lọt:
+  1. phiếu đặt tay giờ ghi sổ, lô nhập kho **sau** giờ đó — coi nhầm là "lô hết hạn chọn tay" rồi để nguyên;
+  2. lô đủ ở cả hai thời điểm nhưng **ở giữa** có lúc thấp hơn; hay sổ lô **từng âm trong quá khứ** (huỷ phiếu nhập cũ: ERPNext chỉ
+     xét số còn cuối nên cho huỷ) — từ đó mọi phiếu xuất lô ấy đều bị chặn;
+  3. **gói lô** người lập chọn bằng nút Chọn lô mà không đủ — D270 không đụng tới.
+- **Luật**: số còn của lô = số xuất được mà không lúc nào âm (`pos_lo.xuat_duoc`, đúng phép của ERPNext). Lô kẹt thì lấy lô khác,
+  hết lô khác thì lô chờ; lời báo ghi rõ *"Lô … trên sổ còn … nhưng không lấy đủ được"*. Áp cho phiếu chuyển kho, hoá đơn, phiếu
+  giao, đóng ca POS và trừ nợ lô chờ. Gói lô chọn tay không đủ (phiếu chuyển): giữ phần còn lấy được, thiếu mới lấy lô khác.
+- **Không làm**: không sửa sổ của lô đã âm. Lô hết hạn chọn tay mà không đủ vẫn để ERPNext báo.
+- **Giới hạn**: chưa xem được sổ thật nên chưa biết H24 D rơi vào ca nào trong ba ca. Còn lỗi thì chạy lệnh soi (chỉ đọc):
+  `bench --site <site> execute sx.api.pos_lo.soi --kwargs "{'phieu': 'MAT-STE-…'}"`.
+- **Mã**: `pos_lo.py` (`xuat_duoc`, `_con_ket`, `_trong_goi`, `_tat_han`, `_ket`, `soi`), `utils.lich_su_lo`, `lo_cho.tra_no`. Build
+  **sx-189** (chỉ để nhận ra bản đang chạy).
+- **Test**: `test-chuyenkho.py` — sổ giả nay soi lịch sử như ERPNext, dựng lại được đúng nguyên câu lỗi với code D270; câu SQL chạy
+  trên sqlite; chạy ngẫu nhiên có phiếu ghi lùi giờ. Thử phá **35/35**, bộ D270 **50/50**. **Chưa thử trên bench thật.**
+- **Deploy**: `git pull` → `bench restart`.
+
 ## Phiếu chuyển kho thiếu lô / thiếu hàng — như hoá đơn bán (D270)
 
 - **Hỏi**: "app sx xử lý các phiếu chuyển kho cũng có cơ chế giống sales invoice (lô âm, kho âm...)". Ca thật 30/12: chuyển kho báo

@@ -364,7 +364,7 @@ def _con_lai(doc, item, kho):
     return get_available_batches({"item_code": item, "warehouse": kho})
 
 
-mod("sx.api.pos_lo", _con_lai=_con_lai, _lo_khoa=lambda ds: {b for b in ds if b in S.khoa})
+mod("sx.api.pos_lo", xuat_duoc_nay=lambda item, kho, ds: {b: max(0, ton(item, kho, b)) for b in ds}, _con_lai=_con_lai, _lo_khoa=lambda ds: {b for b in ds if b in S.khoa})
 
 sp = importlib.util.spec_from_file_location("sx.api.lo_cho", "sx/api/lo_cho.py")
 LC = importlib.util.module_from_spec(sp)

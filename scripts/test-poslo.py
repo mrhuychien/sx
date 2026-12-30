@@ -37,6 +37,9 @@ fu = types.ModuleType("frappe.utils")
 fu.flt = lambda v, p=None: round(float(v or 0), p) if p is not None else float(v or 0)
 fu.cint = lambda v: int(float(v or 0))
 fu.getdate = lambda d: d if isinstance(d, date) else datetime.strptime(str(d)[:10], "%Y-%m-%d").date()
+fu.get_datetime = lambda x: x if isinstance(x, datetime) else datetime.fromisoformat(str(x))
+fu.now_datetime = lambda: datetime(2026, 10, 22, 12, 0, 0)
+fu.nowdate = lambda: "2026-10-22"
 frappe.utils = fu
 frappe._ = lambda s: s
 sys.modules["frappe"] = frappe
@@ -126,7 +129,17 @@ def nhap_tam(doc, r, so, lo):
 
 mod("sx.api.lo_cho", bat=lambda: BAT[0], la_lo_cho=lambda b: bool(b) and str(b).endswith("-CHO"),
     lo_cho_cua=lambda item: f"{item}-CHO", nhap_tam=nhap_tam, kho_xuat=lambda doc, r: r.get("warehouse"))
-mod("sx.utils", items_tp=lambda fields=None: [_dict(name=i) for i in sorted(TP)],
+LICH_SU = {}           # lô → [(giờ, số ±)]; không khai thì coi như nhập một lần từ xưa đúng số còn
+HOI_LS = []
+
+
+def lich_su_lo(item, kho, ds):
+    HOI_LS.append((item, kho))
+    return {b: LICH_SU.get(b) or [("2026-01-01", TON.get((item, kho), {}).get(b, 0))] for b in ds}
+
+
+mod("sx.utils", items_tp=lambda fields=None: [_dict(name=i) for i in sorted(TP)], lich_su_lo=lich_su_lo,
+    ton_cac_lo=lambda ds: {(b, k): q for (_i, k), lo in TON.items() for b, q in lo.items() if b in ds},
     get_settings=lambda: _dict(pos_khong_lo=POS_KHONG_LO[0]), la_lo_ton_cu=lambda b: str(b).endswith("-TONCU"))
 
 
@@ -395,6 +408,18 @@ hd(r)
 kiem("… không đặt tay ngày giờ ghi sổ: chỉ hỏi lúc ghi sổ (SEN-A 5 đủ → để nguyên)", not GOI and len(GOI_TON) == 1
      and r.batch_no == "SEN-A", GOI_TON)
 TON_NAY.clear()
+
+print("\n-- D271: lô còn hàng mà lịch sử sổ có lúc âm → ERPNext chặn --")
+TON[("TP-SEN", "CH Ba")] = OrderedDict([("SEN-A", 5), ("SEN-B", 9)])
+LICH_SU["SEN-A"] = [("2026-03-01", -4), ("2026-04-01", 9)]
+r = dong("r1", lo="SEN-A", qty=3)
+hd(r)
+kiem("hoá đơn: lấy lô khác", GOI and GOI[0]["batches"] == {"SEN-B": 3}, GOI)
+HOI_LS.clear()
+r = dong("r1", lo="SEN-A", qty=3)
+lam(r)
+kiem("phiếu POS chưa ghi sổ kho: không soi lịch sử, giữ nguyên lô", not GOI and r.batch_no == "SEN-A" and not HOI_LS, HOI_LS)
+LICH_SU.clear()
 
 print("\n-- D222: gửi xong báo lại --")
 TON[("TP-SEN", "CH Ba")] = OrderedDict([("SEN-A", 3), ("SEN-B", 5), ("SEN-C", 4)])

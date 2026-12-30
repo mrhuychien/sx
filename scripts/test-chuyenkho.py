@@ -56,9 +56,9 @@ KHO_TRA, KHO_CL = "Hàng trả về", "Cách ly"
 
 def lam_moi():
     S.se, S.so, S.goi, S.lo, S.ban = OrderedDict(), [], {}, {}, OrderedDict()
-    S.n, S.nay = 0, datetime(2026, 12, 30, 19, 0, 0)
+    S.n, S.stt, S.nay = 0, 0, datetime(2026, 12, 30, 19, 0, 0)
     S.diem, S.msg = {}, []
-    S.thu_hoi, S.chua_duyet, S.het_han = set(), set(), set()
+    S.thu_hoi, S.chua_duyet, S.het_han, S.tat = set(), set(), set(), set()
     S.bat = 1
     S.loi = None                 # hàm (phiếu) → True: submit văng lỗi
 
@@ -76,10 +76,23 @@ def cac_lo(item, kho):
     return {x.lo for x in S.so if x.item == item and x.kho == kho}
 
 
-def ghi(ct, item, kho, lo, qty):
-    S.so.append(_dict(ct=ct, item=item, kho=kho, lo=lo, qty=qty))
-    if ton(item, kho, lo) < -1e-6:
-        raise Loi(f"The Batch {lo} of an item {item} has negative stock in the warehouse {kho}")
+def lich_su(item, kho, lo):
+    """Dòng sổ của một lô theo giờ ghi sổ, rồi giờ tạo."""
+    return sorted((x for x in S.so if (x.item, x.kho, x.lo) == (item, kho, lo)), key=lambda x: (x.luc, x.tao))
+
+
+def ghi(ct, item, kho, lo, qty, luc=None):
+    """Như ERPNext (get_batchwise_available_qty): XUẤT một lô thì cộng dồn CẢ lịch sử của lô — có lúc nào âm là chặn, báo
+    giờ của dòng làm âm (có thể là dòng cũ, không phải phiếu đang gửi)."""
+    S.stt += 1
+    S.so.append(_dict(ct=ct, item=item, kho=kho, lo=lo, qty=qty, luc=luc or gio(), tao=S.stt))
+    if qty < 0:
+        don = 0
+        for x in lich_su(item, kho, lo):
+            don = round(don + x.qty, 6)
+            if don < -1e-6:
+                raise Loi(f"The Batch {lo} of an item {item} has negative stock in the warehouse {kho} as of {x.luc}. "
+                          f"Please add a stock quantity of {-don:g}")
 
 
 def dao(ct):
@@ -92,7 +105,10 @@ def dao(ct):
 
 def get_available_batches(kw):
     item, kho = kw["item_code"], kw["warehouse"]
-    co = [(b, ton(item, kho, b)) for b in cac_lo(item, kho) if ton(item, kho, b) > 1e-9 and b not in S.het_han]
+    luc = datetime.fromisoformat(f"{kw['posting_date']} {kw['posting_time']}") if kw.get("posting_date") else datetime.max
+    co = [(b, round(sum(x.qty for x in lich_su(item, kho, b) if x.luc <= luc), 6)) for b in cac_lo(item, kho)]
+    # filter_zero_near_batches: hỏi theo giờ mà nay đã hết thì coi như hết
+    co = [(b, q) for b, q in co if q > 1e-9 and ton(item, kho, b) > 1e-9 and b not in S.het_han | S.tat]
     return OrderedDict(sorted(co, key=lambda x: (str((S.lo.get(x[0]) or {}).get("expiry_date") or "9999"), x[0])))
 
 
@@ -164,16 +180,16 @@ class SE(_dict):
         hook(self, "before_submit")
         if S.loi and S.loi(self):
             raise Loi("lỗi thử")
-        vao = []
+        vao, luc = [], datetime.fromisoformat(f"{self.posting_date} {self.posting_time}")
         for r in self["items"]:
             lo = cac_lo_cua_dong(r, r.s_warehouse) if r.s_warehouse else [(r.batch_no, flt(r.qty))]
             for b, q in lo:
                 if r.s_warehouse:
-                    ghi(self.name, r.item_code, r.s_warehouse, b, -q)
+                    ghi(self.name, r.item_code, r.s_warehouse, b, -q, luc)
                 if r.t_warehouse:
                     vao.append((self.name, r.item_code, r.t_warehouse, b, q))
         for v in vao:
-            ghi(*v)
+            ghi(*v, luc)
         hook(self, "on_submit")
 
     def cancel(self):
@@ -227,6 +243,9 @@ def get_value(dt, ten, f, **k):
     if dt == "Stock Entry Detail":
         return next((r.get(f) for h in S.se.values() for r in h["items"] if r.name == ten), None)
     if dt == "Batch":
+        if isinstance(f, list):
+            han = "2026-01-01" if ten in S.het_han else S.lo[ten].get("expiry_date")
+            return _dict(disabled=int(ten in S.tat), expiry_date=han)
         return (S.lo.get(ten) or {}).get(f)
     if (dt, f) == ("Sales Invoice", "customer_name"):
         return "Đại lý Hà"
@@ -283,6 +302,7 @@ fu.flt, fu.cint = flt, lambda v: int(float(v or 0))
 fu.get_datetime = lambda x: x if isinstance(x, datetime) else datetime.fromisoformat(str(x))
 fu.getdate = lambda x: x if isinstance(x, date) and not isinstance(x, datetime) else datetime.fromisoformat(str(x)[:10]).date()
 fu.nowdate = lambda: S.nay.date().isoformat()
+fu.now_datetime = lambda: S.nay
 frappe.utils = fu
 sys.modules.update({"frappe": frappe, "frappe.utils": fu})
 
@@ -308,7 +328,8 @@ mod("sx.api.xuatxuong", lo_chua_duyet=lambda ds: {b: 1 for b in ds if b in S.chu
 mod("sx.utils", get_settings=lambda: _dict(cho_ban_thieu=S.bat, pos_khong_lo=1), prefix_lo=lambda i: i,
     _unique_suffix=lambda g, t: g, items_tp=lambda f: [_dict(name="SEN"), _dict(name="SERI")],
     la_lo_cho=lambda b: bool(re.search(r"-CHO(-\d+)?$", str(b or ""))), la_lo_ton_cu=lambda b: False,
-    ton_cac_lo=lambda ds: {(x.lo, x.kho): ton(x.item, x.kho, x.lo) for x in S.so if x.lo in ds})
+    ton_cac_lo=lambda ds: {(x.lo, x.kho): ton(x.item, x.kho, x.lo) for x in S.so if x.lo in ds},
+    lich_su_lo=lambda item, kho, ds: {b: [(x.luc, x.qty) for x in lich_su(item, kho, b)] for b in ds if lich_su(item, kho, b)})
 HK = {}
 exec(compile(open("sx/hooks.py", encoding="utf-8").read(), "hooks", "exec"), HK)
 HOOKS = HK["doc_events"]
@@ -364,7 +385,7 @@ def ban(kho, so, lo=None, item="SEN"):
     d.posting_date, d.posting_time = n.date().isoformat(), n.strftime("%H:%M:%S")
     PL.chia_lo(d)
     for b, q in cac_lo_cua_dong(d["items"][0], kho):
-        ghi(d.name, item, kho, b, -q)
+        ghi(d.name, item, kho, b, -q, n)
     S.ban[d.name] = d
     return d
 
@@ -392,22 +413,22 @@ CHO = "SEN-CHO"
 # ════════════════════════════════════════════════════════
 print("-- thiếu LÔ: lấy sang lô khác --")
 lam_moi()
-ve("HGC", "SEN-260927", 42)
-ve("HGC", "SEN-261015", 500)
-d = chuyen("HGC", "CH", ("SEN-260927", 100))
+ve("HGC", "SEN-270926", 42)
+ve("HGC", "SEN-271015", 500)
+d = chuyen("HGC", "CH", ("SEN-270926", 100))
 kiem("lô đang gắn còn 42, chuyển 100 (ca thật 30/12: thiếu 58) → 42 lô đó + 58 lô kế, gửi được",
-     not isinstance(d, Loi) and lo_cua(d) == {"SEN-260927": 42, "SEN-261015": 58}, d)
-kiem("… kho nhận có đúng từng lô, không có lô chờ, không nợ", ton("SEN", "CH", "SEN-260927") == 42
-     and ton("SEN", "CH", "SEN-261015") == 58 and CHO not in S.lo and no() == 0)
+     not isinstance(d, Loi) and lo_cua(d) == {"SEN-270926": 42, "SEN-271015": 58}, d)
+kiem("… kho nhận có đúng từng lô, không có lô chờ, không nợ", ton("SEN", "CH", "SEN-270926") == 42
+     and ton("SEN", "CH", "SEN-271015") == 58 and CHO not in S.lo and no() == 0)
 kiem("… báo cam nêu dòng, chữ là CHUYỂN", len(S.msg) == 1 and S.msg[0].indicator == "orange" and "chuyển 100" in S.msg[0].msg
      and "bán 100" not in S.msg[0].msg and S.msg[0].title == "Đã chia lô", S.msg)
 g = S.goi[d["items"][0].serial_and_batch_bundle]
 kiem("… gói lô xuất, đúng kho đi / phiếu / dòng, giờ ghi sổ là lúc GỬI chứ không phải lúc lưu nháp",
      (g["type_of_transaction"], g["warehouse"], g["voucher_type"], g["voucher_no"], g["voucher_detail_no"])
      == ("Outward", "HGC", "Stock Entry", d.name, f"{d.name}-r1") and g["posting_datetime"][:16] == f"{d.posting_date} {d.posting_time}"[:16], g)
-d = chuyen("HGC", "CH", ("SEN-261015", 20))
-kiem("lô đủ: để nguyên, không báo gì", d["items"][0].batch_no == "SEN-261015" and not d["items"][0].serial_and_batch_bundle and not S.msg)
-d = chuyen("HGC", "CH", ("SEN-261015", 400), ("SEN-261015", 22))
+d = chuyen("HGC", "CH", ("SEN-271015", 20))
+kiem("lô đủ: để nguyên, không báo gì", d["items"][0].batch_no == "SEN-271015" and not d["items"][0].serial_and_batch_bundle and not S.msg)
+d = chuyen("HGC", "CH", ("SEN-271015", 400), ("SEN-271015", 22))
 kiem("hai dòng cùng lô vừa khít: để nguyên cả hai", not isinstance(d, Loi) and not S.msg and ton("SEN", "HGC") == 0, d)
 lam_moi()
 ve("HGC", "SEN-270101", 5)
@@ -422,6 +443,178 @@ kiem("mã không quản lý lô: không đụng", chuyen("HGC", "CH", (None, 3, 
 ve("HGC", "NL-270101", 5, item="SERI")
 d = chuyen("HGC", "CH", ("NL-270101", 9, "SERI"))
 kiem("mã có số serial: không đụng, ERPNext báo như cũ", isinstance(d, Loi))
+
+print("\n-- lô trên sổ CÒN mà ERPNext vẫn báo âm: nó soi cả lịch sử của lô (báo lại 30/12, sau bản vá đầu) --")
+
+
+def dat_gio(d, luc):
+    d.update(set_posting_time=1, posting_date=luc[:10], posting_time=luc[11:])
+    return thu(d.submit, d)
+
+
+lam_moi()
+ve("HGC", "SEN-271015", 500)
+S.nay = datetime(2026, 12, 30, 20, 30, 0)
+ve("HGC", "SEN-270926", 58)
+S.nay = datetime(2026, 12, 30, 21, 0, 0)
+d = dat_gio(chuyen("HGC", "CH", ("SEN-270926", 58), gui=False), "2026-12-30 19:58:09")
+kiem("phiếu đặt giờ 19:58:09, lô nhập kho 20:30 (đủ 58 nhưng vào SAU) → lấy lô khác đang có lúc 19:58", not isinstance(d, Loi)
+     and lo_cua(d) == {"SEN-271015": 58}, d)
+kiem("… lời báo nói rõ: lô còn 58 mà không lấy được, vì giờ ghi sổ", "còn 58" in S.msg[0].msg and "giờ ghi sổ" in S.msg[0].msg, S.msg)
+d = chuyen("HGC", "CH", ("SEN-270926", 58))
+kiem("… không đặt tay giờ: đúng lô người lập chọn", not isinstance(d, Loi) and d["items"][0].batch_no == "SEN-270926" and not S.msg, d)
+lam_moi()
+ve("HGC", "SEN-270926", 100)
+S.nay = datetime(2026, 12, 30, 20, 0, 0)
+ghi("XK", "SEN", "HGC", "SEN-270926", -90)
+S.nay = datetime(2026, 12, 30, 21, 0, 0)
+ve("HGC", "SEN-270926", 80)
+ve("HGC", "SEN-271015", 500)
+S.nay = datetime(2026, 12, 30, 22, 0, 0)
+d = dat_gio(chuyen("HGC", "CH", ("SEN-270926", 68), gui=False), "2026-12-30 19:58:09")
+kiem("lúc ghi sổ có 100, nay có 90, nhưng Ở GIỮA có lúc chỉ còn 10 → lấy 10 lô đó; lô kia nhập sau giờ phiếu thì vào lô chờ",
+     not isinstance(d, Loi) and lo_cua(d) == {"SEN-270926": 10, CHO: 58}, d)
+lam_moi()
+pn = ve("HGC", "SEN-270926", 58)
+S.nay = datetime(2026, 12, 30, 19, 58, 8)
+ban("HGC", 58, "SEN-270926")
+ve("HGC", "SEN-270926", 200)
+dao(pn)                                         # huỷ phiếu nhập đầu: ERPNext chỉ xét số còn cuối (142) nên cho
+ve("HGC", "SEN-271015", 500)
+S.nay = datetime(2026, 12, 30, 21, 0, 0)
+e = thu(lambda: ghi("THU2", "SEN", "HGC", "SEN-270926", -1))
+kiem("(dựng đúng câu lỗi thật: giờ cũ 19:58:09, thiếu 58 — dù lô đang còn 142)", isinstance(e, Loi) and "19:58:09" in str(e)
+     and "quantity of 58" in str(e), e)
+d = chuyen("HGC", "CH", ("SEN-270926", 40))
+kiem("sổ lô từng âm ở quá khứ: ERPNext chặn mọi phiếu xuất lô đó → tự lấy lô khác, gửi được", not isinstance(d, Loi)
+     and lo_cua(d) == {"SEN-271015": 40}, d)
+kiem("… lời báo nêu lô còn 142 mà không lấy được", "còn 142" in S.msg[0].msg, S.msg)
+b = ban("HGC", 5, "SEN-270926")
+kiem("… hoá đơn bán cũng vậy", lo_cua(b) == {"SEN-271015": 5})
+d = chuyen("HGC", "CH", (None, 5))
+kiem("… dòng để trống lô: không để ERPNext tự bốc phải lô đó", not isinstance(d, Loi) and lo_cua(d) == {"SEN-271015": 5} and not S.msg, d)
+ban("HGC", 450, "SEN-271015")
+d = chuyen("HGC", "CH", (None, 30))
+kiem("… hết lô khác: vào lô chờ, không kẹt", not isinstance(d, Loi) and lo_cua(d) == {CHO: 30}, d)
+kiem("… trừ tay không đụng lô đó (đụng là hỏng)", LC.danh_sach()["no"][0]["co"] == 0, LC.danh_sach()["no"])
+kiem("… lô ấy nhập thêm: không trừ được nên để nợ mở, KHÔNG báo lỗi đỏ, phiếu nhập vẫn xong", ve("HGC", "SEN-270926", 9)
+     and no("HGC") == 30 and "orange" not in [m.indicator for m in S.msg], S.msg)
+ve("HGC", "SEN-270601", 90)
+kiem("… lô mới lành: trả hết", no() == 0 and ton("SEN", "CH", "SEN-270601") == 30)
+
+print("\n-- gói lô người lập tự chọn (nút Chọn lô trên phiếu) mà không đủ --")
+
+
+def goi(d, lo, i=0):
+    ten = f"GOI-TAY-{len(S.goi)}"
+    S.goi[ten] = {"warehouse": d["items"][i].s_warehouse, "batches": lo}
+    d["items"][i].serial_and_batch_bundle = ten
+    return thu(d.submit, d)
+
+
+lam_moi()
+ve("HGC", "SEN-270926", 42)
+ve("HGC", "SEN-271001", 10)
+ve("HGC", "SEN-271015", 500)
+d = goi(chuyen("HGC", "CH", (None, 50), gui=False), {"SEN-270926": 40, "SEN-271015": 10})
+kiem("gói đủ: giữ nguyên gói", d["items"][0].serial_and_batch_bundle == "GOI-TAY-0" and not S.msg, d)
+d = goi(chuyen("HGC", "CH", (None, 60), gui=False), {"SEN-270926": 58, "SEN-271001": 2})
+kiem("gói có lô chỉ còn 2 → lấy 2, giữ phần lô kia, thiếu 56 lấy tiếp HSD gần trước", not isinstance(d, Loi)
+     and lo_cua(d) == {"SEN-270926": 2, "SEN-271001": 10, "SEN-271015": 48}, d if isinstance(d, Loi) else lo_cua(d))
+kiem("… có báo", "SEN-270926" in S.msg[0].msg and S.msg[0].indicator == "orange", S.msg)
+S.het_han = {"SEN-271015"}
+d = goi(chuyen("HGC", "CH", (None, 600), gui=False), {"SEN-271015": 600})
+kiem("gói là lô hết hạn: không lấy lô khác lấp vào — ERPNext báo", isinstance(d, Loi) and "SEN-271015" in str(d), d)
+S.het_han = set()
+d = goi(chuyen("HGC", "CH", (None, 500), gui=False), {"SEN-271015": 500})
+kiem("gói quá tổng kho: phần thiếu vào lô chờ", not isinstance(d, Loi) and lo_cua(d) == {"SEN-271015": 442, CHO: 58}, d if isinstance(d, Loi) else lo_cua(d))
+S.het_han = {"SEN-270201"}
+ve("HGC", "SEN-270201", 5)
+kiem("lô hết hạn chọn tay mà KHÔNG đủ: để nguyên, ERPNext báo — không trộn hàng tốt vào", isinstance(chuyen("HGC", "CH", ("SEN-270201", 9)), Loi))
+
+lam_moi()
+pn = ve("KHO-NL", "DAU-270101", 10, item="DAU")
+ban("KHO-NL", 10, "DAU-270101", item="DAU")
+ve("KHO-NL", "DAU-270101", 30, item="DAU")
+dao(pn)
+ve("KHO-NL", "DAU-270501", 30, item="DAU")
+d = chuyen("KHO-NL", "XUONG", (None, 12, "DAU"))
+kiem("nguyên liệu để trống lô, có lô kẹt sổ: tự lấy lô lành", not isinstance(d, Loi) and lo_cua(d) == {"DAU-270501": 12}, d)
+d = chuyen("KHO-NL", "XUONG", ("DAU-270101", 40, "DAU"))
+kiem("nguyên liệu thiếu thật: ERPNext báo, không sinh lô chờ", isinstance(d, Loi) and not [b for b in S.lo if "-CHO" in b], d)
+d = chuyen("KHO-NL", "XUONG", ("DAU-270101", 15, "DAU"), gui=False)
+truoc = chup()
+bc = PL.soi(d.name)
+kiem("lệnh soi: chỉ đọc; nói lô chọn sổ còn 20, xuất được 0, từng âm lúc nào", chup() == truoc and "KHÔNG được ghi lô chờ" in bc[1]
+     and any("DAU-270101: sổ còn 20, xuất được 0; SỔ TỪNG ÂM -10 lúc 2026-12-30" in x for x in bc), bc)
+
+T = [datetime(2026, 12, 30, h) for h in range(8, 20)]
+for ten, dong, luc, mong in (
+        ("không có dòng sổ", [], T[5], 0), ("nhập 10", [(T[0], 10)], T[5], 10), ("nhập sau giờ phiếu", [(T[6], 10)], T[5], 0),
+        ("cùng giờ phiếu: tính là đã vào", [(T[5], 10)], T[5], 10), ("bán bớt sau đó", [(T[0], 10), (T[6], -4)], T[5], 6),
+        ("bán hết rồi nhập lại", [(T[0], 10), (T[6], -10), (T[7], 50)], T[5], 0),
+        ("… hỏi sau khi nhập lại", [(T[0], 10), (T[6], -10), (T[7], 50)], T[8], 50),
+        ("từng âm rồi nhập bù", [(T[0], -3), (T[1], 50)], T[5], 0), ("âm ở tương lai", [(T[0], 9), (T[6], -12), (T[7], 50)], T[5], 0),
+        ("âm dưới nửa phần nghìn: ERPNext làm tròn, không tính", [(T[0], -0.0004), (T[1], 5.0004)], T[5], 5),
+        ("sai số lẻ không tính là âm", [(T[0], 0.3), (T[1], -0.1), (T[2], -0.2), (T[3], 5)], T[5], 5)):
+    kiem(f"xuat_duoc: {ten} → {mong}", abs(PL.xuat_duoc(dong, luc) - mong) < 1e-9, PL.xuat_duoc(dong, luc))
+
+
+def nap_ham(ten, **k):
+    import ast
+    src = open("sx/utils.py", encoding="utf-8").read()
+    fn = next(n for n in ast.parse(src).body if isinstance(n, ast.FunctionDef) and n.name == ten)
+    exec(compile(ast.Module(body=[fn], type_ignores=[]), "sx/utils.py", "exec"), k)
+    return k[ten]
+
+
+import sqlite3  # noqa: E402
+
+db = sqlite3.connect(":memory:")
+db.row_factory = sqlite3.Row
+db.executescript("""create table `tabStock Ledger Entry` (name, item_code, warehouse, batch_no, actual_qty, posting_datetime, creation,
+    is_cancelled, serial_and_batch_bundle);
+  create table `tabSerial and Batch Entry` (parent, batch_no, qty, posting_datetime, creation, docstatus, is_cancelled);
+  insert into `tabStock Ledger Entry` values ('1','SEN','HGC',null,60,'2026-12-01','2026-12-01 01',0,'G1'),
+    ('2','SEN','HGC','L1',-5,'2026-12-03','2026-12-03 01',0,null), ('3','SEN','HGC',null,-7,'2026-12-02','2026-12-09 01',0,'G2'),
+    ('4','SEN','HGC',null,-9,'2026-12-02','2026-12-02 01',1,'G3'), ('5','SEN','CH',null,7,'2026-12-02','2026-12-02 01',0,'G4'),
+    ('6','DAU','HGC','L1',99,'2026-12-02','2026-12-02 01',0,null), ('7','SEN','HGC','L9',4,'2026-12-02','2026-12-02 01',0,null);
+  insert into `tabSerial and Batch Entry` values ('G1','L1',40,'2026-12-01','2026-12-01 01',1,0), ('G1','L2',20,'2026-12-01',
+    '2026-12-01 01',1,0), ('G2','L1',-7,'2026-12-02','2026-12-09 01',1,0), ('G3','L1',-9,'2026-12-02','2026-12-02 01',1,0),
+    ('G4','L1',7,'2026-12-02','2026-12-02 01',1,0);""")
+
+
+def sql(q, k, as_dict=True):
+    k = dict(k)
+    ds = k.pop("b")
+    q = q.replace("%(b)s", "(" + ",".join(f"'{x}'" for x in ds) + ")").replace("%(item)s", ":item").replace("%(kho)s", ":kho")
+    return [_dict(dict(r)) for r in db.execute(q, k)]
+
+
+ls = nap_ham("lich_su_lo", flt=flt, frappe=types.SimpleNamespace(db=types.SimpleNamespace(sql=sql)))
+kiem("lich_su_lo: câu SQL chạy thật — đúng mã, đúng kho, cả hai kiểu ghi lô, bỏ dòng huỷ, theo giờ ghi sổ",
+     ls("SEN", "HGC", ["L1", "L2"]) == {"L1": [("2026-12-01", 40), ("2026-12-02", -7), ("2026-12-03", -5)], "L2": [("2026-12-01", 20)]}
+     and ls("SEN", "HGC", []) == {} and ls("SEN", "HGC", ["L9"]) == {"L9": [("2026-12-02", 4)]}, ls("SEN", "HGC", ["L1", "L2"]))
+
+lam_moi()
+ve("HGC", "SEN-270926", 2)
+ve("HGC", "SEN-271001", 40)
+ve("HGC", "SEN-271015", 500)
+d = goi(chuyen("HGC", "CH", (None, 60), gui=False), {"SEN-270926": 10, "SEN-271015": 50})
+kiem("gói thiếu một lô: phần của lô kia giữ ĐÚNG số đã chọn, chỉ 8 thiếu lấy lô khác", not isinstance(d, Loi)
+     and lo_cua(d) == {"SEN-270926": 2, "SEN-271015": 50, "SEN-271001": 8}, d if isinstance(d, Loi) else lo_cua(d))
+d = chuyen("HGC", "CH", ("SEN-271001", 32), ("SEN-271001", 5))
+kiem("dòng trước của phiếu đã lấy hết lô: dòng sau lấy lô khác, không báo nhầm là lô kẹt sổ", not isinstance(d, Loi)
+     and lo_cua(d, 1) == {"SEN-271015": 5} and "trên sổ còn" not in S.msg[0].msg, S.msg)
+S.tat = {"SEN-271015"}
+kiem("lô đang TẮT mà không đủ: để nguyên, ERPNext báo", isinstance(chuyen("HGC", "CH", ("SEN-271015", 900)), Loi))
+S.tat = set()
+chuyen("A", "HGC", (None, 7))
+ve("HGC", "SEN-270926", 1)
+d = goi(chuyen("HGC", "CH", (None, 7), gui=False), {CHO: 3, "SEN-270926": 4})
+kiem("gói vừa có lô chờ vừa thiếu lô thật: giữ 3 lô chờ (đã bù), lô thật lấy 1, thiếu 3 sang lô khác", not isinstance(d, Loi)
+     and lo_cua(d) == {CHO: 3, "SEN-270926": 1, "SEN-271015": 3} and no("HGC") == 3 and ton("SEN", "HGC", CHO) == 7,
+     d if isinstance(d, Loi) else lo_cua(d))
 
 print("\n-- lô không được lấy thay --")
 lam_moi()
@@ -566,7 +759,8 @@ d = chuyen("Trung chuyển", "CH", (None, 10), gui=False)
 S.goi["GOI-CHEP"] = {"warehouse": "Trung chuyển", "batches": {"SEN-270101": 4, CHO: 6}}
 d["items"][0].serial_and_batch_bundle = "GOI-CHEP"
 d = thu(d.submit, d)
-kiem("gói có 6 lô chờ: ghi thêm nợ của kho trung chuyển, lô chờ cũ còn nguyên ở đó", not isinstance(d, Loi) and no("Trung chuyển") == 6
+kiem("gói có 6 lô chờ: ghi thêm nợ của kho trung chuyển, lô chờ cũ còn nguyên ở đó", not isinstance(d, Loi)
+     and d["items"][0].serial_and_batch_bundle == "GOI-CHEP" and no("Trung chuyển") == 6
      and that("Trung chuyển") == 0 and that("CH") == 10, (d, S.so))
 ve("HGC", "SEN-270601", 6)
 kiem("… lô về: tới tận CH, sạch nợ", no() == 0 and ton("SEN", "CH", "SEN-270601") == 6 and that("Trung chuyển") == 0
@@ -648,7 +842,9 @@ for hat in range(40):
             hop[k] += q
         elif kieu == "chuyen":
             den = rd.choice([x for x in KHOS if x != k])
-            d = chuyen(k, den, (lo, q))
+            d = chuyen(k, den, (lo, q), gui=False)
+            lui = S.nay - timedelta(seconds=rd.randint(60, 4000)) if rd.random() < .3 else None      # đặt tay giờ, ghi lùi
+            d = dat_gio(d, str(lui)) if lui else thu(d.submit, d)
             if isinstance(d, Loi):
                 sai.append((hat, buoc, "chuyển bị chặn", str(d)))
                 break
