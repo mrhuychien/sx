@@ -331,6 +331,35 @@ bớt thì không huỷ, báo rõ mã, lô, còn bao nhiêu — phải huỷ ch�
 trong ngày ra **đúng mã lô cũ** (lô của phiếu đã huỷ không còn hàng thì được dùng lại),
 không thành `…-2`.
 
+## Phiếu chuyển kho thiếu lô / thiếu hàng — như hoá đơn bán (D270)
+
+- **Hỏi**: "app sx xử lý các phiếu chuyển kho cũng có cơ chế giống sales invoice (lô âm, kho âm...)". Ca thật 30/12: chuyển kho báo
+  *"The Batch … has negative stock in the warehouse … Please add a stock quantity of 58"* — dòng gắn một lô mà lô đó thiếu 58.
+- **Dùng**: lập phiếu chuyển kho (Stock Entry *Material Transfer*) như thường rồi Submit. Máy tự:
+  - lô trên dòng không đủ → lấy hết lô đó rồi **sang lô khác**, HSD gần trước; gửi xong báo cam đã ghi những lô nào;
+  - các lô cộng lại vẫn thiếu → phần thiếu ghi vào **lô chờ**, đi theo phiếu sang kho nhận. Kho đi thành nợ, thấy số âm ở *Tồn
+    kho thật* và thẻ *Bán thiếu — lô chờ* (ghi rõ phiếu chuyển nào, sang kho nào);
+  - lô mới về kho đi (duyệt phiếu nhập TP, chuyển kho tới, hay bấm trừ tay ở thẻ) → **phần lô chờ ở kho nhận tự đổi thành đúng lô
+    đó**, hết nợ. Kho nhận đã bán / chuyển tiếp phần đó thì trừ tiếp ở kho nhận, qua bao nhiêu kho cũng vậy.
+- **Luật**:
+  - Chia lô: mọi mã có lô. Lô chờ: chỉ thành phẩm; tắt chung ở SX Settings → "Bán thiếu hàng: ghi vào lô chờ".
+  - Không lấy thay lô **đang thu hồi**. Lô chưa duyệt xuất xưởng vẫn chuyển được. Lô chọn tay đã hết hạn mà còn đủ thì đi đúng lô đó.
+  - Chuyển vào / ra **kho hàng trả về, kho cách ly**: không chia, không lô chờ — thiếu thì ERPNext báo như cũ.
+  - Lô chờ nằm ở kho nhận **không bán, không chuyển thẳng được**: bán phần hàng đó thì kho nhận có nợ riêng. Tồn sổ − nợ ở mỗi
+    kho luôn đúng số hộp thật (test chạy ngẫu nhiên hơn 1.000 bước, đối chiếu từng bước).
+  - Kiểm kê kho nhận trước khi lô mới về (lô chờ đã đổi sang lô theo HSD đếm được): lúc lô về chỉ trừ ở kho đi, không cộng kho
+    nhận lần hai.
+  - Huỷ phiếu chuyển → gỡ các phiếu trả nợ của nó, rồi phiếu nhập tạm. Lô thật đã đi khỏi kho nhận thì ERPNext chặn huỷ như cũ.
+- **Không làm**: phiếu xuất dùng, sản xuất, *Material Transfer for Manufacture*; mã có số serial. Không sửa phiếu đã gửi từ trước.
+- **Vì sao hook ở `before_validate`** (hoá đơn ở `before_submit`): đọc mã ERPNext 16.15.1, lúc gửi Stock Entry thì `validate` đã tự
+  dựng gói lô cho dòng để trống lô (`make_serial_and_batch_bundle_for_outward`) — sau đó mới chia là muộn. Số trong gói phải tròn
+  đúng như `transfer_qty`, lệch là ERPNext chia lại lô của gói.
+- **Mã**: `pos_lo.py` (`chia_chuyen`, `_dong_chia`, `_cho_trong_goi`, `_chia`), `lo_cho.py` (`_chuyen_tra`, `tra_no`,
+  `truoc_huy_chuyen`; dấu mới `sx-lo-cho:bo|…`), `hooks.py`, `cards/locho.js`. Build **sx-188**.
+- **Test**: `test-chuyenkho.py` (mới — hai file thật qua đúng hook trên kho giả), `test-locho.*`, `test-poslo.py`. Thử phá **51/51**.
+- **Chưa thử trên bench thật**: gói lô nhiều lô đi qua phiếu chuyển của ERPNext, và huỷ phiếu chuyển đã đổi lô. Nên thử một phiếu nhỏ.
+- **Deploy**: `git pull` → `bench --site <site> migrate` (chỉ để cập nhật dòng ghi chú ở SX Settings) → `bench restart`.
+
 ## iPhone cũ: các màn QC và hộp thoại còn sót (D269)
 
 - **Hỏi**: "chữa tiếp sáu cổng còn lại như đã làm với bc". `/sx`, `/qlsx` đã làm ở D268; lần này đo lại mọi màn, mở từng hộp

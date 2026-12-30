@@ -1692,6 +1692,7 @@ def _pl_nhap_tam(doc, r, so, lo):
 
 PL._con_lai, PL._tao_goi = _pl_con_lai, _pl_tao_goi
 PL._lo_khoa = lambda ds: {b for b in ds if F.bang("Batch")[b].get("custom_thu_hoi")}
+_lc.kho_xuat = lambda doc, r: r.get("warehouse")
 _lc.la_lo_cho = lambda b: str(b).endswith("-CHO")
 _lc.lo_cho_cua = lambda i: F.bang("Batch").setdefault(f"{i}-CHO", {"name": f"{i}-CHO", "item": i})["name"]
 _lc.nhap_tam = _pl_nhap_tam

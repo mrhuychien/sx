@@ -25,6 +25,16 @@ Nợ = số nhập tạm − số đã xuất trả, tính lại mỗi lần đ�
 D263: phiếu CHUYỂN KHO (Stock Entry Material Transfer) đưa hàng vào kho đang nợ cũng tự trừ như bước 2 (vào đúng các lô
 vừa chuyển tới); huỷ phiếu chuyển → huỷ phiếu xuất trả lấy từ nó trước.
 
+D270 — phiếu CHUYỂN KHO mà kho ĐI thiếu hàng (pos_lo.chia_chuyen): phần thiếu cũng nhập tạm vào lô chờ ở kho đi, rồi đi
+theo phiếu sang kho nhận. Khác hoá đơn: hàng không ra khỏi công ty, nên lô chờ CÒN TỒN ở kho nhận đúng phần đó tới khi
+trả nợ. Lô chờ không bán, không chuyển tiếp được (mọi chỗ chọn lô đều bỏ qua): kho nhận bán phần hàng này thì thành nợ
+riêng của kho nhận — tồn sổ trừ nợ ở mỗi kho vẫn đúng số hộp thật. Lô mới về kho ĐI thì trả nợ bằng hai phiếu:
+  `sx-lo-cho:bo|<phiếu chuyển trả nợ>|<phiếu nhập tạm>|<phiếu chuyển gốc>`  xuất bỏ lô chờ ở kho nhận,
+  `sx-lo-cho:tra|…`  phiếu CHUYỂN lô mới từ kho đi sang kho nhận — kho nhận có đúng lô thật; on_submit của chính phiếu này
+  (tra_sau_chuyen) trừ tiếp nợ của kho nhận, qua bao nhiêu kho cũng vậy.
+Lô chờ ở kho nhận không còn đủ (kiểm kê đã đổi sang lô thật, đã xuất dùng…) thì phần đó xuất thẳng lô mới ở kho đi như
+trả nợ hoá đơn. Huỷ phiếu chuyển gốc: before_cancel gỡ các phiếu trả nợ của nó, on_cancel huỷ phiếu nhập tạm.
+
 Thẻ "Bán thiếu — lô chờ" (màn Quản lý): nợ đang mở theo mã / kho, chứng từ đã giao trước, nút trừ tay vào lô đang có
 (hàng về bằng đường khác: nhập mua, phiếu nhập kho lập thẳng trên ERPNext, lúc trừ tự động bị lỗi).
 """
@@ -39,6 +49,7 @@ from frappe.utils import cint, flt, get_datetime, getdate, nowdate
 CARD = "locho"
 DAU_NHAP = "sx-lo-cho:nhap"
 DAU_TRA = "sx-lo-cho:tra"
+DAU_BO = "sx-lo-cho:bo"
 EPS = 1e-9
 DA_TRA_TOI_DA = 20
 
@@ -78,7 +89,7 @@ def lo_cho_cua(item):
         frappe.throw(_("Không tạo được lô chờ cho {0} — mã chưa bật được quản lý lô.").format(item))
     frappe.db.set_value("Batch", ten, {
         "expiry_date": None,
-        "description": _("Lô chờ (D261): phần bán khi kho thiếu hàng — trừ vào lô nhập kho sau. Không HSD; tồn luôn về 0."),
+        "description": _("Lô chờ (D261): phần bán / chuyển khi kho thiếu hàng — trừ vào lô nhập kho sau. Không HSD."),
     }, update_modified=False)
     return ten
 
@@ -86,7 +97,7 @@ def lo_cho_cua(item):
 def doc_dau(remarks):
     """Dòng đầu ô Ghi chú của phiếu lô chờ → [dấu, …]; phiếu khác → None."""
     p = str(remarks or "").split("\n", 1)[0].strip().split("|")
-    return p if p[0] in (DAU_NHAP, DAU_TRA) and len(p) == 4 else None
+    return p if p[0] in (DAU_NHAP, DAU_TRA, DAU_BO) and len(p) == 4 else None
 
 
 def _gio_nhap(doc):
@@ -96,10 +107,20 @@ def _gio_nhap(doc):
         microsecond=0) - timedelta(seconds=1)
 
 
+def kho_xuat(doc, r):
+    """Kho mà dòng `r` lấy hàng: hoá đơn / phiếu giao là `warehouse`; phiếu chuyển kho là kho đi của dòng, trống thì kho
+    đi ở đầu phiếu (ERPNext điền lúc validate — sau chỗ này)."""
+    if doc.doctype == "Stock Entry":
+        return r.get("s_warehouse") or doc.get("from_warehouse")
+    return r.get("warehouse")
+
+
 def nhap_tam(doc, r, so, lo):
-    """Phiếu nhập tạm `so` (ĐVT kho) vào lô chờ `lo` cho dòng `r` của chứng từ bán — ghi sổ sớm hơn chứng từ 1 giây (cùng
-    giây thì thứ tự hai bút phụ thuộc lúc tạo). Trả tên phiếu."""
+    """Phiếu nhập tạm `so` (ĐVT kho) vào lô chờ `lo` cho dòng `r` của chứng từ bán / phiếu chuyển kho — ghi sổ sớm hơn
+    chứng từ 1 giây (cùng giây thì thứ tự hai bút phụ thuộc lúc tạo). Trả tên phiếu."""
     from sx.api.mfg import gia_von_hien, loai_phieu_kho
+
+    kho = kho_xuat(doc, r)
 
     luc = _gio_nhap(doc)
     se = frappe.new_doc("Stock Entry")
@@ -109,11 +130,11 @@ def nhap_tam(doc, r, so, lo):
     se.set_posting_time = 1
     se.posting_date, se.posting_time = luc.date().isoformat(), luc.strftime("%H:%M:%S")
     se.remarks = f"{DAU_NHAP}|{doc.doctype}|{doc.name}|{r.name}\n" + _(
-        "Nhập tạm vào lô chờ (D261): {0} {1} dòng {2} bán {3} mà kho {4} không đủ hàng — phần thiếu. Trừ vào lô nhập "
-        "kho sau (phiếu xuất trả nợ trỏ về phiếu này).").format(doc.doctype, doc.name, r.get("idx"), r.item_code,
-                                                               r.warehouse)
-    g = flt(gia_von_hien(r.item_code, r.warehouse))
-    dong = {"item_code": r.item_code, "qty": flt(so, 6), "t_warehouse": r.warehouse,
+        "Nhập tạm vào lô chờ (D261): {0} {1} dòng {2} {5} {3} mà kho {4} không đủ hàng — phần thiếu. Trừ vào lô nhập "
+        "kho sau (phiếu xuất trả nợ trỏ về phiếu này).").format(doc.doctype, doc.name, r.get("idx"), r.item_code, kho,
+                                                               _("chuyển") if doc.doctype == "Stock Entry" else _("bán"))
+    g = flt(gia_von_hien(r.item_code, kho))
+    dong = {"item_code": r.item_code, "qty": flt(so, 6), "t_warehouse": kho,
             "use_serial_batch_fields": 1, "batch_no": lo}
     dong.update({"basic_rate": g} if g > 0 else {"allow_zero_valuation_rate": 1})
     se.append("items", dong)
@@ -143,8 +164,8 @@ def _dong(ten):
 
 
 def so_no(item=None, kho=None):
-    """Các phiếu nhập tạm (cũ trước) kèm số đã trả / còn nợ: [{nhap, loai, chung_tu, dong, item, kho, so, da_tra, con,
-    luc}]."""
+    """Các phiếu nhập tạm (cũ trước) kèm số đã trả / còn nợ: [{nhap, loai, chung_tu, dong, item, kho, lo (lô chờ), so,
+    da_tra, con, luc}]."""
     nhap = [n for n in _phieu(DAU_NHAP) if doc_dau(n.remarks)]
     tra = [t for t in _phieu(DAU_TRA) if doc_dau(t.remarks)]
     dong = _dong([x.name for x in nhap + tra])
@@ -160,47 +181,78 @@ def so_no(item=None, kho=None):
                 continue
             so = flt(x.transfer_qty)
             ra.append(frappe._dict(nhap=n.name, loai=p[1], chung_tu=p[2], dong=p[3], item=x.item_code,
-                                   kho=x.t_warehouse, so=so, da_tra=flt(da.get(n.name), 6),
+                                   kho=x.t_warehouse, lo=x.batch_no, so=so, da_tra=flt(da.get(n.name), 6),
                                    con=flt(so - flt(da.get(n.name)), 6), luc=f"{n.posting_date} {n.posting_time}"))
     return ra
 
 
-def _xuat_tra(d, lo, so, nguon):
-    """Phiếu xuất trả nợ: `so` từ lô `lo` cho phiếu nhập tạm `d.nhap`; ghi sổ lúc này."""
+def _lap(muc, ghi_chu, nhap, dong):
+    """Phiếu kho trả nợ (chưa gửi), ghi sổ lúc này, công ty theo phiếu nhập tạm."""
     from sx.api.mfg import loai_phieu_kho
 
     se = frappe.new_doc("Stock Entry")
-    se.purpose = "Material Issue"
-    se.stock_entry_type = loai_phieu_kho("Material Issue")
-    se.company = frappe.db.get_value("Stock Entry", d.nhap, "company")
-    se.remarks = f"{DAU_TRA}|{d.nhap}|{nguon[0]}|{nguon[1]}\n" + _(
-        "Trả nợ lô chờ (D261): {0} {1} đã giao trước {2} {3} khi kho thiếu (nhập tạm {4}) — trừ vào lô {5}.").format(
-        d.loai, d.chung_tu, flt(so, 6), d.item, d.nhap, lo)
-    se.append("items", {"item_code": d.item, "qty": flt(so, 6), "s_warehouse": d.kho,
-                        "use_serial_batch_fields": 1, "batch_no": lo})
+    se.purpose = muc
+    se.stock_entry_type = loai_phieu_kho(muc)
+    se.company = frappe.db.get_value("Stock Entry", nhap, "company")
+    se.remarks = ghi_chu
+    se.append("items", dict(dong, use_serial_batch_fields=1))
     se.flags.ignore_permissions = True
     se.insert()
+    return se
+
+
+def _xuat_tra(d, lo, so, nguon):
+    """Phiếu xuất trả nợ: `so` từ lô `lo` cho phiếu nhập tạm `d.nhap`."""
+    se = _lap("Material Issue", f"{DAU_TRA}|{d.nhap}|{nguon[0]}|{nguon[1]}\n" + _(
+        "Trả nợ lô chờ (D261): {0} {1} đã giao trước {2} {3} khi kho thiếu (nhập tạm {4}) — trừ vào lô {5}.").format(
+        d.loai, d.chung_tu, flt(so, 6), d.item, d.nhap, lo), d.nhap,
+        {"item_code": d.item, "qty": flt(so, 6), "s_warehouse": d.kho, "batch_no": lo})
     se.submit()
     return se.name
 
 
+def _chuyen_tra(d, den, lo, so, nguon):
+    """Trả nợ của một phiếu CHUYỂN KHO (D270): chuyển `so` lô `lo` từ kho đi `d.kho` sang kho nhận `den`, bỏ đúng số đó
+    của lô chờ ở kho nhận. Bỏ lô chờ TRƯỚC rồi mới gửi phiếu chuyển: gửi xong là trừ tiếp nợ kho nhận, có thể quay vòng
+    về chính lô chờ này."""
+    se = _lap("Material Transfer", f"{DAU_TRA}|{d.nhap}|{nguon[0]}|{nguon[1]}\n" + _(
+        "Trả nợ lô chờ (D270): phiếu chuyển kho {0} đã chuyển trước {1} {2} khi kho {3} thiếu (nhập tạm {4}) — đổi phần "
+        "lô chờ ở kho {5} sang lô {6}.").format(d.chung_tu, flt(so, 6), d.item, d.kho, d.nhap, den, lo), d.nhap,
+        {"item_code": d.item, "qty": flt(so, 6), "s_warehouse": d.kho, "t_warehouse": den, "batch_no": lo})
+    _lap("Material Issue", f"{DAU_BO}|{se.name}|{d.nhap}|{d.chung_tu}\n" + _(
+        "Bỏ lô chờ {0} ở kho {1} (D270): hàng này nay ghi đúng lô {2} theo phiếu chuyển {3}.").format(
+        d.lo, den, lo, se.name), d.nhap,
+        {"item_code": d.item, "qty": flt(so, 6), "s_warehouse": den, "batch_no": d.lo}).submit()
+    se.submit()
+    return se.name
+
+
+def _kho_nhan(d):
+    """Kho nhận của dòng phiếu chuyển kho mang nợ `d`; nợ của chứng từ bán → None."""
+    return frappe.db.get_value("Stock Entry Detail", d.dong, "t_warehouse") if d.loai == "Stock Entry" else None
+
+
 def tra_no(item, kho, lo, toi_da, nguon):
     """Trả nợ lô chờ của (mã, kho) từ lô `lo`, tối đa `toi_da` và không quá số lô đang còn; nợ cũ trước. Trả
-    [{nhap, loai, chung_tu, so, phieu}]."""
+    [{nhap, loai, chung_tu, lo, so, phieu}]."""
     from sx.utils import ton_cac_lo
 
-    han = min(flt(toi_da), flt(ton_cac_lo([lo]).get((lo, kho))))
-    ra = []
-    for d in so_no(item, kho):
-        if han <= EPS:
-            break
+    con, ra, xong = flt(toi_da), [], set()
+    while True:
+        # Đọc lại nợ và số còn của lô MỖI vòng: trả nợ phiếu chuyển kho có thể tự trừ tiếp ở kho khác rồi quay về kho này.
+        han = min(con, flt(ton_cac_lo([lo]).get((lo, kho))))
+        d = next((x for x in so_no(item, kho) if x.con > EPS and x.nhap not in xong), None) if han > EPS else None
+        if not d:
+            return ra
+        xong.add(d.nhap)
         s = flt(min(d.con, han), 6)
-        if s <= EPS:
-            continue
-        ra.append(frappe._dict(nhap=d.nhap, loai=d.loai, chung_tu=d.chung_tu, lo=lo, so=s,
-                               phieu=_xuat_tra(d, lo, s, nguon)))
-        han -= s
-    return ra
+        den = _kho_nhan(d)
+        doi = flt(min(s, max(0.0, flt(ton_cac_lo([d.lo]).get((d.lo, den))))), 6) if den else 0.0
+        for so, lam in ((doi, lambda q: _chuyen_tra(d, den, lo, q, nguon)),
+                        (flt(s - doi, 6), lambda q: _xuat_tra(d, lo, q, nguon))):
+            if so > EPS:
+                ra.append(frappe._dict(nhap=d.nhap, loai=d.loai, chung_tu=d.chung_tu, lo=lo, so=so, phieu=lam(so)))
+        con -= s
 
 
 def tra_sau_nhap(phieu, ds):
@@ -214,22 +266,25 @@ def tra_sau_nhap(phieu, ds):
 
 def _tu_tra(phieu, viec, nhan):
     """Trả nợ tự động sau một phiếu đưa hàng vào kho: `viec()` → [(mã, kho, lô, tối đa)]. Cả hoặc không, trong savepoint
-    riêng — lỗi chỉ báo cam, phiếu hàng vẫn duyệt."""
-    frappe.db.savepoint("sx_lo_cho_tra")
+    riêng — lỗi chỉ báo cam, phiếu hàng vẫn duyệt. Tên savepoint theo phiếu: trả nợ phiếu chuyển kho gọi lồng vào đây lần
+    nữa (D270), trùng tên thì savepoint ngoài bị thay mất."""
+    diem = "sx_lo_cho_tra_" + re.sub(r"\W", "_", str(phieu.name), flags=re.ASCII)
+    frappe.db.savepoint(diem)
     try:
         ra = []
         for item, kho, lo, so in viec():
             ra += tra_no(item, kho, lo, so, (phieu.doctype, phieu.name))
     except Exception as e:  # noqa: BLE001 — phiếu nhập kho vẫn phải duyệt được
-        frappe.db.rollback(save_point="sx_lo_cho_tra")
+        frappe.db.rollback(save_point=diem)
         frappe.msgprint(_("Chưa trừ được nợ lô chờ vào lô {0}: {1}. Nợ còn mở — trừ tay ở thẻ \"Bán thiếu — lô chờ\" "
                           "(màn Quản lý).").format(nhan, _sach(e)), title=_("Lô chờ"), indicator="orange")
         return []
     if ra:
         from sx.api.kiemke import so_vn
 
-        frappe.msgprint(_("Đã trừ vào lô {0} phần đã giao trước khi kho có hàng (lô chờ):").format(nhan) + "<br>"
-                        + "<br>".join(_("• {0} {1}: {2} từ lô {3}").format(x.loai, x.chung_tu, so_vn(x.so), x.lo)
+        frappe.msgprint(_("Đã trừ vào lô {0} phần đã giao / chuyển trước khi kho có hàng (lô chờ):").format(nhan) + "<br>"
+                        + "<br>".join(_("• {0} {1}: {2} từ lô {3}").format(
+                            _("Phiếu chuyển kho") if x.loai == "Stock Entry" else x.loai, x.chung_tu, so_vn(x.so), x.lo)
                                       for x in ra), title=_("Trả nợ lô chờ"), indicator="blue")
     return ra
 
@@ -289,15 +344,31 @@ def tra_sau_chuyen(doc, method=None):
 
 def truoc_huy_chuyen(doc, method=None):
     """before_cancel của Stock Entry chuyển kho: huỷ các phiếu xuất trả lấy từ nó TRƯỚC (nợ mở lại) — để sau thì ERPNext
-    rút hàng khỏi lô đã xuất trả → lô âm, không huỷ được."""
-    if doc.get("purpose") == "Material Transfer":
-        huy_tra_tu(doc.doctype, doc.name)
+    rút hàng khỏi lô đã xuất trả → lô âm, không huỷ được. D270: rồi tới các phiếu đã trả nợ CHO nó (kho nhận trả lại lô
+    thật, nhận lại lô chờ để ERPNext rút ra được); chính nó là phiếu chuyển trả nợ thì huỷ phiếu bỏ lô chờ đi kèm."""
+    if doc.get("purpose") != "Material Transfer":
+        return
+    huy_tra_tu(doc.doctype, doc.name)
+    for n in reversed(_nhap_cua(doc)):
+        for t in reversed(_tra_cua(n)):
+            _huy(t)
+    for b in _phieu(DAU_BO, f"{doc.name}|"):
+        if (doc_dau(b.remarks) or [None, None])[1] == doc.name:
+            _huy(b.name)
 
 
 def _huy(ten):
     d = frappe.get_doc("Stock Entry", ten)
+    if cint(d.docstatus) != 1:
+        return                            # đã huỷ theo một phiếu khác trong cùng lượt
     d.flags.ignore_permissions = True
     d.cancel()
+
+
+def _nhap_cua(doc):
+    """Phiếu nhập tạm đã gửi của một chứng từ, cũ trước."""
+    return [n.name for n in _phieu(DAU_NHAP, f"{doc.doctype}|{doc.name}|")
+            if (doc_dau(n.remarks) or [None] * 3)[1:3] == [doc.doctype, doc.name]]
 
 
 def _tra_cua(nhap):
@@ -305,14 +376,14 @@ def _tra_cua(nhap):
 
 
 def huy_theo(doc, method=None):
-    """on_cancel của Sales Invoice / Delivery Note: huỷ phiếu xuất trả (lô mới nhận lại) rồi phiếu nhập tạm của chứng từ."""
-    for n in _phieu(DAU_NHAP, f"{doc.doctype}|{doc.name}|"):
-        p = doc_dau(n.remarks)
-        if not p or p[1] != doc.doctype or p[2] != doc.name:
-            continue
-        for t in _tra_cua(n.name):
+    """on_cancel của Sales Invoice / Delivery Note / phiếu chuyển kho: huỷ phiếu xuất trả (lô mới nhận lại) rồi phiếu nhập
+    tạm của chứng từ. Phiếu chuyển kho: phiếu trả nợ đã gỡ ở before_cancel (truoc_huy_chuyen)."""
+    if doc.doctype == "Stock Entry" and doc.get("purpose") != "Material Transfer":
+        return
+    for n in _nhap_cua(doc):
+        for t in _tra_cua(n):
             _huy(t)
-        _huy(n.name)
+        _huy(n)
 
 
 def _tra_tu(nguon_dt, nguon_ten):
@@ -340,13 +411,20 @@ def so_tra_tu(nguon_dt, nguon_ten):
     return ra
 
 
-def ban_cua_tra(remarks):
-    """Phiếu xuất trả → (loại, số) chứng từ bán đã giao trước; không phải phiếu xuất trả → None (truy xuất xuôi)."""
+def goc_cua_tra(remarks):
+    """Phiếu trả nợ → (loại, số) chứng từ đã giao / chuyển trước; không phải phiếu trả nợ → None."""
     p = doc_dau(remarks)
     if not p or p[0] != DAU_TRA:
         return None
     q = doc_dau(frappe.db.get_value("Stock Entry", p[1], "remarks"))
     return (q[1], q[2]) if q and q[0] == DAU_NHAP else None
+
+
+def ban_cua_tra(remarks):
+    """Như goc_cua_tra nhưng chỉ chứng từ BÁN (truy xuất xuôi: lô này đã tới khách nào). Trả nợ phiếu chuyển kho thì hàng
+    còn trong công ty → None."""
+    q = goc_cua_tra(remarks)
+    return q if q and q[0] != "Stock Entry" else None
 
 
 def het_hang_ban(doc, r):
@@ -431,8 +509,10 @@ def danh_sach():
         g = nhom.setdefault((d.item, d.kho), {"item": d.item, "kho": d.kho, "con": 0.0, "cu_nhat": d.luc,
                                                "chung_tu": []})
         g["con"] = flt(g["con"] + d.con, 6)
+        chuyen = d.loai == "Stock Entry"
         g["chung_tu"].append({"loai": d.loai, "ten": d.chung_tu, "nhap": d.nhap, "luc": d.luc, "con": d.con,
-                              "khach": frappe.db.get_value(d.loai, d.chung_tu, "customer_name") or ""})
+                              "khach": "" if chuyen else frappe.db.get_value(d.loai, d.chung_tu, "customer_name") or "",
+                              "den": _kho_nhan(d) or ""})
     tra = [t for t in _phieu(DAU_TRA, desc=True, limit=DA_TRA_TOI_DA) if doc_dau(t.remarks)]
     dong = _dong([t.name for t in tra])
     ma = _ten_ma([g["item"] for g in nhom.values()] + [x.item_code for v in dong.values() for x in v])
@@ -446,7 +526,7 @@ def danh_sach():
     da_tra = []
     for t in tra:
         p = doc_dau(t.remarks)
-        ban = ban_cua_tra(t.remarks) or ("", "")
+        ban = goc_cua_tra(t.remarks) or ("", "")
         for x in dong.get(t.name, []):
             i = ma.get(x.item_code) or {}
             da_tra.append({"phieu": t.name, "ngay": str(t.posting_date), "item": x.item_code,

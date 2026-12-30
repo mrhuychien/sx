@@ -446,7 +446,8 @@ def la_lo_ton_cu(batch):
 
 def la_lo_cho(batch):
     """Lô chờ `{prefix}-CHO` (D261, sx.api.lo_cho): phần bán khi kho thiếu hàng, trừ vào lô nhập sau; trùng mã của
-    mặt hàng khác thì -2, -3. CỐ Ý không có HSD, tồn luôn về 0 — không ghi HSD, không đếm như lô thường."""
+    mặt hàng khác thì -2, -3. CỐ Ý không có HSD — không ghi HSD, không đếm như lô thường. Tồn về 0, trừ kho nhận của
+    phiếu chuyển thiếu hàng còn chờ lô mới (D270)."""
     import re
 
     return bool(re.search(r"-CHO(-\d+)?$", str(batch or "")))

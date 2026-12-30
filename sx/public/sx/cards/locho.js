@@ -2,7 +2,8 @@
 //
 // Hoá đơn bán trừ kho / phiếu giao bán thành phẩm mà kho không đủ hàng: phần THIẾU ghi vào lô chờ `…-CHO` của mã
 // (máy chủ lập phiếu nhập tạm đúng phần thiếu ngay trước chứng từ — sổ kho không bao giờ âm). Duyệt phiếu nhập kho
-// thành phẩm / phiếu chuyển kho về kho đang nợ (D263) thì tự trừ vào lô mới tới (phiếu xuất trả nợ). Thẻ này cho thấy:
+// thành phẩm / phiếu chuyển kho về kho đang nợ (D263) thì tự trừ vào lô mới tới (phiếu xuất trả nợ). Phiếu chuyển kho mà
+// kho đi thiếu hàng cũng vậy (D270) — nợ nằm ở kho đi, kho nhận giữ phần đó ở lô chờ. Thẻ này cho thấy:
 //   · nợ đang mở theo mã / kho, các chứng từ đã giao trước (khách, ngày), kho đang có bao nhiêu để trừ;
 //   · nút TRỪ VÀO LÔ ĐANG CÓ — hàng về bằng đường khác (nhập mua, trừ tự động bị lỗi): xem trước sẽ trừ
 //     lô nào (mới nhất trước), bấm hai lần mới ghi; máy chủ tính lại lúc bấm;
@@ -54,9 +55,11 @@ export async function render({ container, call }) {
       !dl.bat && { chu: 'đang TẮT', loai: 'gap' },
     ], mo);
     than.innerHTML = `
-      <div class="sx-muted">Bán thành phẩm khi kho thiếu: phần thiếu ghi vào <b>lô chờ</b> của mã (sổ kho không âm).
+      <div class="sx-muted">Bán hoặc chuyển kho thành phẩm khi kho thiếu: phần thiếu ghi vào <b>lô chờ</b> của mã (sổ
+        kho không âm).
         Duyệt phiếu nhập kho thành phẩm, hoặc phiếu chuyển kho đưa mã đó về đúng kho đang nợ, thì máy tự trừ. Hàng về
-        bằng đường khác (nhập mua) thì bấm <b>TRỪ VÀO LÔ ĐANG CÓ</b>.</div>
+        bằng đường khác (nhập mua) thì bấm <b>TRỪ VÀO LÔ ĐANG CÓ</b>. Nợ của phiếu chuyển kho: trừ xong thì phần lô chờ
+        ở kho nhận tự đổi sang đúng lô đó.</div>
       ${dl.bat ? '' : `<div class="sx-error-box" id="lc-tat">Đang TẮT ở SX Settings ("Bán thiếu hàng: ghi vào lô
         chờ") — bán thiếu thì ERPNext báo lô âm như cũ. Nợ cũ bên dưới vẫn trừ được.</div>`}
       ${no.length ? `<div class="sx-field-label">Đang nợ — ${no.length} mã</div>
@@ -67,7 +70,7 @@ export async function render({ container, call }) {
             <div class="sx-vh-meta">kho ${esc(g.kho)} · nợ <b>${esc(so(g.con, g.dvt))}</b> · ${g.so_ngay
     ? `cũ nhất ${esc(g.so_ngay)} ngày` : 'từ hôm nay'}</div>
             ${(g.chung_tu || []).map((c) => `<div class="sx-vh-meta">• ${esc(tenLoai(c.loai))} ${link(c.loai, c.ten)}${
-    c.khach ? ` · ${esc(c.khach)}` : ''} · ${esc(ngay(c.luc))} · còn ${esc(so(c.con, g.dvt))}</div>`).join('')}
+    c.khach ? ` · ${esc(c.khach)}` : ''}${c.den ? ` sang ${esc(c.den)}` : ''} · ${esc(ngay(c.luc))} · còn ${esc(so(c.con, g.dvt))}</div>`).join('')}
             <div class="sx-vh-meta">${g.co > 0 ? `kho đang có ${esc(so(g.co, g.dvt))} bán được để trừ`
     : '<span class="sx-warn-text">kho chưa có lô nào bán được — chờ nhập kho</span>'}</div>
           </div>

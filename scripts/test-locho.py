@@ -930,7 +930,7 @@ hk = {}
 exec(compile(open("sx/hooks.py", encoding="utf-8").read(), "hooks", "exec"), hk)
 se_hk = hk["doc_events"]["Stock Entry"]
 kiem("hooks: trừ nợ sau chốt thu hồi; gỡ ở before_cancel (on_cancel là muộn)",
-     se_hk["on_submit"] == ["sx.api.thuhoi.kiem_xuat", "sx.api.lo_cho.tra_sau_chuyen"]
+     se_hk["on_submit"] == ["sx.api.thuhoi.kiem_xuat", "sx.api.pos_lo.bao_chia", "sx.api.lo_cho.tra_sau_chuyen"]
      and se_hk["before_cancel"] == "sx.api.lo_cho.truoc_huy_chuyen" and se_hk["before_submit"]
      == "sx.api.thuhoi.kiem_xuat", se_hk)
 

@@ -69,7 +69,14 @@ frappe.db = types.SimpleNamespace(
     set_value=lambda dt, n, v, update_modified=True: DB.setdefault((dt, n), {}).update(v))
 
 
+GOI_CO = {}            # gói lô người lập tự chọn: tên → {lô: số}
+
+
 def get_all(dt, filters=None, fields=None):
+    if dt == "Serial and Batch Entry":
+        assert filters["batch_no"] == ("like", "%-CHO%")
+        return [_dict(parent=g, batch_no=b, qty=-q) for g in filters["parent"][1] for b, q in GOI_CO.get(g, {}).items()
+                if "-CHO" in b]
     assert dt == "Batch" and fields == ["name", "expiry_date"], (dt, fields)
     HOI_LO.append(list(filters["name"][1]))
     return [_dict(name=b, expiry_date=HSD.get(b)) for b in filters["name"][1]]
@@ -118,7 +125,7 @@ def nhap_tam(doc, r, so, lo):
 
 
 mod("sx.api.lo_cho", bat=lambda: BAT[0], la_lo_cho=lambda b: bool(b) and str(b).endswith("-CHO"),
-    lo_cho_cua=lambda item: f"{item}-CHO", nhap_tam=nhap_tam)
+    lo_cho_cua=lambda item: f"{item}-CHO", nhap_tam=nhap_tam, kho_xuat=lambda doc, r: r.get("warehouse"))
 mod("sx.utils", items_tp=lambda fields=None: [_dict(name=i) for i in sorted(TP)],
     get_settings=lambda: _dict(pos_khong_lo=POS_KHONG_LO[0]), la_lo_ton_cu=lambda b: str(b).endswith("-TONCU"))
 
@@ -314,6 +321,10 @@ r = dong("r1", lo="SEN-A", qty=12)
 r.serial_and_batch_bundle = "SABB-CO"
 lam(r)
 kiem("dòng đã có gói lô (thu ngân chọn nhiều lô): không đụng", not GOI and r.serial_and_batch_bundle == "SABB-CO")
+GOI_CO["SABB-CO"] = {"TP-SEN-CHO": 12}
+lam(r)
+kiem("… kể cả gói có lô chờ: phiếu POS không ghi sổ kho, không lập phiếu nhập tạm", not NHAP and not GOI)
+GOI_CO.clear()
 lam(dong("r1", lo=None, qty=12), dong("r2", qty=0), dong("r3", kho=None, qty=40))
 kiem("dòng không lô / số lượng 0 / không kho: bỏ qua, không hỏi số còn", not GOI and not GOI_TON)
 

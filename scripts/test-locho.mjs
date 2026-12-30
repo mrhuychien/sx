@@ -295,6 +295,20 @@ try {
   kiem('máy chủ lỗi lúc xem trước: ô lỗi trong cửa sổ, không có nút', gon(await hop().locator('#lc-loi').innerText())
     .includes('Máy chủ đang bận') && (await hop().locator('#lc-ok').count()) === 0);
   kiem('các ca khác chỉ xem: không gọi tra lần nào', (await soGoi('tra')) === 0);
+
+  console.log('\n-- D270: nợ của phiếu chuyển kho --');
+  await nap({ bat: true, da_tra: [], lo: {}, no: [
+    { item: 'TP-CK', kho: 'Thành phẩm - HGC', con: 70, cu_nhat: '2026-12-20 08:00:00', so_ngay: 1, co: 0, ten: 'Bánh chuyển',
+      dvt: 'Hộp', chung_tu: [{ loai: 'Stock Entry', ten: 'MAT-STE-2026-00088', nhap: 'MAT-STE-2026-00089',
+        luc: '2026-12-20 08:00:00', con: 70, khach: '', den: 'CH <i id="chen3">Ba</i>' }] },
+  ] });
+  await p.click('#lc summary');
+  const ck = gon(await p.innerText('#lc-no .sx-vh-row'));
+  kiem('ghi rõ phiếu chuyển kho, sang kho nào; tên kho lạ không chèn được HTML', ck.includes(
+    'Phiếu chuyển kho MAT-STE-2026-00088 sang CH <i id="chen3">Ba</i> · 20/12/2026 · còn 70 Hộp') && !(await p.$('#chen3')), ck);
+  kiem('… bấm mở đúng phiếu kho; không kéo ngang', (await p.getAttribute('#lc-no a', 'href')) === '/app/stock-entry/MAT-STE-2026-00088'
+    && (await tran()) <= 0);
+
 } catch (e) {
   hong += 1;
   console.log(`  HỎNG bài test dừng giữa chừng — ${e.stack || e}`);
