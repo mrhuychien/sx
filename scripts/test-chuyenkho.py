@@ -59,7 +59,7 @@ def lam_moi():
     S.n, S.stt, S.nay = 0, 0, datetime(2026, 12, 30, 19, 0, 0)
     S.diem, S.msg = {}, []
     S.thu_hoi, S.chua_duyet, S.het_han, S.tat = set(), set(), set(), set()
-    S.bat = 1
+    S.bat, S.hook = 1, ["sx.api.pos_lo.chia_chuyen"]
     S.loi = None                 # hàm (phiếu) → True: submit văng lỗi
 
 
@@ -333,6 +333,7 @@ mod("sx.utils", get_settings=lambda: _dict(cho_ban_thieu=S.bat, pos_khong_lo=1),
 HK = {}
 exec(compile(open("sx/hooks.py", encoding="utf-8").read(), "hooks", "exec"), HK)
 HOOKS = HK["doc_events"]
+frappe.get_doc_hooks = lambda: {"Stock Entry": {"before_validate": S.hook}}
 for t in ("lo_cho", "pos_lo"):
     sp = importlib.util.spec_from_file_location(f"sx.api.{t}", f"sx/api/{t}.py")
     m = importlib.util.module_from_spec(sp)
@@ -547,6 +548,11 @@ truoc = chup()
 bc = PL.soi(d.name)
 kiem("lệnh soi: chỉ đọc; nói lô chọn sổ còn 20, xuất được 0, từng âm lúc nào", chup() == truoc and "KHÔNG được ghi lô chờ" in bc[1]
      and any("DAU-270101: sổ còn 20, xuất được 0; SỔ TỪNG ÂM -10 lúc 2026-12-30" in x for x in bc), bc)
+
+S.hook = []
+kiem("… máy chủ còn giữ danh sách hook cũ: nói rõ, chỉ lệnh clear-cache; nạp rồi thì không nhắc", "clear-cache" in PL.soi(d.name)[1]
+     and not any("clear-cache" in x for x in bc))
+S.hook = ["sx.api.pos_lo.chia_chuyen"]
 
 T = [datetime(2026, 12, 30, h) for h in range(8, 20)]
 for ten, dong, luc, mong in (

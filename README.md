@@ -351,7 +351,9 @@ không thành `…-2`.
   **sx-189** (chỉ để nhận ra bản đang chạy).
 - **Test**: `test-chuyenkho.py` — sổ giả nay soi lịch sử như ERPNext, dựng lại được đúng nguyên câu lỗi với code D270; câu SQL chạy
   trên sqlite; chạy ngẫu nhiên có phiếu ghi lùi giờ. Thử phá **35/35**, bộ D270 **50/50**. **Chưa thử trên bench thật.**
-- **Deploy**: `git pull` → `bench restart`.
+- **Deploy**: `git pull` → `bench --site <site> clear-cache` → `bench restart`. **Phải có `clear-cache` (hoặc `migrate`)**: Frappe
+  giữ danh sách hook ở cache Redis (`frappe.get_hooks` → `app_hooks`), `bench restart` không xoá. Thiếu bước này thì màn hình đã
+  hiện số bản mới mà hook `before_validate` của D270 vẫn chưa chạy — phiếu báo lỗi y như cũ. Lệnh `soi` có báo.
 
 ## Phiếu chuyển kho thiếu lô / thiếu hàng — như hoá đơn bán (D270)
 

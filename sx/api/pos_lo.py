@@ -544,6 +544,9 @@ def soi(phieu):
     goi = _trong_goi(ds)
     ra = [f"{phieu}: {doc.purpose}, docstatus {cint(doc.docstatus)}, lô chờ {'bật' if bat() else 'TẮT'}, "
           f"giờ ghi sổ {f'ĐẶT TAY {luc}' if luc else 'lúc gửi'}"]
+    # Frappe giữ danh sách hook ở cache Redis: thêm hook mới mà chỉ bench restart thì máy chủ vẫn chạy danh sách cũ
+    if "sx.api.pos_lo.chia_chuyen" not in (frappe.get_doc_hooks().get("Stock Entry") or {}).get("before_validate", []):
+        ra.append("!! HOOK CHƯA NẠP — phần chia lô không chạy. Chạy: bench --site <site> clear-cache rồi gửi lại phiếu")
     xet = {r.name for r, _k in ds}
     for r in doc.get("items") or []:
         kho = kho_xuat(doc, r)
